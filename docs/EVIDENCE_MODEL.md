@@ -90,7 +90,10 @@ zero-content summary. Missing actors, vanished block entities, unsupported block
 inventory contracts, and failed or oversized snapshots use distinct stable
 unresolved reason codes; no unsupported inventory adapter is queried.
 
-Raw observations and audit events are retained indefinitely. Legacy migrations V3, V4,
+Raw observations and audit events are retained indefinitely unless an admin sets a number of
+retention days or runs `/ig purge` ([details](CONFIGURATION.md#deleting-old-evidence)). A cleanup
+deletes an inferred link together with its evidence, never the evidence alone, and results
+state the date before which records were deleted. Legacy migrations V3, V4,
 and V5 preserve every pre-reset observation's source identifiers, timestamp, endpoints,
 fingerprint values, action, quantity, and `raw_data` bytes in
 `ig_legacy_observation_evidence` before removing obsolete endpoint projections from

@@ -57,7 +57,9 @@ NeoForge is the primary loader and Fabric is also supported.
 - `itemgraph-<version>-fabric.jar`
 
 Place the jar in the server's `mods/` folder and restart. ItemGraph targets
-Minecraft **1.21.1** on dedicated servers.
+Minecraft **1.21.1** on dedicated servers. The NeoForge version also works in singleplayer
+and LAN worlds, where each world keeps its own history. The Fabric version does nothing in
+singleplayer.
 
 ItemGraph **replaces** GriefLogger and can also run beside it. The SQLite
 driver is embedded at `META-INF/iglibs/` and loaded in a private classloader,
@@ -118,8 +120,9 @@ the [configuration reference](docs/CONFIGURATION.md); the essentials:
 | Query page size | Output defaults to ten rows, capped by `query.max_page_size`/`max_page_size` (range 1–100) |
 
 NeoForge's database connection keys are under `general`; the index setting is
-under `storage` in its server TOML. Raw evidence retention is fixed at
-`indefinite`; ItemGraph does not purge raw evidence. Legacy V3–V5 topology
+under `storage` in its server TOML. Evidence is kept forever by
+default; a [retention setting and `/ig purge`](docs/CONFIGURATION.md#deleting-old-evidence)
+delete old records when you ask for it. Legacy V3–V5 topology
 resets preserve old observation rows and their raw payloads in
 `ig_legacy_observation_evidence`; those superseded rows remain available for
 forensic review and are excluded from current graph queries.
@@ -161,6 +164,7 @@ Run `/ig help permissions` for the exact access nodes; the full contract is in
 /ig export full <filename> <filters>
 /ig export verify <filename>
 /ig export cancel <jobId>
+/ig purge <days> [confirm]
 /ig ingest now
 /ig ingest history
 /ig event   <observationId>
@@ -304,7 +308,7 @@ The complete boundary and authorization rules are in [Preview integration API](d
 - **Alias:** `/ig`
 - **Platforms:** Fabric, NeoForge
 - **Target Minecraft version:** 1.21.1
-- **Primary deployment model:** dedicated server
+- **Primary deployment model:** dedicated server; singleplayer works on NeoForge
 - **Preview integration API:** `com.itemgraph.api` `PREVIEW_3` in the main JAR
 - **Changelog:** [`CHANGELOG.md`](CHANGELOG.md)
 - **Tagline:** *Trace item movement through time.*

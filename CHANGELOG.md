@@ -10,6 +10,13 @@ The project follows a simple pre-1.0 development changelog model.
 
 ### Added
 
+- **Cleanup of old records, off by default:** set `retention.raw_evidence` (Fabric:
+  `raw_evidence_retention`) to a number of days, or run `/ig purge <days>` and confirm.
+  Results state which dates were deleted. Schema migration v24 records every cleanup. New
+  permission `itemgraph.purge` (level 4 when unset).
+- **Singleplayer on NeoForge:** all capture now works in singleplayer and LAN worlds, not
+  only on dedicated servers. Each world keeps its own history in `<world>/itemgraph/`, so
+  worlds never mix. Older singleplayer history stays unread in `itemgraph/itemgraph.db`.
 - **Exact item filters (#45):** `/ig lookup`, `/ig trace item-filtered`,
   `/ig gui item-filtered`, and `/ig export` accept `item`, `fingerprint`, `name`,
   `damage`, `trim`, `enchantment`, `lore`, and `component` filters, plus `after`,

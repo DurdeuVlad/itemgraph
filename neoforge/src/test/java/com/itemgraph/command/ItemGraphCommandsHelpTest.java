@@ -674,14 +674,14 @@ class ItemGraphCommandsHelpTest {
                 "ItemGraph exposes its two named roots without GriefLogger command aliases");
         CommandNode<CommandSourceStack> root = dispatcher.getRoot().getChild("itemgraph");
         assertNotNull(root);
-        assertEquals(Set.of("help", "status", "audit", "lookup", "ingest", "event", "explain", "page", "trace", "gui", "inspect", "goto", "export"),
+        assertEquals(Set.of("help", "status", "audit", "lookup", "ingest", "event", "explain", "page", "trace", "gui", "inspect", "goto", "export", "purge"),
                 root.getChildren().stream().map(CommandNode::getName).collect(Collectors.toSet()));
         assertEquals(Set.of("now", "history"), childNames(root, "ingest"));
         assertEquals(Set.of("item", "item-filtered", "player", "container"), childNames(root, "trace"));
         assertEquals(Set.of("item", "item-filtered", "player", "container"), childNames(root, "gui"));
         assertEquals(Set.of("on", "off", "status"), childNames(root, "inspect"));
 
-        for (String topLevel : Set.of("help", "commands", "permissions", "status", "audit", "lookup", "ingest", "event", "explain", "page", "trace", "gui", "inspect", "goto")) {
+        for (String topLevel : Set.of("help", "commands", "permissions", "status", "audit", "lookup", "ingest", "event", "explain", "page", "trace", "gui", "inspect", "goto", "export", "purge")) {
             assertNotNull(CommandHelp.topicLines(topLevel), "missing help topic for /ig " + topLevel);
         }
         for (String path : List.of("ingest now", "ingest history", "lookup near", "lookup page", "lookup player",

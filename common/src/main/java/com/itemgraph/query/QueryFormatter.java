@@ -90,6 +90,7 @@ public final class QueryFormatter {
         lines.add(PREFIX + t("audit_events.header", "=== NATIVE AUDIT EVENTS ({0}) ===", filterDescription));
         if (events.isEmpty()) {
             lines.add(PREFIX + t("query.audit.empty", "No native audit events matched the requested filters."));
+            addCleanupNote(lines);
             return lines;
         }
         for (AuditEventDetail event : events) {
@@ -164,6 +165,7 @@ public final class QueryFormatter {
         lines.add(PREFIX + t("unified.header", "=== UNIFIED EVIDENCE ({0}) ===", filterDescription));
         if (evidence.isEmpty()) {
             lines.add(PREFIX + t("query.unified.empty", "No audit, item-flow, transformation, or imported evidence matched the requested filters."));
+            addCleanupNote(lines);
             return lines;
         }
         for (UnifiedEvidenceDetail row : evidence) {
@@ -395,6 +397,7 @@ public final class QueryFormatter {
         if (result.hops().isEmpty()) {
             lines.add("  " + t("trace.empty", "No observed, inferred, ambiguous, or unresolved evidence recorded for {0} in that window.",
                     result.fingerprint() != null ? t("trace.this_fingerprint", "this fingerprint") : result.targetDescription()));
+            addCleanupNote(lines);
             return lines;
         }
 
@@ -419,7 +422,16 @@ public final class QueryFormatter {
                 : t("trace.transformation_reference_item", "transformation# IDs refer to ig_item_transformations; open /ig gui item \"id:{0}\" and select the row for details.",
                         result.fingerprint().id());
         lines.add("  " + t("trace.legend", "[OBSERVED] = raw observation or recorded transformation. Use /ig event <id> only for observation# IDs; {0} [INFERRED] = reconstructed, see the evidence with /ig explain <id>.", transformationDetails));
+        addCleanupNote(lines);
         return lines;
+    }
+
+    /** Says what a result can no longer cover, so deleted history never reads as "nothing happened". */
+    private static void addCleanupNote(List<String> lines) {
+        long deletedBefore = com.itemgraph.retention.EvidenceCleanup.deletedBeforeMs();
+        if (deletedBefore > 0) {
+            lines.add("  " + t("cleanup.note", "Records before {0} were deleted by a cleanup.", formatTime(deletedBefore)));
+        }
     }
 
     /** One timeline row. Provenance first, so it is never read as an unqualified fact. */

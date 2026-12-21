@@ -25,6 +25,9 @@ public final class ItemGraphPermissions {
     /** Writing unredacted incident bundles; unset grants fall back to level 4. */
     public static final String EXPORT_FULL = "itemgraph.export.full";
 
+    /** Deleting old evidence; unset grants fall back to level 4. */
+    public static final String PURGE = "itemgraph.purge";
+
     private static volatile BiPredicate<CommandSourceStack, String> checker =
             (source, node) -> source != null && source.hasPermission(fallbackLevel(node));
 
@@ -39,7 +42,7 @@ public final class ItemGraphPermissions {
 
     /** Vanilla permission level that applies when no provider has set {@code node}. */
     public static int fallbackLevel(String node) {
-        return METADATA.equals(node) || EXPORT_FULL.equals(node) ? 4 : 2;
+        return METADATA.equals(node) || EXPORT_FULL.equals(node) || PURGE.equals(node) ? 4 : 2;
     }
 
     public static boolean check(CommandSourceStack source, String node) {

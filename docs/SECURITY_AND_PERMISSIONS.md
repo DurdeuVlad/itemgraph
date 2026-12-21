@@ -185,7 +185,9 @@ Item metadata predicates (`item`, `fingerprint`, `name`, `damage`, `trim`,
 `enchantment`, `lore`, and `component`) also require `itemgraph.metadata`, in lookups,
 filtered traces, the filtered flow browser, and exports. Incident bundles require
 `itemgraph.export` plus `itemgraph.audit`; unredacted bundles also require
-`itemgraph.export.full`. `itemgraph.metadata` and `itemgraph.export.full` fall back to
+`itemgraph.export.full`. `/ig purge` requires `itemgraph.purge`; in game it cannot delete records
+newer than 30 days, so a stolen operator account cannot wipe fresh evidence.
+`itemgraph.metadata`, `itemgraph.export.full`, and `itemgraph.purge` fall back to
 vanilla permission level 4 when a provider leaves them unset; every other node falls back
 to level 2. All of them are rechecked on the server thread before results, progress, or a
 finished export are delivered. Component query values are bounded canonical JSON; queries

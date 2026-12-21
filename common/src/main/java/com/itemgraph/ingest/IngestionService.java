@@ -2,6 +2,7 @@ package com.itemgraph.ingest;
 
 import com.itemgraph.correlation.CorrelationEngine;
 import com.itemgraph.correlation.CorrelationResult;
+import com.itemgraph.retention.EvidenceCleanup;
 import com.itemgraph.db.DatabaseManager;
 import com.itemgraph.graph.NodeManager;
 import com.itemgraph.metrics.OperationalMetrics;
@@ -37,6 +38,10 @@ public class IngestionService {
     private final DatabaseManager dbManager;
     private final NodeManager nodeManager;
     private final CorrelationEngine correlationEngine;
+    private static final long CLEANUP_INTERVAL_MS = TimeUnit.DAYS.toMillis(1);
+    private final EvidenceCleanup cleanup;
+    private final AtomicBoolean cleanupQueued = new AtomicBoolean();
+    private volatile int retentionDays;
 
     private final Map<String, Long> fingerprintCache = new ConcurrentHashMap<>();
 
@@ -75,6 +80,7 @@ public class IngestionService {
         this.dbManager = dbManager;
         this.nodeManager = nodeManager;
         this.correlationEngine = correlationEngine;
+        this.cleanup = new EvidenceCleanup(dbManager);
     }
 
     public static IngestionService getInstance() {
@@ -138,6 +144,11 @@ public class IngestionService {
             historicalImportQueued.set(false);
             lastResult = null;
             running.set(true);
+            try {
+                cleanup.loadHistory();
+            } catch (Exception e) {
+                LOGGER.warn("ItemGraph could not read its cleanup history", e);
+            }
             // Schedule every 60 seconds, with an initial delay of 5 seconds
             executor.scheduleWithFixedDelay(this::runIngestionSafely, 5, 60, TimeUnit.SECONDS);
             LOGGER.info("ItemGraph worker started (native correlation every 60s, GriefLogger read-only sync {}, ground bridge window {}s).",
@@ -164,6 +175,7 @@ public class IngestionService {
                     WorkerShutdown.GRACEFUL_WAIT_MS, WorkerShutdown.INTERRUPTED_WAIT_MS);
             manualIngestionQueued.set(false);
             historicalImportQueued.set(false);
+            cleanupQueued.set(false);
             if (terminated) {
                 executor = null;
                 nodeManager.clearCaches();
@@ -196,6 +208,7 @@ public class IngestionService {
             }
         }
         runCorrelationSafely();
+        runScheduledCleanupSafely();
     }
 
     private void runCorrelationSafely() {
@@ -219,6 +232,57 @@ public class IngestionService {
             return result;
         } finally {
             OperationalMetrics.getInstance().recordCorrelation(System.nanoTime() - started, succeeded);
+        }
+    }
+
+    /** Sets after how many days evidence is deleted; 0, the default, keeps everything. */
+    public void configureRetention(int days) {
+        retentionDays = days;
+    }
+
+    public int retentionDays() {
+        return retentionDays;
+    }
+
+    private void runScheduledCleanupSafely() {
+        int days = retentionDays;
+        if (days <= 0 || !running.get()) return;
+        try {
+            long now = System.currentTimeMillis();
+            if (now - cleanup.lastStartedMs() >= CLEANUP_INTERVAL_MS) {
+                cleanup.delete(now - TimeUnit.DAYS.toMillis(days), "retention.raw_evidence=" + days, running::get);
+            }
+        } catch (Throwable t) {
+            LOGGER.error("Scheduled ItemGraph cleanup failed; it is retried on the next cycle", t);
+        }
+    }
+
+    /**
+     * Queues one admin-requested cleanup. {@code whenDone} runs on the worker thread with a
+     * null result after a failure. Returns false when stopped or when one is already queued.
+     */
+    public boolean requestCleanupAsync(long cutoffMs, String requestedBy,
+                                       java.util.function.Consumer<EvidenceCleanup.Result> whenDone) {
+        ScheduledExecutorService current = executor;
+        if (!running.get() || current == null || !cleanupQueued.compareAndSet(false, true)) {
+            return false;
+        }
+        try {
+            current.execute(() -> {
+                EvidenceCleanup.Result result = null;
+                try {
+                    result = cleanup.delete(cutoffMs, requestedBy, running::get);
+                } catch (Throwable t) {
+                    LOGGER.error("ItemGraph cleanup requested by {} failed", requestedBy, t);
+                } finally {
+                    cleanupQueued.set(false);
+                    whenDone.accept(result);
+                }
+            });
+            return true;
+        } catch (java.util.concurrent.RejectedExecutionException stopping) {
+            cleanupQueued.set(false);
+            return false;
         }
     }
 

@@ -6,7 +6,9 @@ import com.itemgraph.i18n.ItemGraphLanguage;
 import com.itemgraph.audit.AuditService;
 import com.itemgraph.audit.EventTaxonomy;
 import com.itemgraph.correlation.CorrelationResult;
+import com.itemgraph.config.ItemGraphOperationalSettings;
 import com.itemgraph.db.DatabaseManager;
+import com.itemgraph.retention.EvidenceCleanup;
 import com.itemgraph.ingest.IngestionResult;
 import com.itemgraph.ingest.IngestionService;
 import com.itemgraph.ingest.InternalObservationService;
@@ -50,6 +52,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.storage.LevelResource;
 
@@ -166,6 +169,12 @@ public final class ItemGraphCommands {
                                 .then(Commands.literal("now").executes(ItemGraphCommands::ingestNow))
                                 .then(Commands.literal("history").requires(source -> ItemGraphPermissions.canUse(source, ItemGraphPermissions.IMPORT))
                                         .executes(ItemGraphCommands::ingestHistory)))
+
+                        // /ig purge <days> [confirm]
+                        .then(Commands.literal("purge").requires(source -> ItemGraphPermissions.canUse(source, ItemGraphPermissions.PURGE))
+                                .then(Commands.argument("days", IntegerArgumentType.integer(1, ItemGraphOperationalSettings.MAX_RETENTION_DAYS))
+                                        .executes(ctx -> purge(ctx, false))
+                                        .then(Commands.literal("confirm").executes(ctx -> purge(ctx, true)))))
 
                         // /ig event <observationId|event:uuid>
                         .then(Commands.literal("event").requires(source -> ItemGraphPermissions.canUseAll(source, ItemGraphPermissions.EVENT, ItemGraphPermissions.AUDIT))
@@ -1888,6 +1897,13 @@ public final class ItemGraphCommands {
                             + " checkpoints=" + checkpoints
                             + " historicalImport=" + historicalImport);
             statusLines.add("[ItemGraph] inference ledger: activeEdges=" + activeEdges + " supersededEdges=" + supersededEdges);
+            int retentionDays = ingestion.retentionDays();
+            long deletedBefore = EvidenceCleanup.deletedBeforeMs();
+            statusLines.add((retentionDays == 0
+                    ? ItemGraphLanguage.text("status.retention_forever", "[ItemGraph] retention: records are kept forever.")
+                    : ItemGraphLanguage.text("status.retention_days", "[ItemGraph] retention: records older than {0} days are deleted daily.", retentionDays))
+                    + (deletedBefore == 0 ? "" : " " + ItemGraphLanguage.text("cleanup.note",
+                            "Records before {0} were deleted by a cleanup.", QueryFormatter.formatTime(deletedBefore))));
             return QueryDispatcher.QueryOutput.found(statusLines);
         });
     }
@@ -2019,6 +2035,50 @@ public final class ItemGraphCommands {
         }
         source.sendSuccess(() -> Component.literal(ItemGraphLanguage.text("ingest.manual_queued",
                 "[ItemGraph] Manual ingestion and correlation queued on the background worker; check /ig status for the result.")), false);
+        return 1;
+    }
+
+    /** Shortest age a player may delete, so a stolen operator account cannot wipe fresh evidence. */
+    static final int MIN_PLAYER_PURGE_DAYS = 30;
+
+    private static int purge(CommandContext<CommandSourceStack> ctx, boolean confirmed) {
+        CommandSourceStack source = ctx.getSource();
+        int days = IntegerArgumentType.getInteger(ctx, "days");
+        if (source.getEntity() != null && days < MIN_PLAYER_PURGE_DAYS) {
+            source.sendFailure(Component.literal(ItemGraphLanguage.text("purge.too_recent",
+                    "[ItemGraph] In game, only records older than {0} days can be deleted. Use the server console for newer ones.",
+                    MIN_PLAYER_PURGE_DAYS)));
+            return 0;
+        }
+        long cutoffMs = System.currentTimeMillis() - java.util.concurrent.TimeUnit.DAYS.toMillis(days);
+        String cutoff = QueryFormatter.formatTime(cutoffMs);
+        if (!confirmed) {
+            return QueryDispatcher.dispatch(source, ItemGraphPermissions.PURGE, "purge", conn ->
+                    QueryDispatcher.QueryOutput.found(List.of(ItemGraphLanguage.text("purge.preview",
+                            "[ItemGraph] {0} records are older than {1}. To delete them forever, run /ig purge {2} confirm.",
+                            EvidenceCleanup.count(conn, cutoffMs), cutoff, String.valueOf(days)))));
+        }
+        MinecraftServer server = source.getServer();
+        boolean queued = IngestionService.getInstance().requestCleanupAsync(cutoffMs, source.getTextName(), result ->
+                server.execute(() -> {
+                    if (result == null) {
+                        source.sendFailure(Component.literal(ItemGraphLanguage.text("purge.failed",
+                                "[ItemGraph] Cleanup failed; see the server log.")));
+                    } else if (!result.complete()) {
+                        source.sendFailure(Component.literal(ItemGraphLanguage.text("purge.stopped",
+                                "[ItemGraph] Cleanup stopped early after {0} records. Run it again to finish.", result.deleted())));
+                    } else {
+                        source.sendSuccess(() -> Component.literal(ItemGraphLanguage.text("purge.done",
+                                "[ItemGraph] Deleted {0} records older than {1}.", result.deleted(), cutoff)), true);
+                    }
+                }));
+        if (!queued) {
+            source.sendFailure(Component.literal(ItemGraphLanguage.text("purge.not_queued",
+                    "[ItemGraph] Cleanup was not started: one is already running or ItemGraph is stopped.")));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal(ItemGraphLanguage.text("purge.queued",
+                "[ItemGraph] Deleting records older than {0} in the background.", cutoff)), true);
         return 1;
     }
 

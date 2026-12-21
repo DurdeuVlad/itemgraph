@@ -468,8 +468,8 @@ not required to replace a GriefLogger capability because GriefLogger does not
 record those transfers.
 
 ItemGraph's query page cap defaults to ten rows and is operator-configurable in
-the range 1–100. Raw evidence is retained indefinitely and is never automatically
-purged. `ingestion.queue_frequency_ticks` defaults to 20, accepts the source
+the range 1–100. Raw evidence is retained indefinitely by default and is only
+deleted when an admin sets retention days or runs `/ig purge`. `ingestion.queue_frequency_ticks` defaults to 20, accepts the source
 range 1–100, and flushes on server end tick through a background worker; bounded
 SQL batch passes continue until the backlog drains. The isolated local NeoForge
 21.1.248 GameTest on Minecraft 1.21.1 persisted 8,000 uniquely tagged queued

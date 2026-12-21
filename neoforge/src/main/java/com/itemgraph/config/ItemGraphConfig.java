@@ -155,7 +155,7 @@ public class ItemGraphConfig {
 
         BUILDER.push("retention");
         RAW_EVIDENCE_RETENTION = defineString(BUILDER.comment(
-                "Raw evidence retention policy. Only 'indefinite' is supported; ItemGraph never purges raw evidence"),
+                "How long to keep evidence: 'indefinite' (default, nothing is ever deleted) or a number of days from 7 to 36500. With a number, older evidence is deleted once a day and cannot be recovered"),
                 "raw_evidence", "retention.raw_evidence", "indefinite");
         BUILDER.pop();
     }
