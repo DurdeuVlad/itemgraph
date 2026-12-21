@@ -174,6 +174,15 @@ public class CorrelationEngine {
             new ObservationEquivalenceService().reconcile(conn, startTime);
             List<PendingObservation> pending = loadPendingGroundObservations(conn);
 
+            // Exact links first: a drop must never take a pickup that carries another drop's
+            // item entity UUID just because it was evaluated earlier.
+            for (PendingObservation obs : pending) {
+                if (DROP_ACTIONS.contains(obs.actionType()) && obs.targetNodeId() != null
+                        && obs.itemEntityUuid() != null) {
+                    edges += bridgeByItemEntity(conn, obs, startTime);
+                }
+            }
+
             for (PendingObservation obs : pending) {
                 if (PICKUP_ACTION.equals(obs.actionType())) {
                     // Pickups are evidence for the drop-side search. Stamping records that
@@ -214,7 +223,7 @@ public class CorrelationEngine {
 
                 boolean createdEdgeForDrop = false;
                 while (dropRemaining > 0) {
-                    Bridge bridge = findNextBridge(conn, obs, dropRemaining);
+                    Bridge bridge = findNextBridge(conn, obs, dropRemaining, false);
                     if (bridge == null) {
                         break;
                     }
@@ -351,11 +360,31 @@ public class CorrelationEngine {
     }
 
     /**
+     * Links {@code drop} to every pickup of the same item entity, wherever the item had
+     * moved by then. Water, pistons, or a slope can carry it away from the drop block.
+     */
+    private int bridgeByItemEntity(Connection conn, PendingObservation drop, long nowMs) throws SQLException {
+        int remaining = drop.amount() - getSourceAllocated(conn, drop.id());
+        int edges = 0;
+        while (remaining > 0) {
+            Bridge bridge = findNextBridge(conn, drop, remaining, true);
+            if (bridge == null) {
+                break;
+            }
+            persistBridge(conn, drop, bridge, nowMs);
+            edges++;
+            remaining -= bridge.allocatedAmount();
+        }
+        return edges;
+    }
+
+    /**
      * Finds the next best admissible pickup bridge for the remaining quantity of {@code drop}.
      * Returns null if no eligible candidate exists.
      */
-    private Bridge findNextBridge(Connection conn, PendingObservation drop, int dropRemaining) throws SQLException {
-        CandidateBatch pickupBatch = findCandidatePickups(conn, drop);
+    private Bridge findNextBridge(Connection conn, PendingObservation drop, int dropRemaining,
+                                  boolean sameItemEntityOnly) throws SQLException {
+        CandidateBatch pickupBatch = findCandidatePickups(conn, drop, sameItemEntityOnly);
         List<Candidate> pickups = pickupBatch.candidates();
         if (pickups.isEmpty()) {
             return null;
@@ -441,7 +470,8 @@ public class CorrelationEngine {
         );
     }
 
-    private CandidateBatch findCandidatePickups(Connection conn, PendingObservation drop) throws SQLException {
+    private CandidateBatch findCandidatePickups(Connection conn, PendingObservation drop,
+                                                boolean sameItemEntityOnly) throws SQLException {
         String sql = """
             SELECT o.id, o.timestamp_ms, o.target_node_id, o.amount, o.item_entity_uuid,
                    COUNT(*) OVER () AS candidate_count,
@@ -455,7 +485,7 @@ public class CorrelationEngine {
                 GROUP BY a.observation_id
             ) alloc ON alloc.observation_id = o.id
             WHERE o.action_type = ?
-              AND o.node_id = ?
+              AND %s = ?
               AND o.fingerprint_id = ?
               AND o.timestamp_ms > ?
               AND o.timestamp_ms <= ?
@@ -466,11 +496,15 @@ public class CorrelationEngine {
             ORDER BY (CASE WHEN ? IS NOT NULL AND o.item_entity_uuid = ? THEN 0 ELSE 1 END) ASC,
                      o.timestamp_ms ASC, o.id ASC
             LIMIT ?
-        """;
+        """.formatted(sameItemEntityOnly ? "o.item_entity_uuid" : "o.node_id");
 
         try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setString(1, PICKUP_ACTION);
-            pstmt.setLong(2, drop.targetNodeId());
+            if (sameItemEntityOnly) {
+                pstmt.setString(2, drop.itemEntityUuid());
+            } else {
+                pstmt.setLong(2, drop.targetNodeId());
+            }
             pstmt.setLong(3, drop.fingerprintId());
             pstmt.setLong(4, drop.timestampMs());
             pstmt.setLong(5, drop.timestampMs() + windowMs());
@@ -745,6 +779,8 @@ public class CorrelationEngine {
         String dropper = describeNode(conn, drop.nodeId());
         String picker = describeNode(conn, bridge.pickup().playerNodeId());
         String place = describeNode(conn, drop.targetNodeId());
+        String pickupPlace = describeGroundOf(conn, bridge.pickup().id());
+        boolean sameBlock = place.equals(pickupPlace);
         String item = describeFingerprint(conn, drop.fingerprintId());
         long dtMs = bridge.pickup().timestampMs() - drop.timestampMs();
 
@@ -767,10 +803,10 @@ public class CorrelationEngine {
 
         StringBuilder sb = new StringBuilder();
         sb.append(String.format(Locale.ROOT,
-                "Ground bridge (%s): %s dropped %dx %s at %s on %s (observation %d); %s picked up %dx there %s later, on %s (observation %d). ",
+                "Ground bridge (%s): %s dropped %dx %s at %s on %s (observation %d); %s picked up %dx %s %s later, on %s (observation %d). ",
                 flowType,
                 dropper, drop.amount(), item, place, formatTime(drop.timestampMs()), drop.id(),
-                picker, bridge.allocatedAmount(), formatDuration(dtMs), formatTime(bridge.pickup().timestampMs()), bridge.pickup().id()));
+                picker, bridge.allocatedAmount(), sameBlock ? "there" : "at " + pickupPlace, formatDuration(dtMs), formatTime(bridge.pickup().timestampMs()), bridge.pickup().id()));
 
         sb.append(String.format(Locale.ROOT,
                 "Allocated %d unit%s (drop: %d/%d allocated, residual %d; pickup: %d/%d allocated, residual %d). ",
@@ -778,7 +814,9 @@ public class CorrelationEngine {
                 (drop.amount() - bridge.dropResidualAfter()), drop.amount(), bridge.dropResidualAfter(),
                 (bridge.pickup().originalAmount() - bridge.pickupResidualAfter()), bridge.pickup().originalAmount(), bridge.pickupResidualAfter()));
 
-        sb.append("Matched on exact item fingerprint and available quantity capacity, same ground block, pickup strictly after the drop, within the ")
+        sb.append("Matched on exact item fingerprint and available quantity capacity, ")
+                .append(sameBlock ? "same ground block" : "same item entity after it moved to another block")
+                .append(", pickup strictly after the drop, within the ")
                 .append(windowSeconds).append("s correlation window. ");
 
         sb.append(String.format(Locale.ROOT,
@@ -809,6 +847,15 @@ public class CorrelationEngine {
         }
 
         return sb.toString();
+    }
+
+    private String describeGroundOf(Connection conn, long pickupId) throws SQLException {
+        try (PreparedStatement pstmt = conn.prepareStatement("SELECT node_id FROM ig_observations WHERE id = ?")) {
+            pstmt.setLong(1, pickupId);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                return rs.next() ? describeNode(conn, rs.getLong(1)) : "observation " + pickupId;
+            }
+        }
     }
 
     private String describeNode(Connection conn, long nodeId) throws SQLException {

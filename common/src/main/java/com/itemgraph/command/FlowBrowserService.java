@@ -1,5 +1,6 @@
 package com.itemgraph.command;
 
+import com.itemgraph.audit.EventTaxonomy;
 import com.itemgraph.query.EventQueryService;
 import com.itemgraph.i18n.ItemGraphLanguage;
 import com.itemgraph.query.ExplainQueryService;
@@ -219,7 +220,7 @@ public final class FlowBrowserService {
      * <p>The failure consumer can run off the server thread when the delivery executor
      * runs inline during shutdown, so the flag reset stays thread-safe and the menu
      * re-render is gated on the server thread. When the flag was already cleared —
-     * e.g. a success consumer that failed mid-render — the restore still runs if the
+     * e.g. a success consumer that failed mid-render: the restore still runs if the
      * open menu still shows the loading state; the permission-denied dispatch path,
      * which invokes the failure consumer and still returns 0, restores only once.
      */
@@ -234,7 +235,7 @@ public final class FlowBrowserService {
         }
         if (!wasLoading && !menuShowsLoading(player)) {
             // Second invocation from the permission-denied dispatch path, which runs the
-            // failure consumer and still returns 0 — nothing left to restore.
+            // failure consumer and still returns 0: nothing left to restore.
             return;
         }
         showPage(player, session);
@@ -344,8 +345,8 @@ public final class FlowBrowserService {
     /**
      * Shows the pending state inside the currently open menu: the page label gains the
      * "(loading)" suffix and the paging controls are greyed out, matching the disabled
-     * controls `showPage` would render. Slots are mutated in place — a `SimpleContainer`
-     * update syncs to the client on the next tick — so `player.containerMenu` keeps its
+     * controls `showPage` would render. Slots are mutated in place: a `SimpleContainer`
+     * update syncs to the client on the next tick: so `player.containerMenu` keeps its
      * identity and the completion callback's `expectedMenu` check still passes.
      */
     static void markMenuLoading(ServerPlayer player) {
@@ -392,9 +393,9 @@ public final class FlowBrowserService {
                     FingerprintRef candidate = page.candidates().get(i);
                     String prefix = i == start ? pagePrefix : "[ItemGraph] ";
                     int ordinal = i - start + 1;
-                    String label = t("browser.ambiguous_candidate", "{0}. AMBIGUOUS candidate — {1}", ordinal, "");
+                    String label = t("browser.ambiguous_candidate", "{0}. AMBIGUOUS candidate: {1}", ordinal, "");
                     int identityLimit = Math.max(1, 80 - prefix.length() - label.length());
-                    lines.add(prefix + t("browser.ambiguous_candidate", "{0}. AMBIGUOUS candidate — {1}",
+                    lines.add(prefix + t("browser.ambiguous_candidate", "{0}. AMBIGUOUS candidate: {1}",
                             ordinal, safeSummary(safeIdentity(candidate), identityLimit)));
                 }
             } else {
@@ -404,25 +405,25 @@ public final class FlowBrowserService {
                     String prefix = i == start ? pagePrefix : "[ItemGraph] ";
                     int ordinal = i - start + 1;
                     String label = t("browser.ambiguous_node_candidate",
-                            "{0}. AMBIGUOUS node candidate — {1}", ordinal, "");
+                            "{0}. AMBIGUOUS node candidate: {1}", ordinal, "");
                     int descriptionLimit = Math.max(1, 80 - prefix.length() - label.length());
                     lines.add(prefix + t("browser.ambiguous_node_candidate",
-                            "{0}. AMBIGUOUS node candidate — {1}", ordinal,
+                            "{0}. AMBIGUOUS node candidate: {1}", ordinal,
                             safeSummary(candidate.describeShort(), descriptionLimit)));
                 }
             }
-            if (lines.isEmpty()) lines.add(pagePrefix + t("browser.ambiguous_empty", "AMBIGUOUS — no candidate details were recorded."));
+            if (lines.isEmpty()) lines.add(pagePrefix + t("browser.ambiguous_empty", "AMBIGUOUS: no candidate details were recorded."));
         } else if (page.resolution() == TracePage.Resolution.NOT_FOUND) {
-            lines.add(pagePrefix + t("browser.not_found", "UNRESOLVED — no matching item, player, or container was recorded."));
+            lines.add(pagePrefix + t("browser.not_found", "UNRESOLVED: no matching item, player, or container was recorded."));
         } else if (page.hops().isEmpty()) {
-            lines.add(pagePrefix + t("browser.empty", "UNRESOLVED — no observed or inferred movement was recorded in this window."));
+            lines.add(pagePrefix + t("browser.empty", "UNRESOLVED: no observed or inferred movement was recorded in this window."));
         } else {
             for (int i = 0; i < Math.min(page.pageSize(), page.hops().size()); i++) {
                 TraceHop hop = page.hops().get(i);
                 String evidence = companionEvidenceClass(hop);
-                String rowPrefix = "[ItemGraph] " + (i + 1) + ". " + evidence + " — ";
+                String rowPrefix = "[ItemGraph] " + (i + 1) + ". " + evidence + ": ";
                 int identityLimit = Math.max(1, Math.min(40, 80 - rowPrefix.length()));
-                lines.add("[ItemGraph] " + t("browser.row", "{0}. {1} — {2}",
+                lines.add("[ItemGraph] " + t("browser.row", "{0}. {1}: {2}",
                         i + 1, evidence, safeSummary(safeIdentity(hop.item()), identityLimit)));
             }
         }
@@ -434,6 +435,7 @@ public final class FlowBrowserService {
         if (hop.kind() == TraceHop.Kind.INFERRED) {
             return "INFERRED conf=" + QueryFormatter.formatConfidence(hop.confidence());
         }
+        if (hop.evidenceClass() == EventTaxonomy.EvidenceClass.UNRESOLVED) return "UNRESOLVED";
         return isAmbiguousSourceGroup(hop) ? "OBSERVED / AMBIGUOUS SOURCE GROUP" : "OBSERVED";
     }
 

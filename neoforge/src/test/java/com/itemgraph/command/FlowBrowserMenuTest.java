@@ -307,9 +307,9 @@ class FlowBrowserMenuTest {
         assertTrue(FlowBrowserService.pageCompanionLines(ambiguousTarget, 0).stream()
                 .anyMatch(line -> line.contains("AMBIGUOUS candidate")));
         assertTrue(FlowBrowserService.pageCompanionLines(unresolvedTarget, 0).stream()
-                .anyMatch(line -> line.contains("UNRESOLVED — no matching")));
+                .anyMatch(line -> line.contains("UNRESOLVED: no matching")));
         assertTrue(FlowBrowserService.pageCompanionLines(emptyHistory, 0).stream()
-                .anyMatch(line -> line.contains("UNRESOLVED — no observed or inferred movement")));
+                .anyMatch(line -> line.contains("UNRESOLVED: no observed or inferred movement")));
 
         List<FingerprintRef> tenCandidates = java.util.stream.IntStream.rangeClosed(1, 10)
                 .mapToObj(id -> new FingerprintRef(id, "minecraft:diamond", "candidate " + id, "hash" + id))

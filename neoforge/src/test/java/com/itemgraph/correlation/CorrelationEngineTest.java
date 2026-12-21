@@ -686,6 +686,57 @@ class CorrelationEngineTest {
         assertEquals(0, countEdges());
     }
 
+    /** A thrown item that rolled or floated away is still the same item entity. */
+    @Test
+    void sameItemEntityIsLinkedAcrossBlocks() throws Exception {
+        long playerA = insertPlayerNode("AlphaA");
+        long playerB = insertPlayerNode("BetaB");
+        long dropGround = insertGroundNode(20, 64, 20);
+        long pickupGround = insertGroundNode(24, 63, 20);
+        long fp = insertFingerprint("minecraft:diamond", "hash-diamond");
+        long dropTime = now - 5_000;
+        setEntity(insertObservation(dropTime, playerA, dropGround, fp, "DROP_ITEM", 1), "entity-1");
+        setEntity(insertObservation(dropTime + 2_000, pickupGround, playerB, fp, "PICKUP_ITEM", 1), "entity-1");
+
+        assertTrue(engine.runCorrelation().success());
+        assertEquals(1, countEdges());
+        try (Statement stmt = dbManager.getConnection().createStatement();
+             ResultSet rs = stmt.executeQuery("SELECT confidence, explanation FROM ig_inferred_edges")) {
+            assertTrue(rs.next());
+            assertEquals(0.999, rs.getDouble(1), 0.0001);
+            assertTrue(rs.getString(2).contains("24,63,20"), rs.getString(2));
+            assertFalse(rs.getString(2).contains("same ground block"), rs.getString(2));
+        }
+    }
+
+    /** Two identical items thrown at one block: each pickup goes to the drop it really came from. */
+    @Test
+    void earlierDropDoesNotTakeAnotherDropsItemEntity() throws Exception {
+        long playerA = insertPlayerNode("AlphaA");
+        long playerB = insertPlayerNode("BetaB");
+        long playerC = insertPlayerNode("GammaC");
+        long ground = insertGroundNode(20, 64, 20);
+        long fp = insertFingerprint("minecraft:diamond", "hash-diamond");
+        long dropTime = now - 10_000;
+        setEntity(insertObservation(dropTime, playerA, ground, fp, "DROP_ITEM", 1), "entity-1");
+        setEntity(insertObservation(dropTime + 1_000, playerC, ground, fp, "DROP_ITEM", 1), "entity-2");
+        setEntity(insertObservation(dropTime + 2_000, ground, playerB, fp, "PICKUP_ITEM", 1), "entity-2");
+
+        assertTrue(engine.runCorrelation().success());
+        try (Statement stmt = dbManager.getConnection().createStatement();
+             ResultSet rs = stmt.executeQuery("SELECT from_node_id FROM ig_inferred_edges")) {
+            assertTrue(rs.next());
+            assertEquals(playerC, rs.getLong(1));
+            assertFalse(rs.next());
+        }
+    }
+
+    private void setEntity(long observationId, String uuid) throws SQLException {
+        try (Statement stmt = dbManager.getConnection().createStatement()) {
+            stmt.executeUpdate("UPDATE ig_observations SET item_entity_uuid = '" + uuid + "' WHERE id = " + observationId);
+        }
+    }
+
     /**
      * A pickup ingested in a later cycle than the drop it explains must still be
      * matched. This is the case the "defer while the window is open" rule exists for,
