@@ -6,6 +6,8 @@ The project follows a simple pre-1.0 development changelog model.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
 ### Added
 
 - **Exact item filters (#45):** `/ig lookup`, `/ig trace item-filtered`,
@@ -28,8 +30,22 @@ The project follows a simple pre-1.0 development changelog model.
   Fabric with explicit version negotiation and item-metadata selectors.
 - The mod list shows the new chest and graph logo, on Fabric for the first time.
 
+### Changed
+
+- **Smaller database:** the first hopper transfer of an item is stored at once, and
+  identical repeats within 60 seconds become one row with the exact total and transfer
+  count. 200 busy hopper pairs wrote 155 MB per minute before and 4 MB now. The new setting
+  `merge_automation_seconds` changes the window; `0` keeps one row per transfer.
+
 ### Fixed
 
+- **Hopper lag:** 200 idle hoppers under full chests cost 121 ms per tick, enough to stall a
+  server. They now cost under 2 ms.
+- **Lost item trails:** a dropped item that rolled, floated, or was pushed to another block
+  before someone picked it up was never linked to that pickup. ItemGraph now links them by
+  item entity UUID, with confidence 0.999. Two identical items on one block no longer swap
+  owners.
+- The text list beside `/ig gui` called unresolved rows `OBSERVED`.
 - **Fabric packs:** ItemGraph demanded exactly Fabric API 0.116.12, so any pack with
   another version could not start. It now accepts 0.116.0 and newer.
 - Lookup rows ran their fields together (`time=...quantity=5subject=...`) because the

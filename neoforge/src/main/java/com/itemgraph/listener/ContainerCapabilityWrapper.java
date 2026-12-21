@@ -1,5 +1,6 @@
 package com.itemgraph.listener;
 
+import com.itemgraph.automation.HopperTransferCapture;
 import com.itemgraph.canon.CanonicalItem;
 import com.itemgraph.canon.ItemCanonicalizer;
 import com.itemgraph.ingest.InternalObservationService;
@@ -111,6 +112,12 @@ public class ContainerCapabilityWrapper implements IItemHandler {
     private void emitObservation(String direction, ItemStack stack) {
         try {
             CanonicalItem canonical = ItemCanonicalizer.canonicalizeStack(stack);
+            if (HopperTransferCapture.isWatching(dimension.location().toString(), pos)) {
+                // The hopper capture stores this change with its action. Only keep player
+                // session totals correct here, or the same items would be counted twice.
+                recordSessionDelta(direction, stack.getCount(), canonical, true);
+                return;
+            }
             submitObservation(direction, stack.getCount(), canonical);
         } catch (Exception e) {
             LOGGER.error("ContainerCapabilityWrapper: error submitting observation for {} at {}", direction, pos, e);
@@ -133,7 +140,8 @@ public class ContainerCapabilityWrapper implements IItemHandler {
         String levelId = dimension.location().toString();
         byte[] rawData = "{\"capture\":\"item_handler_capability\",\"caller\":\"unknown\"}"
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        boolean persisted = InternalObservationService.getInstance().submit(
+        InternalObservationService service = InternalObservationService.getInstance();
+        InternalObservationService.InternalObservation transfer =
                 new InternalObservationService.InternalObservation(
                         System.currentTimeMillis(),
                         actionType,
@@ -150,8 +158,13 @@ public class ContainerCapabilityWrapper implements IItemHandler {
                         amount,
                         null,
                         null
-                )
-        );
+                );
+        boolean persisted = service.mergeRoutineTransfer(transfer) || service.submit(transfer);
+        recordSessionDelta(direction, amount, canonical, persisted);
+        return persisted;
+    }
+
+    private void recordSessionDelta(String direction, int amount, CanonicalItem canonical, boolean persisted) {
         long delta = "INSERT".equals(direction) ? amount : -amount;
         ContainerInteractionTracker.getInstance().recordCapabilityDelta(
                 new ContainerInteractionTracker.ContainerKey(
@@ -159,6 +172,5 @@ public class ContainerCapabilityWrapper implements IItemHandler {
                 canonical,
                 delta,
                 persisted);
-        return persisted;
     }
 }

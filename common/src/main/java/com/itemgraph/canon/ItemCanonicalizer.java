@@ -84,6 +84,20 @@ public class ItemCanonicalizer {
     private static final int OPAQUE_DECODE_LOCK_STRIPES = 64;
     private static final LinkedHashMap<OpaqueDecodeKey, Boolean> OPAQUE_DECODE_FAILURES =
             new LinkedHashMap<>(128, 0.75f, true);
+    /**
+     * Live stacks repeat constantly (hoppers, pipes, farms) and encoding every component is
+     * expensive. Patches compare by value, so equal stacks share one bounded entry.
+     */
+    private static final int MAX_LIVE_STACK_CACHE_ENTRIES = 1_024;
+    private static final Map<LiveStackKey, CanonicalItem> LIVE_STACKS = new LinkedHashMap<>(256, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<LiveStackKey, CanonicalItem> eldest) {
+            return size() > MAX_LIVE_STACK_CACHE_ENTRIES;
+        }
+    };
+
+    private record LiveStackKey(net.minecraft.world.item.Item item, DataComponentPatch patch) { }
+
     private static final Object[] OPAQUE_DECODE_LOCKS = createDecodeLocks();
     private static volatile RegistryAccess activeRegistryAccess;
 
@@ -124,6 +138,9 @@ public class ItemCanonicalizer {
     /** Supplies the server's registry view from a loader adapter without binding this class to that loader. */
     public static void setRegistryAccess(RegistryAccess registryAccess) {
         activeRegistryAccess = registryAccess;
+        synchronized (LIVE_STACKS) {
+            LIVE_STACKS.clear();
+        }
         clearOpaqueDecodeFailureCache();
     }
 
@@ -257,8 +274,20 @@ public class ItemCanonicalizer {
         if (stack == null || stack.isEmpty()) {
             return new CanonicalItem("minecraft:air", sha256Hex("id=minecraft:air"), null, null, null);
         }
+        LiveStackKey key = new LiveStackKey(stack.getItem(), stack.getComponentsPatch());
+        synchronized (LIVE_STACKS) {
+            CanonicalItem cached = LIVE_STACKS.get(key);
+            if (cached != null) {
+                return cached;
+            }
+        }
         String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
-        return extractAndBuild(itemId, stack.getComponents(), null, null, null, registryAccessOrFallback());
+        CanonicalItem canonical = extractAndBuild(itemId, stack.getComponents(), null, null, null,
+                registryAccessOrFallback());
+        synchronized (LIVE_STACKS) {
+            LIVE_STACKS.put(key, canonical);
+        }
+        return canonical;
     }
 
     /** Canonical component strings for the public immutable ItemSnapshot DTO. */

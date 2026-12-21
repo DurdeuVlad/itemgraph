@@ -31,6 +31,7 @@ public class ItemGraphConfig {
     public static final ModConfigSpec.ConfigValue<Integer> MAX_BATCH_SIZE;
     public static final ModConfigSpec.ConfigValue<Integer> DATABASE_HEARTBEAT_INTERVAL_MS;
     public static final ModConfigSpec.ConfigValue<Boolean> CAPTURE_ENABLED;
+    public static final ModConfigSpec.ConfigValue<Integer> MERGE_AUTOMATION_SECONDS;
 
     /**
      * Fallback used when the NeoForge config spec is not loaded (unit tests, or a
@@ -107,6 +108,12 @@ public class ItemGraphConfig {
         CAPTURE_ENABLED = defineBoolean(
                 BUILDER.comment("Capture new ItemGraph-native observations and audit events; restart after changing"),
                 "enabled", "capture.enabled", true);
+        MERGE_AUTOMATION_SECONDS = defineInteger(BUILDER.comment(
+                "Merge repeated hopper and pipe transfers of the same item at the same container over this many",
+                "seconds into one record with the exact total. The first transfer is always stored at once.",
+                "0 stores every single transfer, which can grow the database by gigabytes per day"),
+                "merge_automation_seconds", "capture.merge_automation_seconds",
+                ItemGraphOperationalSettings.DEFAULT_MERGE_AUTOMATION_SECONDS, 0, 3_600);
         BUILDER.pop();
 
         BUILDER.push("storage");
@@ -265,6 +272,6 @@ public class ItemGraphConfig {
         return new ItemGraphOperationalSettings(MAX_PAGE_SIZE.get(), SERVER_SIDE_ONLY.get(),
                 QUEUE_POLL_INTERVAL_MS.get(), QUEUE_FREQUENCY_TICKS.get(), MAX_BATCH_SIZE.get(),
                 DATABASE_HEARTBEAT_INTERVAL_MS.get(), CAPTURE_ENABLED.get(),
-                RAW_EVIDENCE_RETENTION.get());
+                RAW_EVIDENCE_RETENTION.get(), MERGE_AUTOMATION_SECONDS.get());
     }
 }

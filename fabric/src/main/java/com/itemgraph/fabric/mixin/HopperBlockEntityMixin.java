@@ -1,6 +1,6 @@
 package com.itemgraph.fabric.mixin;
 
-import com.itemgraph.fabric.FabricNativeAuditEventListener;
+import com.itemgraph.automation.HopperTransferCapture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
@@ -19,14 +19,14 @@ public abstract class HopperBlockEntityMixin {
     private static void itemgraph$captureTransfer(Level level, BlockPos pos, BlockState state,
                                                    HopperBlockEntity hopper, BooleanSupplier enabled,
                                                    CallbackInfoReturnable<Boolean> callback) {
-        FabricNativeAuditEventListener.beginHopperTransferCapture(level, pos, hopper);
+        HopperTransferCapture.begin(level, pos, hopper);
     }
 
     @Inject(method = "tryMoveItems", at = @At("RETURN"))
     private static void itemgraph$recordTransfer(Level level, BlockPos pos, BlockState state,
                                                   HopperBlockEntity hopper, BooleanSupplier enabled,
                                                   CallbackInfoReturnable<Boolean> callback) {
-        FabricNativeAuditEventListener.finishHopperTransferCapture(
-                level, pos, hopper, callback.getReturnValueZ());
+        HopperTransferCapture.finish(level, pos, hopper, callback.getReturnValueZ(),
+                "fabric_hopper_net_delta");
     }
 }

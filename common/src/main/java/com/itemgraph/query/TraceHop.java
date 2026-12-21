@@ -144,6 +144,8 @@ public record TraceHop(
             detail += " [session net delta]";
         } else if ("queue_overflow_recovery".equals(obs.captureType())) {
             detail += " [queue overflow recovery]";
+        } else if ("merged_transfers".equals(obs.captureType())) {
+            detail += " [merged transfers]";
         }
         if (obs.evidenceEventUuid() != null) {
             detail += " [evidence_event_id=" + obs.evidenceEventUuid()

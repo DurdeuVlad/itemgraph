@@ -53,6 +53,9 @@ final class ObservationQueries {
                        WHEN o.source_type = 'ITEMGRAPH_INTERNAL'
                          AND substr(CAST(o.raw_data AS TEXT), 1, 128) LIKE '%\"capture\":\"queue_overflow_recovery\"%'
                            THEN 'queue_overflow_recovery'
+                       WHEN o.source_type = 'ITEMGRAPH_INTERNAL'
+                         AND substr(CAST(o.raw_data AS TEXT), 1, 128) LIKE '%\"capture\":\"merged_transfers\"%'
+                           THEN 'merged_transfers'
                        ELSE NULL
                    END AS o_capture_type,
                    o.action_type AS o_action_type,

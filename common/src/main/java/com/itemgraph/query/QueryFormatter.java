@@ -259,6 +259,8 @@ public final class QueryFormatter {
                 lines.add(indent + t("detail.scope_session", "scope:       session net delta; intra-session order is unknown and zero-net activity is not represented."));
             } else if ("queue_overflow_recovery".equals(obs.captureType())) {
                 lines.add(indent + t("detail.scope_recovery", "scope:       coalesced capability transfers recovered after queue rejection; caller remains UNKNOWN."));
+            } else if ("merged_transfers".equals(obs.captureType())) {
+                lines.add(indent + t("detail.scope_merged", "scope:       repeated automated transfers merged over this window; the amount is their exact total."));
             } else {
                 lines.add(indent + t("detail.scope_interval", "scope:       observation spans an interval; intra-interval event order is not available."));
             }

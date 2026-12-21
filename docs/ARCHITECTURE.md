@@ -202,7 +202,7 @@ The endpoint table below applies to quantity rows imported from GriefLogger's
 
 The containers-table split was corrected in Phase 5. Phases 2–4 wrote *every* containers row as container → player regardless of the action, which is only correct for a withdrawal. A deposit flows the other way, so every deposit in the database pointed backwards and was topologically indistinguishable from a withdrawal — including the final hop of the MVP chain (`Player B -> Chest B`), which is precisely the hop an admin asking *"where did my item end up"* cares about. Migration V5 clears observations and checkpoints so every containers row is re-read through the corrected mapping; the direction is recomputed from the source action rather than patched in place.
 
-`GROUND` nodes are keyed by dimension plus the block coordinate the logged position floors into, so a drop and a later pickup at the same block resolve to the same node. That shared node is what makes the MVP chain traversable:
+`GROUND` nodes are keyed by dimension plus the block coordinate the logged position floors into, so a drop and a later pickup at the same block resolve to the same node. When the item moved before the pickup, `CorrelationEngine` links the two rows by their shared item entity UUID instead, and does so before any same-block match. The ground position is what makes the MVP chain traversable:
 
 ```text
 Chest A -> Player A -> Ground -> Player B -> Chest B
@@ -746,9 +746,12 @@ were not stored.
   does not claim automatic interception of arbitrary modded inventories. NeoForge's
   native capability wrappers cover the vanilla providers listed above. Vanilla hopper
   transfers use a separate `HopperBlockEntity.tryMoveItems` hook on both loaders because
-  the vanilla path mutates `Container` directly. The NeoForge capture snapshots at most
-  seven adjacent positions and 512 total slots; both loaders report only net quantity
-  changes with an UNKNOWN caller and endpoint. Narrow `DispenserBlock` and `DropperBlock`
+  the vanilla path mutates `Container` directly. Both loaders share
+  `HopperTransferCapture`: it copies slot references of the hopper, the container it faces, and
+  the container above it (at most 512 slots), and reads item metadata only for slots that
+  changed after a confirmed move, so an idle hopper costs almost nothing. Only net quantity
+  changes are reported, with an UNKNOWN caller and endpoint. `RoutineTransferMerger` then
+  folds identical repeats within `merge_automation_seconds` into one row. Narrow `DispenserBlock` and `DropperBlock`
   wrappers bind their `dispenseFrom` calls to `DefaultDispenseItemBehavior.spawnItem` and record
   only an accepted `ItemEntity` after `Level.addFreshEntity` succeeds. That observed
   path becomes a source-container-to-ground row with the entity UUID; custom behaviors,

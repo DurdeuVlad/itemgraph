@@ -12,12 +12,14 @@ public record ItemGraphOperationalSettings(
         int maxBatchSize,
         int databaseHeartbeatIntervalMs,
         boolean captureEnabled,
-        String rawEvidenceRetention) {
+        String rawEvidenceRetention,
+        int mergeAutomationSeconds) {
 
     public static final int DEFAULT_MAX_PAGE_SIZE = 10;
     public static final int DEFAULT_QUEUE_POLL_INTERVAL_MS = 250;
     public static final int DEFAULT_QUEUE_FREQUENCY_TICKS = 20;
     public static final int DEFAULT_MAX_BATCH_SIZE = 100;
+    public static final int DEFAULT_MERGE_AUTOMATION_SECONDS = 60;
     public static final int DEFAULT_DATABASE_HEARTBEAT_INTERVAL_MS = 30_000;
 
     public ItemGraphOperationalSettings {
@@ -39,10 +41,22 @@ public record ItemGraphOperationalSettings(
         if (databaseHeartbeatIntervalMs < 1_000 || databaseHeartbeatIntervalMs > 3_600_000) {
             throw new IllegalArgumentException("operations.database_heartbeat_interval_ms must be in [1000,3600000]");
         }
+        if (mergeAutomationSeconds < 0 || mergeAutomationSeconds > 3_600) {
+            throw new IllegalArgumentException("capture.merge_automation_seconds must be in [0,3600]");
+        }
         if (rawEvidenceRetention == null || !rawEvidenceRetention.trim().equalsIgnoreCase("indefinite")) {
             throw new IllegalArgumentException("retention.raw_evidence must be 'indefinite'; ItemGraph does not purge or archive raw evidence");
         }
         rawEvidenceRetention = "indefinite";
+    }
+
+    public ItemGraphOperationalSettings(int maxPageSize, boolean serverSideOnly,
+                                        int queuePollIntervalMs, int queueFrequencyTicks, int maxBatchSize,
+                                        int databaseHeartbeatIntervalMs, boolean captureEnabled,
+                                        String rawEvidenceRetention) {
+        this(maxPageSize, serverSideOnly, queuePollIntervalMs, queueFrequencyTicks, maxBatchSize,
+                databaseHeartbeatIntervalMs, captureEnabled, rawEvidenceRetention,
+                DEFAULT_MERGE_AUTOMATION_SECONDS);
     }
 
     /** Compatibility constructor for callers which use the published default cadence. */
@@ -59,6 +73,7 @@ public record ItemGraphOperationalSettings(
         InternalObservationService.getInstance().configureOperations(
                 queuePollIntervalMs, queueFrequencyTicks, maxBatchSize,
                 databaseHeartbeatIntervalMs, captureEnabled);
+        InternalObservationService.getInstance().configureTransferMerging(mergeAutomationSeconds);
         QueryLimits.configureMaxPageSize(maxPageSize);
     }
 }

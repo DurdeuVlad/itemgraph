@@ -49,6 +49,8 @@ record FabricItemGraphConfig(DatabaseSettings databaseSettings, Path griefLogger
             properties.setProperty("database_heartbeat_interval_ms",
                     Integer.toString(ItemGraphOperationalSettings.DEFAULT_DATABASE_HEARTBEAT_INTERVAL_MS));
             properties.setProperty("capture_enabled", "true");
+            properties.setProperty("merge_automation_seconds",
+                    Integer.toString(ItemGraphOperationalSettings.DEFAULT_MERGE_AUTOMATION_SECONDS));
             properties.setProperty("raw_evidence_retention", "indefinite");
             try (OutputStream output = Files.newOutputStream(configFile)) {
                 properties.store(output, "ItemGraph server configuration");
@@ -83,7 +85,9 @@ record FabricItemGraphConfig(DatabaseSettings databaseSettings, Path griefLogger
                             ItemGraphOperationalSettings.DEFAULT_DATABASE_HEARTBEAT_INTERVAL_MS,
                             1_000, 3_600_000, configFile),
                     parseBoolean(properties, "capture_enabled", true, configFile),
-                    properties.getProperty("raw_evidence_retention", "indefinite"));
+                    properties.getProperty("raw_evidence_retention", "indefinite"),
+                    parseBoundedInt(properties, "merge_automation_seconds",
+                            ItemGraphOperationalSettings.DEFAULT_MERGE_AUTOMATION_SECONDS, 0, 3_600, configFile));
         } catch (IllegalArgumentException e) {
             throw new IOException("Invalid ItemGraph operations settings in " + configFile + ": " + e.getMessage(), e);
         }
@@ -176,6 +180,7 @@ record FabricItemGraphConfig(DatabaseSettings databaseSettings, Path griefLogger
             case "database_heartbeat_interval_ms" -> "operations.database_heartbeat_interval_ms";
             case "server_side_only" -> "operations.server_side_only";
             case "capture_enabled" -> "capture.enabled";
+            case "merge_automation_seconds" -> "capture.merge_automation_seconds";
             default -> propertyKey;
         };
     }

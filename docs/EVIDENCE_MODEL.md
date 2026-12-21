@@ -223,8 +223,14 @@ dropped and is not attributed to a player; `/ig status` reports `dropped` and
 `HOPPER_INSERT` and `HOPPER_EXTRACT` are bounded net deltas around a successful vanilla
 `HopperBlockEntity.tryMoveItems` call. They identify the changed container and leave the
 remote endpoint unknown; they do not claim a player or a specific modded machine. Both loader
-hooks snapshot only the hopper and six adjacent block positions, skip an incomplete snapshot,
-and cap it at 512 total container slots. `DISPENSER_DROP` and `DROPPER_DROP` are
+hooks snapshot only the hopper, the container it faces, and the container above it, never
+open an ungenerated loot chest, and cap the snapshot at 512 total container slots.
+
+The first transfer of an item is stored at once. Identical repeats (same action, container,
+and fingerprint) within `merge_automation_seconds` are stored as one interval row:
+the amount is the exact sum, and the raw data carries `"capture":"merged_transfers"` and the
+number of transfers. No quantity is estimated. A clean stop writes open windows; a server
+crash can lose at most the current window. `DISPENSER_DROP` and `DROPPER_DROP` are
 emitted only for a vanilla default-behavior `ItemEntity` accepted by `addFreshEntity`; each
 row connects the exact source block position to the ground node and retains the entity UUID.
 They do not cover projectile launches, bucket/container behavior, custom behaviors that do not

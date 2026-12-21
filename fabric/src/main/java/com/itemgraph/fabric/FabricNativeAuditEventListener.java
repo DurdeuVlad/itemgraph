@@ -45,8 +45,6 @@ import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.ItemSupplier;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ThrowableItemProjectile;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.UseAnim;
@@ -71,7 +69,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Fabric-native audit capture. Each callback copies only immutable identifiers,
@@ -79,7 +76,6 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class FabricNativeAuditEventListener {
     private static final Logger LOGGER = LoggerFactory.getLogger(FabricNativeAuditEventListener.class);
-    private static final AtomicLong HOPPER_CAPTURE_FAILURES = new AtomicLong();
     private static final int MAX_DETAIL_LENGTH = 16_384;
     private static final int MAX_DROP_CAPTURE_DEPTH = 32;
     private static final ThreadLocal<Deque<DropCapture>> PENDING_PLAYER_DROPS = new ThreadLocal<>();
@@ -91,11 +87,6 @@ public final class FabricNativeAuditEventListener {
     // acceptance, so unlike the NeoForge listener no added-to-level wait phase
     // is needed — the entity is airborne-and-added or already settled.
     private static final Map<UUID, PendingDrop> PENDING_DROPS = new LinkedHashMap<>();
-    private static final int MAX_HOPPER_CAPTURE_DEPTH = 16;
-    private static final int MAX_HOPPER_CAPTURE_POSITIONS = 7;
-    private static final int MAX_HOPPER_CAPTURE_SLOTS = 512;
-    private static final StackWalker HOPPER_STACK_WALKER = StackWalker.getInstance();
-    private static final ThreadLocal<Deque<HopperCapture>> PENDING_HOPPER_TRANSFERS = new ThreadLocal<>();
     private static final int MAX_DEATH_CAPTURE_DEPTH = 8;
     private static final StackWalker DEATH_STACK_WALKER = StackWalker.getInstance();
     private static final ThreadLocal<Deque<DeathCapture>> PENDING_PLAYER_DEATHS = new ThreadLocal<>();
@@ -133,14 +124,6 @@ public final class FabricNativeAuditEventListener {
         }
     }
 
-    private record HopperSite(StackTraceElement caller, int stackDepth) {
-    }
-
-    private record HopperCapture(ServerLevel level, HopperBlockEntity hopper, BlockPos hopperPos,
-                                 HopperSite site,
-                                 Map<BlockPos, Map<CanonicalItem, Integer>> before) {
-    }
-
     private record DeathSite(String callerClass, String callerMethod, int stackDepth) {
     }
 
@@ -154,9 +137,6 @@ public final class FabricNativeAuditEventListener {
             this.player = player;
             this.site = site;
         }
-    }
-
-    record HopperDelta(BlockPos containerPos, CanonicalItem item, int amount, boolean inserted) {
     }
 
     private FabricNativeAuditEventListener() {
@@ -1324,232 +1304,6 @@ public final class FabricNativeAuditEventListener {
             return;
         }
         recordUnknownItemObservation(player, "BREAK_ITEM", originalStack.copy(), 1);
-    }
-
-    /** Captures the bounded container neighborhood around one vanilla hopper. */
-    public static void beginHopperTransferCapture(Level level, BlockPos hopperPos, HopperBlockEntity hopper) {
-        if (!(level instanceof ServerLevel serverLevel) || hopperPos == null || hopper == null) {
-            PENDING_HOPPER_TRANSFERS.remove();
-            return;
-        }
-        Deque<HopperCapture> pending = PENDING_HOPPER_TRANSFERS.get();
-        if (pending == null) {
-            pending = new java.util.ArrayDeque<>();
-            PENDING_HOPPER_TRANSFERS.set(pending);
-        }
-        if (pending.size() >= MAX_HOPPER_CAPTURE_DEPTH) {
-            // A modded nested call can skip a RETURN injector. Bound stale
-            // snapshots so automation cannot retain server-thread state.
-            pending.clear();
-        }
-        Map<BlockPos, Map<CanonicalItem, Integer>> before;
-        try {
-            before = snapshotHopperContainers(serverLevel, hopperPos);
-        } catch (RuntimeException failure) {
-            reportHopperCaptureFailure("pre-transfer snapshot failed: " + failure);
-            before = null;
-        }
-        pending.push(new HopperCapture(serverLevel, hopper, hopperPos.immutable(),
-                currentHopperSite(), before));
-    }
-
-    /** Emits only net changes when the hopper transfer method reports success. */
-    public static void finishHopperTransferCapture(Level level, BlockPos hopperPos,
-                                                   HopperBlockEntity hopper, boolean moved) {
-        Deque<HopperCapture> pending = PENDING_HOPPER_TRANSFERS.get();
-        HopperCapture capture = removeMatchingHopperCapture(
-                pending, level, hopperPos, hopper, currentHopperSite());
-        if (pending != null && pending.isEmpty()) {
-            PENDING_HOPPER_TRANSFERS.remove();
-        }
-        if (capture == null || !moved || capture.before() == null) {
-            return;
-        }
-        Map<BlockPos, Map<CanonicalItem, Integer>> after;
-        try {
-            after = snapshotHopperContainers(capture.level(), capture.before().keySet());
-        } catch (RuntimeException failure) {
-            reportHopperCaptureFailure("post-transfer snapshot failed: " + failure);
-            return;
-        }
-        if (after == null) {
-            reportHopperCaptureFailure("post-transfer snapshot exceeded its configured bounds");
-            return;
-        }
-        for (HopperDelta delta : computeHopperDeltas(capture.before(), after)) {
-            recordHopperDelta(capture.level(), delta);
-        }
-    }
-
-    private static HopperCapture removeMatchingHopperCapture(Deque<HopperCapture> pending,
-                                                              Level level, BlockPos hopperPos,
-                                                              HopperBlockEntity hopper,
-                                                              HopperSite site) {
-        if (pending == null || pending.isEmpty() || !(level instanceof ServerLevel serverLevel)
-                || hopperPos == null || hopper == null) {
-            if (pending != null) {
-                pending.clear();
-            }
-            return null;
-        }
-        HopperCapture match = null;
-        for (HopperCapture candidate : pending) {
-            if (candidate.level() == serverLevel && candidate.hopper() == hopper
-                    && candidate.hopperPos().equals(hopperPos)
-                    && Objects.equals(candidate.site(), site)) {
-                match = candidate;
-                break;
-            }
-        }
-        if (match == null) {
-            // A throwing nested invocation has no RETURN callback. Do not let its
-            // snapshot pair with a later, unrelated hopper transfer.
-            pending.clear();
-            return null;
-        }
-        while (pending.peek() != match) {
-            pending.pop();
-        }
-        return pending.pop();
-    }
-
-    private static HopperSite currentHopperSite() {
-        return HOPPER_STACK_WALKER.walk(frames -> {
-            StackTraceElement caller = null;
-            int depth = 0;
-            int index = 0;
-            java.util.Iterator<StackWalker.StackFrame> iterator = frames.iterator();
-            while (iterator.hasNext()) {
-                StackWalker.StackFrame frame = iterator.next();
-                // 0=currentHopperSite, 1=begin/finish, 2=mixin handler,
-                // 3=HopperBlockEntity.tryMoveItems, 4=its caller. The
-                // target method's source line differs between HEAD and RETURN.
-                if (index == 4) {
-                    caller = frame.toStackTraceElement();
-                }
-                depth++;
-                index++;
-            }
-            return new HopperSite(caller, depth);
-        });
-    }
-
-    private static Map<BlockPos, Map<CanonicalItem, Integer>> snapshotHopperContainers(
-            ServerLevel level, BlockPos hopperPos) {
-        java.util.LinkedHashSet<BlockPos> positions = new java.util.LinkedHashSet<>();
-        positions.add(hopperPos.immutable());
-        for (Direction direction : Direction.values()) {
-            positions.add(hopperPos.relative(direction).immutable());
-        }
-        return snapshotHopperContainers(level, positions, false);
-    }
-
-    static Map<BlockPos, Map<CanonicalItem, Integer>> snapshotHopperContainers(
-            ServerLevel level, java.util.Collection<BlockPos> positions) {
-        return snapshotHopperContainers(level, positions, true);
-    }
-
-    static Map<BlockPos, Map<CanonicalItem, Integer>> snapshotHopperContainers(
-            ServerLevel level, java.util.Collection<BlockPos> positions, boolean requireEveryContainer) {
-        Map<BlockPos, Map<CanonicalItem, Integer>> snapshot = new java.util.LinkedHashMap<>();
-        int visitedSlots = 0;
-        for (BlockPos position : positions) {
-            if (snapshot.size() >= MAX_HOPPER_CAPTURE_POSITIONS) {
-                return null;
-            }
-            if (!level.hasChunkAt(position)) {
-                if (requireEveryContainer) {
-                    return null;
-                }
-                continue;
-            }
-            BlockEntity blockEntity = level.getBlockEntity(position);
-            if (!(blockEntity instanceof Container container)) {
-                if (requireEveryContainer) {
-                    return null;
-                }
-                continue;
-            }
-            int slotCount = container.getContainerSize();
-            if (!hopperSlotCountWithinBound(visitedSlots, slotCount)) {
-                return null;
-            }
-            visitedSlots += slotCount;
-            Map<CanonicalItem, Integer> totals = new java.util.LinkedHashMap<>();
-            for (int slot = 0; slot < slotCount; slot++) {
-                ItemStack stack = container.getItem(slot);
-                if (stack == null || stack.isEmpty()) {
-                    continue;
-                }
-                CanonicalItem item = ItemCanonicalizer.canonicalizeStack(stack);
-                totals.merge(item, stack.getCount(), Integer::sum);
-            }
-            snapshot.put(position.immutable(), Map.copyOf(totals));
-        }
-        return Map.copyOf(snapshot);
-    }
-
-    static boolean hopperSlotCountWithinBound(int visitedSlots, int candidateSlots) {
-        return visitedSlots >= 0 && visitedSlots <= MAX_HOPPER_CAPTURE_SLOTS
-                && candidateSlots >= 0
-                && candidateSlots <= MAX_HOPPER_CAPTURE_SLOTS - visitedSlots;
-    }
-
-    /** Computes per-container net deltas without observing intermediate slot mutations. */
-    static List<HopperDelta> computeHopperDeltas(
-            Map<BlockPos, Map<CanonicalItem, Integer>> before,
-            Map<BlockPos, Map<CanonicalItem, Integer>> after) {
-        if (before == null || after == null || before.isEmpty()) {
-            return List.of();
-        }
-        List<HopperDelta> deltas = new ArrayList<>();
-        for (Map.Entry<BlockPos, Map<CanonicalItem, Integer>> entry : before.entrySet()) {
-            BlockPos position = entry.getKey();
-            Map<CanonicalItem, Integer> beforeItems = entry.getValue();
-            Map<CanonicalItem, Integer> afterItems = after.getOrDefault(position, Map.of());
-            Set<CanonicalItem> items = new java.util.LinkedHashSet<>(beforeItems.keySet());
-            items.addAll(afterItems.keySet());
-            for (CanonicalItem item : items) {
-                int previous = beforeItems.getOrDefault(item, 0);
-                int current = afterItems.getOrDefault(item, 0);
-                int delta = current - previous;
-                if (delta > 0) {
-                    deltas.add(new HopperDelta(position, item, delta, true));
-                } else if (delta < 0) {
-                    deltas.add(new HopperDelta(position, item, -delta, false));
-                }
-            }
-        }
-        return List.copyOf(deltas);
-    }
-
-    private static void recordHopperDelta(ServerLevel level, HopperDelta delta) {
-        BlockPos containerPos = delta.containerPos();
-        String levelName = level.dimension().location().toString();
-        byte[] rawData = "{\"capture\":\"fabric_hopper_net_delta\",\"endpoint\":\"unknown\"}"
-                .getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        try {
-            boolean accepted = InternalObservationService.getInstance().submitNativeCapture(new InternalObservationService.InternalObservation(
-                System.currentTimeMillis(), delta.inserted() ? "HOPPER_INSERT" : "HOPPER_EXTRACT",
-                com.itemgraph.listener.ContainerInteractionTracker.UNKNOWN_CALLER_UUID,
-                com.itemgraph.listener.ContainerInteractionTracker.UNKNOWN_CALLER_NAME, levelName,
-                containerPos.getX(), containerPos.getY(), containerPos.getZ(),
-                levelName, (double) containerPos.getX(), (double) containerPos.getY(),
-                (double) containerPos.getZ(), "CONTAINER", delta.item().itemId(), rawData,
-                delta.item(), delta.amount(), null, null));
-            if (!accepted) {
-                reportHopperCaptureFailure("native capture backpressure queue exhausted for a hopper delta");
-            }
-        } catch (RuntimeException failure) {
-            reportHopperCaptureFailure("observation submission failed: " + failure);
-        }
-    }
-
-    private static void reportHopperCaptureFailure(String reason) {
-        long failures = HOPPER_CAPTURE_FAILURES.incrementAndGet();
-        if (failures == 1 || failures % 1_000 == 0) {
-            LOGGER.warn("ItemGraph omitted Fabric hopper evidence ({} total); latest reason: {}", failures, reason);
-        }
     }
 
     /** Records a crafting result taken from a server-side crafting result slot. */
