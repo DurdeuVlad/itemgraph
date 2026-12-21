@@ -5,6 +5,12 @@
   "name": "${mod_name}",
   "description": "${mod_description}",
   "authors": ["${mod_authors}"],
+  "contact": {
+    "homepage": "https://www.curseforge.com/minecraft/mc-mods/itemgraph",
+    "sources": "https://github.com/DurdeuVlad/itemgraph",
+    "issues": "https://github.com/DurdeuVlad/itemgraph/issues"
+  },
+  "icon": "itemgraph_icon.png",
   "license": ["${mod_license}"],
   "environment": "server",
   "entrypoints": {
@@ -15,7 +21,7 @@
     "fabricloader": ">=${fabric_loader_version}",
     "minecraft": "${fabric_minecraft_version_range}",
     "java": ">=21",
-    "fabric-api": "${fabric_api_version}",
+    "fabric-api": ">=${fabric_api_minimum_version}",
     "fabric-permissions-api-v0": "*"
   },
   "suggests": {

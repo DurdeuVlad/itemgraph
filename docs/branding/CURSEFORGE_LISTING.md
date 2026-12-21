@@ -10,9 +10,9 @@ Editing this draft does not publish or authorize changes to the external CurseFo
 
 | Asset | File Path | Dimensions | CurseForge Field | Notes |
 |---|---|---|---|---|
-| **Project Avatar (Logo)** | [`docs/branding/curseforge_avatar_512.png`](curseforge_avatar_512.png) | 512 × 512 | **Project Logo** | Dark slate tile with amber graph trace, nearest-neighbour pixel art. Also available in 1024×1024 at [`docs/branding/curseforge_avatar_1024.png`](curseforge_avatar_1024.png). |
+| **Project Avatar (Logo)** | [`docs/branding/curseforge_avatar_512.png`](curseforge_avatar_512.png) | 512 × 512 | **Project Logo** | Three chests joined in a triangle graph with a diamond, 32×32 pixel art, made by [`generate_logo.py`](generate_logo.py). Also available in 1024×1024 at [`docs/branding/curseforge_avatar_1024.png`](curseforge_avatar_1024.png). |
 | **Header Banner** | [`docs/branding/curseforge_banner.png`](curseforge_banner.png) | 1024 × 256 | **Project Description Header** | Includes title "ItemGraph", tagline, and slate graph motifs. Embed at top of Description. |
-| **In-Game Icon** | `common/src/main/resources/itemgraph_icon.png` | 256 × 256 | Bundled in Jar | The NeoForge metadata references the root resource path `itemgraph_icon.png`. |
+| **In-Game Icon** | `common/src/main/resources/itemgraph_icon.png` | 256 × 256 | Bundled in Jar | Same art as the project logo. `neoforge.mods.toml` and `fabric.mod.json` both reference `itemgraph_icon.png`. |
 | **Release Jar** | `itemgraph-<version>-neoforge.jar` | Jar File | **File Upload** | Upload only the approved release artifact for the target game and loader. Do not use a stale local build path. |
 
 ---
@@ -54,7 +54,7 @@ CurseForge projects with 3–5 clean screenshots convert substantially higher. T
    - **Content**: Run `/ig audit` reporting `HEALTHY (ALL INVARIANTS SATISFIED)`.
 
 5. **Screenshot 5: Server Status & Telemetry (`/ig status`)**
-   - **Caption**: *Operational status showing GriefLogger detection, ingestion throughput, and entity tracking.*
+   - **Caption**: *Operational status showing ItemGraph capture, queue throughput, and entity tracking.*
    - **Content**: Run `/ig status`.
 
 ---
@@ -70,7 +70,7 @@ CurseForge projects with 3–5 clean screenshots convert substantially higher. T
 
 ItemGraph is a server-side Minecraft moderation and forensic analysis mod for **Minecraft 1.21.1**. NeoForge is the primary loader; Fabric is also supported. Players do not need ItemGraph installed on their clients.
 
-Existing loggers (like GriefLogger or CoreProtect) are exceptional at telling you *what happened at a single coordinate*—who opened a chest, who broke a block, or who picked up an item. But when items disappear across players, ground drops, and containers, server admins are left manually cross-referencing timestamps.
+ItemGraph is a standalone server-side evidence and reconstruction mod. It records supported native server events and reconstructs plausible item movement across players, ground drops, and containers, with each inference linked to its supporting observations.
 
 **ItemGraph adds that missing reconstruction layer.**
 
@@ -100,7 +100,7 @@ Instead of assigning artificial, invasive UUIDs to every Minecraft item, ItemGra
 - **Container Inspector (`/ig inspect`)**: Lets a moderator right-click supported containers to inspect the exact dimension/position without opening or mutating the normal inventory.
 - **Block interaction audit**: Records the same main-hand attempts on GriefLogger's supported vanilla functional blocks. These are attempt records; ItemGraph does not label a pre-use callback as a completed interaction.
 - **Moderator Help (`/ig help`)**: Lists command routes and provides topic syntax, evidence semantics, limits, and examples; `/ig help permissions` explains access nodes.
-- **Preview Integration API**: Trusted NeoForge mods can register an evidence source, submit direct observations, and query bounded flows through `com.itemgraph.api` `PREVIEW_1`.
+- **Preview Integration API**: Trusted NeoForge mods can register an evidence source, submit direct observations, and query bounded flows through `com.itemgraph.api` `PREVIEW_3`.
 - **Live Invariant Auditor (`/ig audit`)**: Self-diagnosing auditor verifies database health, quantity conservation, and relational integrity on demand.
 
 ---
