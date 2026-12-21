@@ -93,15 +93,17 @@ public final class QueryFormatter {
             return lines;
         }
         for (AuditEventDetail event : events) {
-            String evidenceClass = EventTaxonomy.find(event.eventType(), EventTaxonomy.Surface.AUDIT_EVENT)
+            String evidenceClass = event.supersedingEventId() != null
+                    ? EventTaxonomy.EvidenceClass.UNRESOLVED.name()
+                    : EventTaxonomy.find(event.eventType(), EventTaxonomy.Surface.AUDIT_EVENT)
                     .map(definition -> definition.evidenceClass().name())
                     .orElse(EventTaxonomy.UNCLASSIFIED_EVIDENCE);
             String actor = auditActor(event);
             String subject = event.subjectId() == null ? "" : " subject=" + event.subjectId();
             String detail = event.detail() == null ? "" : " detail=" + escapeDetail(event.detail());
             String supersession = event.supersedingEventId() == null ? ""
-                    : " superseded_by=audit#" + event.supersedingEventId()
-                    + " reason=" + event.supersessionReason();
+                    : " reason=EVIDENCE_SUPERSEDED superseded_by=audit#" + event.supersedingEventId()
+                    + " supersession_reason=" + event.supersessionReason();
             lines.add(PREFIX + t("audit_events.row", "[{11}] audit#{0} {1} actor={2} at {3} [{4}, {5}, {6}] time={7}{8}{9}{10}",
                     event.id(), event.eventType(), actor, event.levelName(), formatCoordinate(event.x()),
                     formatCoordinate(event.y()), formatCoordinate(event.z()), formatTime(event.timestampMs()),
@@ -175,12 +177,17 @@ public final class QueryFormatter {
                         + formatCoordinate(row.y()) + ", " + formatCoordinate(row.z()) + "]";
             }
             String quantity = row.quantity() == null ? t("unified.quantity_unknown", " quantity=UNKNOWN")
-                    : row.quantity() == 0 ? "" : t("unified.quantity", " quantity={0}", row.quantity());
+                    : row.quantity() == 0 ? "" : t("unified.quantity", " quantity={0}", row.quantity())
+                    + (row.quantityImpact() == row.quantity() ? ""
+                            : t("unified.quantity_impact", " quantity_impact={0}", row.quantityImpact()));
             String subject = row.subjectId() == null ? "" : t("unified.subject", " subject={0}", row.subjectId());
             String detail = row.detail() == null ? "" : t("unified.detail", " detail={0}", escapeDetail(row.detail()));
+            String reason = row.reasonCode() == null ? "" : t("unified.reason", " reason={0}", row.reasonCode())
+                    + (row.candidateEvidenceIds().isEmpty() ? ""
+                    : " candidates=" + candidateList(row.candidateEvidenceIds(), row.candidateEvidenceTruncated()));
             lines.add(PREFIX + t("unified.row", "[{0}] {1} {2} {3} actor={4} at {5} time={6}{7}{8}{9}",
                     row.evidenceClass(), row.source(), row.evidenceId(), row.actionType(), actor, location,
-                    formatTime(row.timestampMs()), quantity, subject, detail));
+                    formatTime(row.timestampMs()), quantity, subject + reason, detail));
         }
         return lines;
     }
@@ -259,6 +266,12 @@ public final class QueryFormatter {
         lines.add(indent + t("detail.source", "source:      {0}{1}", obs.sourceType(),
                 obs.sourceEventId() != null ? " event#" + obs.sourceEventId() : " (no source event id)"));
         lines.add(indent + t("detail.action", "action:      {0}  amount: {1}x", obs.actionType(), obs.amount()));
+        lines.add(indent + t("detail.evidence_class", "evidence:    {0}{1}", obs.evidenceClass().name(),
+                obs.reasonCode() == null ? "" : " reason=" + obs.reasonCode()));
+        if (obs.quantityImpact() != obs.amount()) {
+            lines.add(indent + t("detail.quantity_impact", "quantity:    impact={0} of reported={1}",
+                    obs.quantityImpact(), obs.amount()));
+        }
         if (obs.dispositionReason() != null) {
             lines.add(indent + t("detail.evidence_excluded", "evidence:    excluded from current item flow; {0}", obs.dispositionReason()));
             lines.add(indent + t("detail.quantity_unproven", "quantity:    historical callback amount is not proof of a transfer"));
@@ -283,6 +296,10 @@ public final class QueryFormatter {
             } else {
                 lines.add(indent + t("detail.source_group_ambiguous", "source group: ambiguous #{0}; no independent quantity capacity; {1}",
                         group.id(), group.explanation()));
+                if (!group.candidateEvidenceIds().isEmpty()) {
+                    lines.add(indent + t("detail.source_group_candidates", "candidates:  {0}",
+                            candidateList(group.candidateEvidenceIds(), group.candidatesTruncated())));
+                }
             }
         }
         lines.add(indent + t("detail.correlated", "correlated:  {0}", obs.correlatedAtMs() == null
@@ -329,6 +346,13 @@ public final class QueryFormatter {
         lines.add("  " + t("explain.confidence", "confidence:  {0}", formatConfidence(edge.confidence())));
         lines.add("  " + t("explain.inferred_at", "inferred at: {0}", formatTime(edge.createdAtMs())));
         lines.add("  " + t("explain.why", "why:         {0}", edge.explanation() == null ? "(no explanation stored)" : edge.explanation()));
+        if (!edge.competingCandidateEvidenceIds().isEmpty()) {
+            lines.add("  " + t("explain.competing_candidates", "competing candidates: {0}",
+                    candidateList(edge.competingCandidateEvidenceIds(), edge.competingCandidatesTruncated())));
+        } else if (!edge.competingCandidatesAvailable()) {
+            lines.add("  " + t("explain.competing_candidates_unavailable",
+                    "competing candidates: unavailable for this legacy edge"));
+        }
 
         if (edge.evidence().isEmpty()) {
             lines.add("  " + t("explain.no_evidence", "supporting evidence: NONE RECORDED - this edge cites no observations and cannot be justified."));
@@ -367,7 +391,7 @@ public final class QueryFormatter {
                         ? t("trace.capped_from", " (capped from {0})", result.requestedLimit()) : ""));
 
         if (result.hops().isEmpty()) {
-            lines.add("  " + t("trace.empty", "No observed or inferred movement recorded for {0} in that window.",
+            lines.add("  " + t("trace.empty", "No observed, inferred, ambiguous, or unresolved evidence recorded for {0} in that window.",
                     result.fingerprint() != null ? t("trace.this_fingerprint", "this fingerprint") : result.targetDescription()));
             return lines;
         }
@@ -382,8 +406,8 @@ public final class QueryFormatter {
             lines.add("  " + t("trace.session_delta_note", "Session net container deltas are interval measurements; intra-session order is unknown, and zero-net activity is not represented."));
         }
 
-        lines.add("  " + t("trace.counts", "{0} observed hop{1}, {2} inferred hop{3}.", result.observedCount(),
-                result.observedCount() == 1 ? "" : "s", result.inferredCount(), result.inferredCount() == 1 ? "" : "s"));
+        lines.add("  " + t("trace.counts", "{0} observed, {1} inferred, {2} ambiguous, {3} unresolved result(s).",
+                result.observedCount(), result.inferredCount(), result.ambiguousCount(), result.unresolvedCount()));
         if (result.truncated()) {
             lines.add("  " + t("trace.truncated", "TRUNCATED at {0} hops - more movement matched. Narrow the window or raise the limit (max {1}).",
                     result.appliedLimit(), QueryLimits.MAX_LIMIT));
@@ -402,9 +426,13 @@ public final class QueryFormatter {
     }
 
     public static String formatHop(TraceHop hop, boolean showItem) {
-        String label = hop.kind() == TraceHop.Kind.OBSERVED
-                ? "[OBSERVED]"
-                : "[INFERRED conf=" + formatConfidence(hop.confidence()) + "]";
+        String label = switch (hop.evidenceClass()) {
+            case OBSERVED -> "[OBSERVED]";
+            case INFERRED -> "[INFERRED conf=" + formatConfidence(hop.confidence())
+                    + (hop.reasonCode() == null ? "" : " reason=" + hop.reasonCode()) + "]";
+            case AMBIGUOUS -> "[AMBIGUOUS reason=" + hop.reasonCode() + "]";
+            case UNRESOLVED -> "[UNRESOLVED reason=" + hop.reasonCode() + "]";
+        };
 
         String reference = switch (hop.source()) {
             case OBSERVATION -> "(observation#" + hop.refId() + " " + hop.detail() + ")";
@@ -415,12 +443,17 @@ public final class QueryFormatter {
         String itemSuffix = (showItem && hop.item() != null && hop.item().resolved())
                 ? " [" + hop.item().describe() + "]"
                 : "";
+        String candidates = hop.candidateEvidenceIds().isEmpty() ? ""
+                : " candidates=" + candidateList(hop.candidateEvidenceIds(), hop.candidateEvidenceTruncated());
 
-            String time = hop.endMs() > hop.timestampMs()
+        String time = hop.endMs() > hop.timestampMs()
                 ? t("trace.hop_during", "during [{0} -> {1}]", formatTime(hop.timestampMs()), formatTime(hop.endMs()))
                 : t("trace.hop_at", "at {0}", formatTime(hop.timestampMs()));
+        String quantity = hop.quantityImpact() == hop.amount()
+                ? hop.amount() + "x"
+                : "reported=" + hop.amount() + "x quantity_impact=" + hop.quantityImpact();
         return label + " " + nodeShort(hop.origin()) + " -> " + nodeShort(hop.destination())
-                + " : " + hop.amount() + "x" + itemSuffix + " " + time + " " + reference;
+                + " : " + quantity + itemSuffix + " " + time + " " + reference + candidates;
     }
 
     public static String traceNoSuchFingerprint(long fingerprintId) {
@@ -440,10 +473,16 @@ public final class QueryFormatter {
         lines.add(PREFIX + t("trace.fingerprint_candidate_count", "Query '{0}' matched {1} item fingerprints:", query, candidates.size()));
         for (FingerprintRef c : candidates) {
             lines.add("  " + t("trace.fingerprint_candidate_row", "#{0}: {1} [hash={2}]",
-                    c.id(), c.describe(), c.fingerprintHash()));
+                    c.id(), c.describe(), c.fingerprintHash())
+                    + (c.componentIndexUnresolved() ? " " + t("browser.component_filter_unresolved",
+                    "COMPONENT_FILTER_UNRESOLVED: possible candidate; metadata match unconfirmed.") : ""));
         }
         lines.add("  " + t("trace.select_fingerprint", "Use /ig trace item \"id:<id>\" or /ig gui item \"id:<id>\" to select a specific fingerprint."));
         return lines;
+    }
+
+    private static String candidateList(List<String> ids, boolean truncated) {
+        return String.join(",", ids) + (truncated ? ",…(truncated)" : "");
     }
 
     public static List<String> formatNodeCandidates(String target, List<NodeRef> candidates) {

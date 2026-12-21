@@ -8,6 +8,7 @@ import com.itemgraph.query.NodeRef;
 import com.itemgraph.query.QueryFormatter;
 import com.itemgraph.query.QueryLimits;
 import com.itemgraph.query.QueryWindow;
+import com.itemgraph.query.ItemMetadataPredicate;
 import com.itemgraph.query.TraceCursor;
 import com.itemgraph.query.TraceHop;
 import com.itemgraph.query.TracePage;
@@ -54,13 +55,15 @@ public final class FlowBrowserService {
         CONTAINER
     }
 
-    private record Target(TargetKind kind, String query, String dimension, int x, int y, int z,
+    private record Target(TargetKind kind, String query, List<ItemMetadataPredicate> metadataPredicates,
+                          String dimension, int x, int y, int z,
                           Long resolvedId) {
         TracePage load(Connection conn, QueryWindow window, TraceCursor cursor,
                        TracePage.Direction direction) throws SQLException {
             return switch (kind) {
                 case ITEM -> resolvedId == null
-                        ? TRACE_QUERIES.traceItemPage(conn, query, pageSize(), window, cursor, direction)
+                        ? TRACE_QUERIES.traceItemPage(conn, query, metadataPredicates,
+                                pageSize(), window, cursor, direction)
                         : TRACE_QUERIES.traceFingerprintPage(conn, resolvedId, pageSize(), window, cursor, direction);
                 case PLAYER -> resolvedId == null
                         ? TRACE_QUERIES.tracePlayerPage(conn, query, pageSize(), window, cursor, direction)
@@ -72,11 +75,11 @@ public final class FlowBrowserService {
         }
 
         Target forFingerprint(long fingerprintId) {
-            return new Target(TargetKind.ITEM, null, null, 0, 0, 0, fingerprintId);
+            return new Target(TargetKind.ITEM, null, metadataPredicates, null, 0, 0, 0, fingerprintId);
         }
 
         Target forNode(long nodeId) {
-            return new Target(kind, query, dimension, x, y, z, nodeId);
+            return new Target(kind, query, metadataPredicates, dimension, x, y, z, nodeId);
         }
 
         Target resolved(TracePage page) {
@@ -84,11 +87,11 @@ public final class FlowBrowserService {
                 return this;
             }
             if (kind == TargetKind.ITEM && page.fingerprint() != null) {
-                return new Target(kind, query, dimension, x, y, z, page.fingerprint().id());
+                return new Target(kind, query, metadataPredicates, dimension, x, y, z, page.fingerprint().id());
             }
             return page.targetNode() == null
                     ? this
-                    : new Target(kind, query, dimension, x, y, z, page.targetNode().id());
+                    : new Target(kind, query, metadataPredicates, dimension, x, y, z, page.targetNode().id());
         }
     }
 
@@ -99,6 +102,7 @@ public final class FlowBrowserService {
         int pageIndex;
         int candidatePageIndex;
         volatile boolean loading;
+        boolean metadataMatchUnconfirmed;
 
         BrowserSession(Target target, QueryWindow window) {
             this.target = target;
@@ -115,11 +119,24 @@ public final class FlowBrowserService {
     private FlowBrowserService() {}
 
     static int openItem(CommandSourceStack source, String query, Long sinceMinutes) {
-        return open(source, new Target(TargetKind.ITEM, query, null, 0, 0, 0, null), sinceMinutes);
+        return openItem(source, query, sinceMinutes, List.of());
+    }
+
+    static int openItem(CommandSourceStack source, String query, Long sinceMinutes,
+                        List<ItemMetadataPredicate> metadataPredicates) {
+        return open(source, new Target(TargetKind.ITEM, query, List.copyOf(metadataPredicates),
+                null, 0, 0, 0, null), sinceMinutes);
+    }
+
+    static int openItem(CommandSourceStack source, String query,
+                        List<ItemMetadataPredicate> metadataPredicates, QueryWindow window) {
+        return open(source, new Target(TargetKind.ITEM, query, List.copyOf(metadataPredicates),
+                null, 0, 0, 0, null), window);
     }
 
     static int openPlayer(CommandSourceStack source, String playerName, Long sinceMinutes) {
-        return open(source, new Target(TargetKind.PLAYER, playerName, null, 0, 0, 0, null), sinceMinutes);
+        return open(source, new Target(TargetKind.PLAYER, playerName, List.of(),
+                null, 0, 0, 0, null), sinceMinutes);
     }
 
     /**
@@ -129,18 +146,30 @@ public final class FlowBrowserService {
      */
     public static int openContainer(CommandSourceStack source, String dimension, int x, int y, int z,
                                     Long sinceMinutes) {
-        return open(source, new Target(TargetKind.CONTAINER, null, dimension, x, y, z, null), sinceMinutes);
+        return open(source, new Target(TargetKind.CONTAINER, null, List.of(), dimension, x, y, z, null), sinceMinutes);
     }
 
     private static int open(CommandSourceStack source, Target target, Long sinceMinutes) {
-        if (!(source.getEntity() instanceof ServerPlayer)
-                || !ItemGraphPermissions.canUseAll(source, ItemGraphPermissions.GUI, ItemGraphPermissions.AUDIT)) {
-            source.sendFailure(Component.literal(ItemGraphLanguage.text("flow.browser.permission_denied", "[ItemGraph] The flow browser requires GUI and audit permissions.")));
-            return 0;
-        }
         QueryWindow window = sinceMinutes == null
                 ? QueryWindow.unbounded()
                 : QueryWindow.lastMinutes(sinceMinutes, System.currentTimeMillis());
+        return open(source, target, window);
+    }
+
+    private static List<String> requiredPermissions(Target target) {
+        return target.metadataPredicates().isEmpty()
+                ? List.of(ItemGraphPermissions.GUI, ItemGraphPermissions.AUDIT)
+                : List.of(ItemGraphPermissions.GUI, ItemGraphPermissions.AUDIT, ItemGraphPermissions.METADATA);
+    }
+
+    private static int open(CommandSourceStack source, Target target, QueryWindow window) {
+        if (!(source.getEntity() instanceof ServerPlayer)
+                || !QueryDispatcher.authorizedFor(source, requiredPermissions(target))) {
+            source.sendFailure(Component.literal(target.metadataPredicates().isEmpty()
+                    ? ItemGraphLanguage.text("flow.browser.permission_denied", "[ItemGraph] The flow browser requires GUI and audit permissions.")
+                    : ItemGraphLanguage.text("lookup.metadata_required", "[ItemGraph] Item metadata filters require itemgraph.metadata.")));
+            return 0;
+        }
         BrowserSession session = new BrowserSession(target, window);
         source.sendSuccess(() -> Component.literal(ItemGraphLanguage.text("flow.browser.loading", "[ItemGraph] Loading read-only flow browser...")), false);
         return loadPage(source, session, null, TracePage.Direction.FORWARD, 0);
@@ -154,12 +183,12 @@ public final class FlowBrowserService {
         AbstractContainerMenu expectedMenu = requester.containerMenu;
         session.loading = true;
         markMenuLoading(requester);
-        int accepted = QueryDispatcher.dispatchData(source, List.of(ItemGraphPermissions.GUI, ItemGraphPermissions.AUDIT), "gui flow",
+        int accepted = QueryDispatcher.dispatchData(source, requiredPermissions(session.target), "gui flow",
                 conn -> session.target.load(conn, session.window, cursor, direction),
                 (returnedSource, page) -> {
                     session.loading = false;
                     if (!(returnedSource.getEntity() instanceof ServerPlayer player)
-                            || !ItemGraphPermissions.canUseAll(returnedSource, ItemGraphPermissions.GUI, ItemGraphPermissions.AUDIT)
+                            || !QueryDispatcher.authorizedFor(returnedSource, requiredPermissions(session.target))
                             || player.containerMenu != expectedMenu) {
                         return;
                     }
@@ -171,6 +200,8 @@ public final class FlowBrowserService {
                     }
                     session.pageIndex = pageIndex;
                     session.page = page;
+                    session.metadataMatchUnconfirmed |= page.fingerprint() != null
+                            && page.fingerprint().componentIndexUnresolved();
                     session.target = session.target.resolved(page);
                     showPage(player, session);
                 }, () -> restoreMenuAfterFailedLoad(requester, expectedMenu, session));
@@ -255,7 +286,7 @@ public final class FlowBrowserService {
             }
         } else if (page.hops().isEmpty()) {
             items.set(22, display(Items.PAPER, t("browser.no_movement_title", "No recorded movement"), List.of(
-                    page.targetDescription(), t("browser.no_movement_lore", "No observed or inferred movement was recorded in this time window."))));
+                    page.targetDescription(), t("browser.no_movement_lore", "No observed, inferred, ambiguous, or unresolved evidence was recorded in this time window."))));
         } else {
             for (int i = 0; i < Math.min(page.pageSize(), page.hops().size()); i++) {
                 items.set(i, withMenuSlotLabel(hopItem(page.hops().get(i)), i + 1));
@@ -272,6 +303,16 @@ public final class FlowBrowserService {
                 hasPrevious ? new FlowBrowserMenu.Action(FlowBrowserMenu.ActionType.PREVIOUS_PAGE, 0) : null);
         List<String> pageLore = new ArrayList<>(List.of(page.targetDescription(),
                 t("browser.window", "Window: {0}", page.window().describe())));
+        if (session.metadataMatchUnconfirmed) {
+            pageLore.add(t("browser.component_filter_unresolved",
+                    "COMPONENT_FILTER_UNRESOLVED: possible candidate; metadata match unconfirmed."));
+        }
+        if (!session.target.metadataPredicates().isEmpty()) {
+            pageLore.add(t("browser.filters", "Filters: {0}", session.target.metadataPredicates().stream()
+                    .map(ItemMetadataPredicate::normalizedToken)
+                    .collect(java.util.stream.Collectors.joining(" "))));
+            pageLore.add(t("browser.exact_time_bounds", "Exact time bounds: {0}", session.window.normalizedPredicate()));
+        }
         pageLore.add(page.resolution() == TracePage.Resolution.AMBIGUOUS
                 ? t("browser.candidate_cap", "Candidate list capped at 10 matches.")
                 : t("browser.timeline_page_size", "Up to {0} timeline entries per page.", pageSize()));
@@ -296,6 +337,7 @@ public final class FlowBrowserService {
 
         sendPageCompanion(player, page, candidateList ? session.candidatePageIndex : session.pageIndex);
         openMenu(player, menuTitle(page), items, actions,
+                requiredPermissions(session.target),
                 (clickingPlayer, action) -> handlePageAction(clickingPlayer, session, action));
     }
 
@@ -421,7 +463,7 @@ public final class FlowBrowserService {
     }
 
     private static void handlePageAction(ServerPlayer player, BrowserSession session, FlowBrowserMenu.Action action) {
-        if (!ItemGraphPermissions.canUseAll(player.createCommandSourceStack(), ItemGraphPermissions.GUI, ItemGraphPermissions.AUDIT)) {
+        if (!QueryDispatcher.authorizedFor(player.createCommandSourceStack(), requiredPermissions(session.target))) {
             player.closeContainer();
             return;
         }
@@ -488,12 +530,12 @@ public final class FlowBrowserService {
         browser.loading = true;
         AbstractContainerMenu expectedMenu = player.containerMenu;
         markMenuLoading(player);
-        int accepted = QueryDispatcher.dispatchData(player.createCommandSourceStack(), List.of(ItemGraphPermissions.GUI, ItemGraphPermissions.AUDIT), "gui detail",
+        int accepted = QueryDispatcher.dispatchData(player.createCommandSourceStack(), requiredPermissions(browser.target), "gui detail",
                 conn -> detailLines(conn, hop),
                 (source, lines) -> {
                     browser.loading = false;
                     if (source.getEntity() instanceof ServerPlayer viewer
-                            && ItemGraphPermissions.canUseAll(source, ItemGraphPermissions.GUI, ItemGraphPermissions.AUDIT)
+                            && QueryDispatcher.authorizedFor(source, requiredPermissions(browser.target))
                             && viewer.containerMenu == expectedMenu) {
                         DetailSession detail = new DetailSession(browser, detailTitle(hop), lines, 0);
                         showDetails(viewer, detail);
@@ -514,9 +556,13 @@ public final class FlowBrowserService {
                     .map(QueryFormatter::formatExplain)
                     .orElseGet(() -> List.of(QueryFormatter.explainNotFound(hop.refId())));
             case TRANSFORMATION -> List.of(
-                    "[OBSERVED] TRANSFORMATION #" + hop.refId(),
+                    "[" + hop.evidenceClass() + "] TRANSFORMATION #" + hop.refId(),
                     t("browser.detail.time", "time: {0}", QueryFormatter.formatTime(hop.timestampMs())),
-                    t("browser.detail.quantity", "quantity: {0}x", hop.amount()),
+                    t("browser.detail.reported_quantity", "reported quantity: {0}x; quantity impact: {1}",
+                            hop.amount(), hop.quantityImpact()),
+                    t("browser.detail.reason", "reason: {0}", hop.reasonCode() == null ? "(none)" : hop.reasonCode()),
+                    t("browser.detail.candidates", "candidates: {0}", hop.candidateEvidenceIds().isEmpty() ? "(none)"
+                            : String.join(",", hop.candidateEvidenceIds())),
                     t("browser.detail.item", "item: {0}", hop.item() == null ? "(no related fingerprint)" : hop.item().describeFull()),
                     t("browser.detail.stored_details", "stored details: {0}", hop.detail()));
         };
@@ -556,12 +602,14 @@ public final class FlowBrowserService {
                         : t("browser.detail.next_unavailable", "Next detail page unavailable"),
                 hasNext ? new FlowBrowserMenu.Action(FlowBrowserMenu.ActionType.DETAIL_NEXT, 0) : null);
         openMenu(player, detail.title(), items, actions,
+                requiredPermissions(detail.browser().target),
                 (clickingPlayer, action) -> handleDetailAction(clickingPlayer, detail, action));
     }
 
     private static void handleDetailAction(ServerPlayer player, DetailSession detail,
                                            FlowBrowserMenu.Action action) {
-        if (!ItemGraphPermissions.canUseAll(player.createCommandSourceStack(), ItemGraphPermissions.GUI, ItemGraphPermissions.AUDIT)) {
+        if (!QueryDispatcher.authorizedFor(player.createCommandSourceStack(),
+                requiredPermissions(detail.browser().target))) {
             player.closeContainer();
             return;
         }
@@ -603,14 +651,27 @@ public final class FlowBrowserService {
     static ItemStack hopItem(TraceHop hop) {
         boolean transformation = hop.source() == TraceHop.Source.TRANSFORMATION;
         String itemDescription = hop.item() == null ? "item" : hop.item().describe();
-        String provenance = hop.kind() == TraceHop.Kind.OBSERVED
-                ? "[OBSERVED]"
-                : "[INFERRED conf=" + QueryFormatter.formatConfidence(hop.confidence()) + "]";
+        String provenance = switch (hop.evidenceClass()) {
+            case OBSERVED -> "[OBSERVED]";
+            case INFERRED -> "[INFERRED conf=" + QueryFormatter.formatConfidence(hop.confidence()) + "]";
+            case AMBIGUOUS -> "[AMBIGUOUS reason=" + hop.reasonCode() + "]";
+            case UNRESOLVED -> "[UNRESOLVED reason=" + hop.reasonCode() + "]";
+        };
         String title = transformation
                 ? provenance + " TRANSFORMATION #" + hop.refId() + " " + hop.amount() + "x"
                 : provenance + " " + hop.amount() + "x " + itemDescription;
         List<String> lore = new ArrayList<>();
         lore.add(t("browser.amount", "Amount: {0}x", hop.amount()));
+        if (hop.quantityImpact() != hop.amount()) {
+            lore.add(t("browser.quantity_impact", "Quantity impact: {0}", hop.quantityImpact()));
+        }
+        if (hop.reasonCode() != null) {
+            lore.add(t("browser.reason", "Reason: {0}", hop.reasonCode()));
+        }
+        if (!hop.candidateEvidenceIds().isEmpty()) {
+            lore.add(t("browser.candidates", "Candidates: {0}", String.join(",", hop.candidateEvidenceIds())
+                    + (hop.candidateEvidenceTruncated() ? " (truncated)" : "")));
+        }
         if (hop.endMs() > hop.timestampMs()) {
             lore.add(t("browser.time_window", "Time window: {0} -> {1}", QueryFormatter.formatTime(hop.timestampMs()),
                     QueryFormatter.formatTime(hop.endMs())));
@@ -644,6 +705,10 @@ public final class FlowBrowserService {
         lore.add(t("browser.fingerprint_id", "Fingerprint #{0}", fingerprint.id()));
         if (fingerprint.fingerprintHash() != null) {
             lore.add(t("browser.hash", "Hash: {0}", fingerprint.fingerprintHash()));
+        }
+        if (fingerprint.componentIndexUnresolved()) {
+            lore.add(t("browser.component_filter_unresolved",
+                    "COMPONENT_FILTER_UNRESOLVED: possible candidate; metadata match unconfirmed."));
         }
         lore.add(t("browser.select_fingerprint", "Select to open this item's flow."));
         return display(icon(fingerprint), t("browser.select_item", "Select {0}", fingerprint.describe()), lore);
@@ -719,14 +784,15 @@ public final class FlowBrowserService {
 
     private static void openMenu(ServerPlayer player, String title, List<ItemStack> items,
                                  Map<Integer, FlowBrowserMenu.Action> actions,
+                                 List<String> requiredPermissions,
                                  java.util.function.BiConsumer<ServerPlayer, FlowBrowserMenu.Action> handler) {
-        if (!ItemGraphPermissions.canUseAll(player.createCommandSourceStack(), ItemGraphPermissions.GUI, ItemGraphPermissions.AUDIT)) {
+        if (!QueryDispatcher.authorizedFor(player.createCommandSourceStack(), requiredPermissions)) {
             player.closeContainer();
             return;
         }
         boolean opened = player.openMenu(new SimpleMenuProvider(
                 (containerId, inventory, ignored) -> new FlowBrowserMenu(
-                        containerId, inventory, items, actions, handler),
+                        containerId, inventory, items, actions, handler, requiredPermissions),
                 Component.literal(title))).isPresent();
         if (!opened) {
             player.sendSystemMessage(Component.literal(ItemGraphLanguage.text("flow.browser.open_failed", "[ItemGraph] Could not open the flow browser.")));

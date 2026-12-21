@@ -27,7 +27,10 @@ public final class NeoForgeItemGraphPermissions {
             node(ItemGraphPermissions.AUDIT),
             node(ItemGraphPermissions.GUI),
             node(ItemGraphPermissions.INGEST),
-            node(ItemGraphPermissions.IMPORT));
+            node(ItemGraphPermissions.IMPORT),
+            node(ItemGraphPermissions.METADATA),
+            node(ItemGraphPermissions.EXPORT),
+            node(ItemGraphPermissions.EXPORT_FULL));
     private static final Map<String, PermissionNode<Boolean>> BY_NAME = NODES.stream()
             .collect(Collectors.toUnmodifiableMap(PermissionNode::getNodeName, Function.identity()));
 
@@ -45,7 +48,7 @@ public final class NeoForgeItemGraphPermissions {
     private static PermissionNode<Boolean> node(String name) {
         return new PermissionNode<>("itemgraph", name.substring("itemgraph.".length()), PermissionTypes.BOOLEAN,
                 (player, playerId, context) -> player != null
-                        && player.createCommandSourceStack().hasPermission(2));
+                        && player.createCommandSourceStack().hasPermission(ItemGraphPermissions.fallbackLevel(name)));
     }
 
     private static boolean check(CommandSourceStack source, String name) {
@@ -56,7 +59,7 @@ public final class NeoForgeItemGraphPermissions {
         if (source.getEntity() instanceof ServerPlayer player) {
             return Boolean.TRUE.equals(PermissionAPI.getPermission(player, node));
         }
-        // PermissionAPI only accepts players; console and command blocks retain vanilla's level-2 check.
-        return source.hasPermission(2);
+        // PermissionAPI only accepts players; console and command blocks retain the vanilla fallback level.
+        return source.hasPermission(ItemGraphPermissions.fallbackLevel(name));
     }
 }

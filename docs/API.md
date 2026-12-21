@@ -1,13 +1,13 @@
 # ItemGraph preview API contract
 
-Status: **implemented for issue #12** — preview boundary; no stable-API guarantee.
+Status: **issue #45 implementation in progress** — preview boundary; no stable-API guarantee.
 Package: `com.itemgraph.api`
-API version: **`PREVIEW_1`**
+API version: **`PREVIEW_3`**
 Minecraft: **1.21.1**
-Loader: **NeoForge**
+Loaders: **NeoForge and Fabric**
 Minimum Java: **21**
 
-This document defines the public Java boundary for another server-side NeoForge mod to
+This document defines the public Java boundary for another server-side NeoForge or Fabric mod to
 submit direct observed item evidence and query bounded, explainable flows. It is a preview
 API shipped inside the main ItemGraph JAR; it is not a stable API, a database contract, a
 network API, or a GriefLogger API.
@@ -28,6 +28,17 @@ The API exists so a consumer can:
 3. ask for a bounded item, player, vanilla-container, or external-inventory flow;
 4. receive explicit accepted/rejected/error results without blocking the server thread.
 
+API observations must describe committed, directly observed facts. ItemGraph assigns
+`DIRECT_STATE_DELTA` reliability from the shared event taxonomy; consumers cannot supply
+their own reliability score or promote an attempt to an authoritative result. Attempted,
+simulated, rolled-back, or cancelled operations must not be submitted as committed movement.
+The taxonomy defines `INSERT_ITEM`, `REMOVE_ITEM`, `TRANSFER_ITEM`, `CREATE_ITEM`,
+`DESTROY_ITEM`, `CONTAINER_NET_DELTA`, and `DIRECT_OBSERVED` for API submissions; existing
+`DROP_ITEM`, `PICKUP_ITEM`, and `CONSUME_ITEM` definitions retain their shared item-flow
+meaning. API endpoints and positive amounts define signed quantity-flow evidence; creation
+and destruction actions still need their explicit cause endpoints and are never inferred
+from metadata equality alone.
+
 It deliberately does not expose:
 
 - JDBC `Connection`, SQL, ItemGraph schema objects, migrations, or service internals;
@@ -44,9 +55,11 @@ accepting impossible evidence.
 
 ## Version and preview policy
 
-`ItemGraphApi.API_VERSION` is `ApiVersion.PREVIEW_1`. It is separate from `mod_version`
-(`0.3.2` at the time of writing). `PREVIEW_1` is the first public boundary and may change
-incompatibly before ItemGraph 1.0.
+`ItemGraphApi.API_VERSION` is `ApiVersion.PREVIEW_3`. It is separate from `mod_version`
+(`0.3.2` at the time of writing). PREVIEW_2 added evidence class, reason, competing candidate
+references, candidate truncation, and quantity impact to each `FlowHop`. PREVIEW_3 adds
+item metadata selectors and absolute millisecond `QueryWindow` bounds. PREVIEW_1 and
+PREVIEW_2 consumers must renegotiate and update before calling this runtime.
 
 Policy:
 
@@ -55,6 +68,15 @@ Policy:
 - consumers must not assume source, signature, DTO field order, or binary compatibility
   across preview versions;
 - no separate Maven artifact is required for M7.
+
+Preview API compatibility uses exact version-number matching. A consumer must keep its
+required API number in its own source/build metadata and call
+`ItemGraphApi.negotiate(requiredVersion)` before source registration or evidence submission.
+`ApiCompatibility` reports `COMPATIBLE` only when the required number equals the runtime
+number; non-positive and different numbers return `INCOMPATIBLE` with an explicit
+diagnostic. A mismatch is a consumer startup failure: the consumer must skip all ItemGraph
+API operations, so no incompatible evidence can be persisted. Preview API versions do not
+promise forward or backward compatibility.
 
 ## Compile and runtime setup
 
@@ -68,7 +90,7 @@ repositories {
 
 dependencies {
     implementation "net.neoforged:neoforge:21.1.248"
-    compileOnly files("libs/itemgraph-0.3.0.jar")
+    compileOnly files("libs/itemgraph-0.3.2-neoforge.jar")
 }
 ```
 
@@ -79,19 +101,41 @@ the consumer cannot run without ItemGraph; use `optional` for an optional integr
 [[dependencies.examplemod]]
     modId="itemgraph"
     type="required"
-    versionRange="[0.3.0]"
+    versionRange="[0.3.2]"
     ordering="AFTER"
     side="SERVER"
 ```
 
 The `compileOnly` declaration is intentionally a local-file dependency for M7. Do not
-publish or fetch a separate `itemgraph-api` artifact. The working consumer fixture lives
-at `examples/api-consumer/` and pins the built `itemgraph-0.3.0.jar`; widen a runtime
-`versionRange` only to releases known to implement `PREVIEW_1`.
+publish or fetch a separate `itemgraph-api` artifact. CI compiles and runs independent
+consumer fixtures against the built NeoForge and Fabric mod JARs in
+`examples/api-consumer/` and `examples/api-consumer-fabric/`; each fixture pins the exact
+ItemGraph version built by the current checkout. Widen a runtime dependency range only to
+releases known to implement the required preview API version.
+
+Before calling `ItemGraphApi.get(server)` or making any service call, a consumer must
+compare its source-controlled required API number with the runtime:
+
+```java
+private static final int REQUIRED_ITEMGRAPH_API_VERSION = 3;
+
+ApiCompatibility compatibility =
+        ItemGraphApi.negotiate(REQUIRED_ITEMGRAPH_API_VERSION);
+if (!compatibility.compatible()) {
+    LOGGER.error("ItemGraph integration disabled: {}", compatibility.message());
+    return;
+}
+```
+
+The version number is recorded by the consumer, not read from the runtime constant, so the
+check detects API drift instead of comparing the runtime with itself. ItemGraph packages the
+same `com.itemgraph.api` types in the NeoForge and Fabric JARs. Loader event registration is
+adapter-specific; the service contract, source identity, observations, and negotiation result
+are shared.
 
 ## Public signatures
 
-The following signatures are the implemented `PREVIEW_1` contract. Any breaking change
+The following signatures are the issue #45 `PREVIEW_3` contract. Any breaking change
 must increment the preview API number and be named in `CHANGELOG.md` and this document.
 
 ### Entry point and lifecycle
@@ -103,7 +147,7 @@ import java.util.Optional;
 import net.minecraft.server.MinecraftServer;
 
 public final class ItemGraphApi {
-    public static final ApiVersion API_VERSION = ApiVersion.PREVIEW_1;
+    public static final ApiVersion API_VERSION = ApiVersion.PREVIEW_3;
 
     private ItemGraphApi() {}
 
@@ -112,15 +156,29 @@ public final class ItemGraphApi {
 
     /** Service for a known server instance. */
     public static Optional<ItemGraphService> get(MinecraftServer server);
+
+    /** Exact-match negotiation for a consumer's compile-time required API number. */
+    public static ApiCompatibility negotiate(int consumerRequiredVersion);
+}
+
+public record ApiCompatibility(
+        int requiredVersion,
+        int runtimeVersion,
+        Status status,
+        String message) {
+    public enum Status { COMPATIBLE, INCOMPATIBLE }
+    public boolean compatible();
 }
 
 public enum ApiVersion {
-    PREVIEW_1;
+    PREVIEW_1,
+    PREVIEW_2,
+    PREVIEW_3;
 
     public int number();      // 1
     public String channel();  // "preview"
     public boolean preview(); // true
-    public String label();    // "preview-1"
+    public String label();    // "preview-1", "preview-2", or "preview-3"
 }
 ```
 
@@ -247,6 +305,14 @@ public record DirectObservation(
 `sourceEventId` is a positive signed 64-bit integer chosen by the consumer and stable
 across restarts. `(source modId, sourceEventId)` is the deduplication identity; a replay
 returns `DUPLICATE`, not a second row.
+
+The `EXTERNAL_API:<modId>` source type preserves the registered source identity, and the
+source event ID remains attached to the raw observation. ItemGraph calculates the canonical
+item fingerprint from the submitted registry ID and normalized component snapshot; consumers
+must not submit their own fingerprint as proof of physical-item identity. Immutable raw API
+rows record `evidence_class=OBSERVED`, `source_reliability=DIRECT_STATE_DELTA`, and
+`privacy_class=SENSITIVE_LOCATION`; those values are assigned by ItemGraph and cannot be
+overridden by the submitting mod.
 
 `timestampMs` must be positive. `timestampEndMs` must be `null` for a point event or
 `>= timestampMs` for an interval such as `CONTAINER_NET_DELTA`. `attributes` must be a
@@ -442,11 +508,13 @@ package com.itemgraph.api;
 public record ItemQuery(
         String itemId,           // nullable
         String customName,       // nullable
-        String fingerprintHash)  // nullable
+        String fingerprintHash,  // nullable
+        java.util.List<com.itemgraph.query.ItemMetadataPredicate> metadataPredicates)
 {
     public static ItemQuery itemId(String itemId);
     public static ItemQuery customName(String customName);
     public static ItemQuery fingerprintHash(String sha256Hex);
+    public ItemQuery withMetadata(java.util.List<com.itemgraph.query.ItemMetadataPredicate> predicates);
 }
 
 public record PlayerQuery(java.util.UUID playerUuid) {}
@@ -457,7 +525,8 @@ public record ContainerQuery(
 
 public record QueryOptions(
         int limit,
-        Long sinceMinutes) {
+        Long sinceMinutes,
+        TimeWindow absoluteWindow) {
 
     public static final int DEFAULT_LIMIT = 20;
     public static final int MAX_LIMIT = 100;
@@ -468,14 +537,21 @@ public record QueryOptions(
 `ItemQuery` requires exactly one selector. `itemId` is an exact registry ID lookup;
 `customName` is a non-blank lookup of at most 256 characters and may be ambiguous;
 `fingerprintHash` is the deterministic canonical metadata hash as a 64-character lowercase
-SHA-256 hex string, not a database row ID.
+SHA-256 hex string, not a database row ID. `metadataPredicates` adds exact ANDed values for
+the `ItemMetadataPredicate` kinds `ITEM_ID`, `FINGERPRINT`, `CUSTOM_NAME`, `DAMAGE`,
+`TRIM`, `ENCHANTMENT`, `LORE`, and `COMPONENT`. Component predicates match the canonical
+persistent-codec JSON value stored by ItemGraph; transient or unencodable component data is
+not guessed. The API query response includes a normalized predicate string.
 `PlayerQuery` uses the durable UUID. `ContainerQuery` uses explicit dimension and block
 coordinates. `traceExternalInventory` uses `(ownerModId, inventoryId)` as identity and
 ignores `lastKnownLocation` for lookup.
 
-`limit < 1` or `sinceMinutes < 1` is invalid input. `limit > 100` is accepted but capped;
+`limit < 1` or `sinceMinutes < 1` is invalid input. `sinceMinutes` and `absoluteWindow`
+cannot be supplied together. `absoluteWindow` uses inclusive epoch-millisecond bounds.
+`limit > 100` is accepted but capped;
 `requestedLimit` preserves what the caller asked and `appliedLimit` records `100`.
-`sinceMinutes == null` means all recorded history. A non-null value is resolved to
+When both time fields are null, the query means all recorded history. A non-null relative
+value is resolved to
 `[acceptance-time - sinceMinutes, acceptance-time]` on the query worker, so returned
 `TimeWindow` values are absolute rather than drifting between calls.
 
@@ -522,9 +598,17 @@ public record FlowResult(
         TimeWindow window,
         int requestedLimit,
         int appliedLimit,
-        boolean truncated) {
+        boolean truncated,
+        String normalizedPredicate,
+        boolean metadataMatchUnconfirmed) {
 }
 ```
+
+`normalizedPredicate` records the exact selector and applied time bounds. The time form is
+`time.all`, `<minutes>m`, or `window[since=<epochMillis|open>,until=<epochMillis|open>]`.
+`metadataMatchUnconfirmed` is true when a candidate may match but its persistent component
+index is missing or incomplete; consumers must present it as a possible candidate rather
+than a confirmed metadata match.
 
 ### Flow DTOs
 
@@ -573,7 +657,12 @@ public record FlowHop(
         String detail,
         String explanation,              // stored explanation for INFERRED, otherwise null
         java.util.List<EvidenceRef> supportingEvidence,
-        boolean supportingEvidenceTruncated) {
+        boolean supportingEvidenceTruncated,
+        com.itemgraph.audit.EventTaxonomy.EvidenceClass evidenceClass,
+        String reasonCode,
+        java.util.List<String> candidateEvidenceIds,
+        boolean candidateEvidenceTruncated,
+        int quantityImpact) {
 }
 ```
 
@@ -584,7 +673,9 @@ foreign key. `supportingEvidence` is empty for `OBSERVED` hops and non-empty for
 `INFERRED` hops; it carries the evidence the correlation engine cited, up to the existing
 50-row explanation bound. `supportingEvidenceTruncated` is true when more cited rows were
 left out. `confidence` is the deterministic stored score, never an invented AI
-confidence.
+confidence. `candidateEvidenceIds` contains persisted competing observation references for
+an inferred edge or source-group candidates for an ambiguous observation. `quantityImpact` is
+zero for ambiguous or unresolved evidence and equals the claimed amount for an inferred edge.
 
 `EndpointDescriptor.stableKey` values are:
 

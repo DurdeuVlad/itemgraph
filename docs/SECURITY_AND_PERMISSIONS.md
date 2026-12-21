@@ -181,6 +181,34 @@ one-use location actions retain and recheck the same audit requirement. The
 permission predicate is derived from the taxonomy privacy class so new sensitive
 event IDs do not silently become lookup-visible.
 
+Item metadata predicates (`item`, `fingerprint`, `name`, `damage`, `trim`,
+`enchantment`, `lore`, and `component`) also require `itemgraph.metadata`, in lookups,
+filtered traces, the filtered flow browser, and exports. Incident bundles require
+`itemgraph.export` plus `itemgraph.audit`; unredacted bundles also require
+`itemgraph.export.full`. `itemgraph.metadata` and `itemgraph.export.full` fall back to
+vanilla permission level 4 when a provider leaves them unset; every other node falls back
+to level 2. All of them are rechecked on the server thread before results, progress, or a
+finished export are delivered. Component query values are bounded canonical JSON; queries
+do not return arbitrary component payloads.
+
+`/ig export` writes the redacted
+profile by default under the world's `itemgraph/exports` directory. It omits
+player names, coordinates, owner UUIDs, inventory item metadata, raw detail,
+external keys, and GriefLogger row keys while preserving evidence links and
+source hashes. `/ig export full` includes exact
+locations, identities, item metadata, and the stored inference explanation.
+Full exports and redacted exports with item-metadata predicates check their
+permission nodes again immediately before publication; revoking one while the
+bounded job runs prevents the bundle from being published. Progress and
+completion messages check the same nodes on the server thread; after
+revocation, ItemGraph suppresses record counts and completion details. The dispatcher
+cancellation and commit gate remains required for both redacted and full exports.
+Both paths are bounded to 100 observed rows, 100 linked inferred edges, four
+active jobs, and 4 MiB per bundle. Exports refuse filename collisions. Hashes
+make edits detectable against a separately trusted manifest/final hash; the
+unsigned bundle does not authenticate its creator. Store and share exports as
+sensitive moderation records.
+
 Issue #33 administrative item-command and creative-inventory records are also
 staff-private. `/give`, `/clear`, and `/item` attempt rows retain only the command
 root and outcome; they do not copy selector expressions or command arguments.
@@ -259,7 +287,7 @@ player or after a permission is revoked.
 
 ## Preview API boundary
 
-`docs/API.md` implements a `com.itemgraph.api` `PREVIEW_1` Java boundary for installed
+`docs/API.md` implements a `com.itemgraph.api` `PREVIEW_3` Java boundary for installed
 server mods, not a player-facing permission grant. Trusted consumers may submit direct
 observations and read full flow results, but they remain responsible for checking the
 receiving player's permissions before displaying player UUIDs, coordinates, hidden
@@ -267,7 +295,7 @@ inventories, or custom metadata. `SourceHandle` is a final service-issued capabi
 to the server/service generation, so a caller cannot implement or reuse a forged handle.
 Registration validates that the claimed `modId` exists in `ModList` and logs the claim
 prominently; Java cannot cryptographically prove which loaded mod called the method, so the
-PREVIEW_1 trust boundary still requires consumers to pass their own ID. API persistence writes only raw
+PREVIEW_3 trust boundary still requires consumers to pass their own ID. API persistence writes only raw
 `EXTERNAL_API` observations and the source registry in ItemGraph's own database; it does
 not expose JDBC, schema objects, GriefLogger access, mutable Minecraft state, or
 caller-provided inferred edges/confidence.

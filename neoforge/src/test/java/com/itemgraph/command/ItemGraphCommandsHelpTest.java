@@ -674,19 +674,20 @@ class ItemGraphCommandsHelpTest {
                 "ItemGraph exposes its two named roots without GriefLogger command aliases");
         CommandNode<CommandSourceStack> root = dispatcher.getRoot().getChild("itemgraph");
         assertNotNull(root);
-        assertEquals(Set.of("help", "status", "audit", "lookup", "ingest", "event", "explain", "page", "trace", "gui", "inspect", "goto"),
+        assertEquals(Set.of("help", "status", "audit", "lookup", "ingest", "event", "explain", "page", "trace", "gui", "inspect", "goto", "export"),
                 root.getChildren().stream().map(CommandNode::getName).collect(Collectors.toSet()));
         assertEquals(Set.of("now", "history"), childNames(root, "ingest"));
-        assertEquals(Set.of("item", "player", "container"), childNames(root, "trace"));
-        assertEquals(Set.of("item", "player", "container"), childNames(root, "gui"));
+        assertEquals(Set.of("item", "item-filtered", "player", "container"), childNames(root, "trace"));
+        assertEquals(Set.of("item", "item-filtered", "player", "container"), childNames(root, "gui"));
         assertEquals(Set.of("on", "off", "status"), childNames(root, "inspect"));
 
         for (String topLevel : Set.of("help", "commands", "permissions", "status", "audit", "lookup", "ingest", "event", "explain", "page", "trace", "gui", "inspect", "goto")) {
             assertNotNull(CommandHelp.topicLines(topLevel), "missing help topic for /ig " + topLevel);
         }
         for (String path : List.of("ingest now", "ingest history", "lookup near", "lookup page", "lookup player",
-                "lookup filters", "lookup provenance", "trace item", "trace player", "trace container",
-                "gui item", "gui player", "gui container")) {
+                "lookup filters", "lookup provenance", "trace item", "trace item-filtered", "trace player",
+                "trace container", "gui item", "gui item-filtered", "gui player", "gui container",
+                "export", "export full", "export verify", "export cancel")) {
             List<String> lines = CommandHelp.topicLines(path);
             assertNotNull(lines, "missing help topic for /ig " + path);
             assertTrue(String.join("\n", lines).contains("/ig " + path),
@@ -828,20 +829,20 @@ class ItemGraphCommandsHelpTest {
         assertTrue(help.contains("All commands need itemgraph.command; status/help need only it"));
         assertTrue(help.contains("itemgraph.command + itemgraph.command.lookup"));
         assertTrue(help.contains("Protected lookup adds itemgraph.audit"));
-        assertTrue(help.contains("For provenance chats/commands, add itemgraph.audit to lookup"));
-        assertTrue(help.contains("Other provenance tables: itemgraph.command.lookup only"));
+        assertTrue(help.contains("Provenance: lookup; chats/commands add itemgraph.audit"));
         assertTrue(help.contains("/ig audit: itemgraph.command + itemgraph.audit"));
         assertTrue(help.contains("itemgraph.command.page"));
         assertTrue(help.contains("itemgraph.command + itemgraph.trace + itemgraph.audit"));
         assertTrue(help.contains("itemgraph.command + itemgraph.event + itemgraph.audit"));
         assertTrue(help.contains("itemgraph.command + itemgraph.explain + itemgraph.audit"));
         assertTrue(help.contains("itemgraph.command + itemgraph.command.inspect"));
-        assertTrue(help.contains("Block history in Inspect also needs itemgraph.audit"));
-        assertTrue(help.contains("GUI in Inspect: add itemgraph.gui + itemgraph.audit"));
+        assertTrue(help.contains("Inspect history adds itemgraph.audit; its GUI, itemgraph.gui"));
         assertTrue(help.contains("Direct GUI: itemgraph.command + itemgraph.gui + itemgraph.audit"));
         assertTrue(help.contains("/ig ingest now: itemgraph.command + itemgraph.ingest"));
         assertTrue(help.contains("Import: itemgraph.command + itemgraph.ingest + itemgraph.import"));
-        assertTrue(help.contains("Explicit false denies; unset nodes use level 2"));
+        assertTrue(help.contains("Explicit false denies; other unset nodes use level 2"));
+        assertTrue(help.contains("Export: itemgraph.export + itemgraph.audit"));
+        assertTrue(help.contains("Level 4 if unset: itemgraph.metadata, itemgraph.export.full"));
         assertTrue(help.contains("Matrix/provider behavior: docs/SECURITY_AND_PERMISSIONS.md"));
         assertTrue(help.contains("Dotted nodes do not inherit"));
         assertTrue(lines.size() <= 20, "permissions topic including shared guidance must fit 20 chat messages");
@@ -987,6 +988,26 @@ class ItemGraphCommandsHelpTest {
     }
 
     @Test
+    void fullIncidentExportRequiresPermissionLevelFourOnBothRoots() {
+        CommandDispatcher<CommandSourceStack> dispatcher = dispatcher();
+        CommandSourceStack source = source();
+        var fullExport = dispatcher.getRoot().getChild("itemgraph")
+                .getChild("export").getChild("full");
+        when(source.hasPermission(4)).thenReturn(false);
+
+        assertFalse(fullExport.canUse(source), "permission level 2 must not see the full-export literal");
+        assertSame(dispatcher.getRoot().getChild("itemgraph"), dispatcher.getRoot().getChild("ig").getRedirect(),
+                "the /ig alias must use the same permission-gated command tree");
+        assertTrue(dispatcher.getRoot().getChild("itemgraph").getChild("export").canUse(source),
+                "permission level 2 can still access redacted export commands");
+
+        when(source.hasPermission(4)).thenReturn(true);
+        assertTrue(fullExport.canUse(source), "permission level 4 must have access to full export");
+        when(source.hasPermission(4)).thenReturn(false);
+        assertTrue(dispatcher.getRoot().getChild("itemgraph").getChild("export").canUse(source));
+    }
+
+    @Test
     void standalonePageRequiresAnActivePlayerSession() throws Exception {
         CommandDispatcher<CommandSourceStack> dispatcher = dispatcher();
         CommandSourceStack source = source();
@@ -1007,6 +1028,58 @@ class ItemGraphCommandsHelpTest {
                 "itemgraph page 2 00000000-0000-0000-0000-000000000001", source));
         verify(source).sendFailure(failure.capture());
         assertTrue(failure.getValue().getString().contains("No active lookup page session"));
+    }
+
+    @Test
+    void metadataFilteredPageRechecksPermissionAfterDemotionAndAllowsOrdinaryPaging() throws Exception {
+        CommandDispatcher<CommandSourceStack> dispatcher = dispatcher();
+        UUID metadataOwnerId = UUID.randomUUID();
+        ServerPlayer metadataPlayer = mock(ServerPlayer.class);
+        when(metadataPlayer.getUUID()).thenReturn(metadataOwnerId);
+        Level metadataLevel = mock(Level.class);
+        when(metadataPlayer.level()).thenReturn(metadataLevel);
+        when(metadataLevel.dimension()).thenReturn(Level.OVERWORLD);
+        CommandSourceStack metadataSource = sourceForPlayer(metadataPlayer);
+        when(metadataSource.hasPermission(4)).thenReturn(true);
+
+        assertEquals(0, dispatcher.execute(
+                "itemgraph lookup item.minecraft:diamond radius.20", metadataSource));
+        assertTrue(ItemGraphCommands.hasPageSessionOwner(metadataOwnerId),
+                "the level-4 metadata lookup must create a saved session before its query is dispatched");
+
+        org.mockito.Mockito.clearInvocations(metadataSource);
+        when(metadataSource.hasPermission(4)).thenReturn(false);
+        assertEquals(0, dispatcher.execute("itemgraph page 2", metadataSource));
+        ArgumentCaptor<Component> metadataFailure = ArgumentCaptor.forClass(Component.class);
+        verify(metadataSource).sendFailure(metadataFailure.capture());
+        assertEquals("[ItemGraph] You do not have permission to use this ItemGraph command.",
+                metadataFailure.getValue().getString());
+        verify(metadataSource, never()).sendSuccess(any(), anyBoolean());
+        ItemGraphCommands.clearPageSession(metadataOwnerId);
+
+        UUID ordinaryOwnerId = UUID.randomUUID();
+        ServerPlayer ordinaryPlayer = mock(ServerPlayer.class);
+        when(ordinaryPlayer.getUUID()).thenReturn(ordinaryOwnerId);
+        Level ordinaryLevel = mock(Level.class);
+        when(ordinaryPlayer.level()).thenReturn(ordinaryLevel);
+        when(ordinaryLevel.dimension()).thenReturn(Level.OVERWORLD);
+        CommandSourceStack ordinarySource = sourceForPlayer(ordinaryPlayer);
+        when(ordinarySource.hasPermission(4)).thenReturn(false);
+        assertEquals(0, dispatcher.execute(
+                "itemgraph lookup action.break_block radius.20", ordinarySource));
+        assertTrue(ItemGraphCommands.hasPageSessionOwner(ordinaryOwnerId),
+                "a level-2 ordinary lookup must still create a saved session");
+
+        org.mockito.Mockito.clearInvocations(ordinarySource);
+        assertEquals(0, dispatcher.execute("itemgraph page 2", ordinarySource));
+        ArgumentCaptor<Component> ordinaryFailure = ArgumentCaptor.forClass(Component.class);
+        verify(ordinarySource).sendFailure(ordinaryFailure.capture());
+        assertFalse(ordinaryFailure.getValue().getString().contains("itemgraph.metadata"),
+                "ordinary non-metadata paging must continue to dispatch at level 2");
+        assertTrue(ordinaryFailure.getValue().getString().contains("database is not connected"),
+                "the uninitialized test database should be the only reason this ordinary page is rejected");
+        verify(ordinarySource, never()).sendSuccess(any(), anyBoolean());
+        ItemGraphCommands.clearPageSession(ordinaryOwnerId);
     }
 
     @Test
@@ -1211,11 +1284,12 @@ class ItemGraphCommandsHelpTest {
         assertEquals(List.of("Alex"), parsed.playerNames());
         assertEquals(List.of("minecraft:diamond_ore"), parsed.includeSubjects());
         assertEquals(50.0, parsed.radiusBlocks());
-        AuditLookupFilters fiveFilters = AuditLookupFilters.parse(
-                "action.break_block user.Alex include.stone time.1h radius.50", 10_000_000L);
-        assertEquals(List.of("BREAK_BLOCK"), fiveFilters.eventTypes());
-        assertEquals(List.of("Alex"), fiveFilters.playerNames());
-        assertEquals(List.of("minecraft:stone"), fiveFilters.includeSubjects());
+        AuditLookupFilters sixFilters = AuditLookupFilters.parse(
+                "action.break_block user.Alex include.stone time.1h radius.50 state.unresolved", 10_000_000L);
+        assertEquals(List.of("BREAK_BLOCK"), sixFilters.eventTypes());
+        assertEquals(List.of("Alex"), sixFilters.playerNames());
+        assertEquals(List.of("minecraft:stone"), sixFilters.includeSubjects());
+        assertEquals(List.of("UNRESOLVED"), sixFilters.evidenceClasses());
         assertEquals(List.of("PROJECTILE_SPAWN_ACCEPTED"),
                 AuditLookupFilters.parse("action.projectile_spawn_accepted radius.10", 10_000_000L)
                         .eventTypes());
@@ -1241,8 +1315,10 @@ class ItemGraphCommandsHelpTest {
                 new InvalidLookup("action.break_block a.join radius.10", "filter 'action' may be used once"),
                 new InvalidLookup("include.stone exclude.dirt radius.10",
                         "include and exclude filters cannot be combined"),
-                new InvalidLookup("action.break_block user.Alex include.stone time.1h radius.10 exclude.dirt",
-                        "at most 5 filters are allowed"));
+                new InvalidLookup("radius.10 component.example:a=1 component.example:b=1 component.example:c=1 "
+                        + "component.example:d=1 component.example:e=1 component.example:f=1 component.example:g=1 "
+                        + "component.example:h=1 component.example:i=1 component.example:j=1 component.example:k=1 "
+                        + "component.example:l=1", "at most 12 filters are allowed"));
 
         for (String root : List.of("ig", "itemgraph")) {
             for (String lookupPrefix : List.of(root + " lookup ", root + " lookup filters ")) {

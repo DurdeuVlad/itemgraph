@@ -66,9 +66,11 @@ Everything below this heading and above "Not yet implemented" is live.
 /ig event   <observationId>
 /ig explain <edgeId>
 /ig trace item <query> [limit] [sinceMinutes]
+/ig trace item-filtered <query> <metadata/time filters> (needs itemgraph.metadata)
 /ig trace player <playerName> [limit] [sinceMinutes]
 /ig trace container <x> <y> <z> [limit] [sinceMinutes]
 /ig gui item <query> [sinceMinutes]
+/ig gui item-filtered <query> <metadata/time filters> (needs itemgraph.metadata)
 /ig gui player <playerName> [sinceMinutes]
 /ig gui container <dimension> <x> <y> <z> [sinceMinutes]
 /ig inspect [on|off|status]
@@ -77,7 +79,7 @@ Everything below this heading and above "Not yet implemented" is live.
 /ig lookup player <playerName> <eventType> [limit] [sinceMinutes]
 /ig lookup page <page> <eventType> [limit] [sinceMinutes]
 /ig lookup action.<value> [user.<value>] [include.<value>] [exclude.<value>] [time.<value>] radius.<value>
-/ig lookup filters <filter1> [filter2] [filter3] [filter4] [filter5]
+/ig lookup filters <name.value> ... (maximum 12 filters)
 /ig lookup provenance <sourceSha256> <table> <sourceKey> [limit]
 /ig page <page> [session]
 ```
@@ -106,7 +108,24 @@ the command even for an operator.
 | `sinceMinutes` | long ≥ 1 | unbounded | window is `[now - sinceMinutes, now]`, inclusive; GUI keeps the resolved window constant across pages |
 | `dimension` | resource location | — | required for `/ig gui container`; matches `ig_nodes.level_id` exactly; suggests loaded levels |
 | `x`, `y`, `z` | int | — | block coordinates for `/ig trace container` and `/ig gui container` |
-| `filter` | `name.value` token | — | `/ig lookup filters` accepts action, user, include, exclude, time (`m`, `h`, `d`, `y`), and required radius; at most five tokens |
+| `filter` | `name.value` token | — | `/ig lookup filters` accepts action, user, include, exclude, relative or absolute time, state, item metadata, and required radius; at most 12 tokens. Item metadata predicates require permission level 4. |
+
+Absolute time tokens use UTC ISO-8601 instants with exactly three fractional digits:
+`after.2026-10-02T12:34:56.789Z`, `before.2026-10-02T12:34:56.789Z`, or
+`between.2026-10-02T12:34:56.789Z,2026-10-03T00:00:00.000Z`. `after` and `before` may
+be combined; `between` cannot be combined with either. Boundaries are strict for `after`
+and `before`, inclusive for `between`, and query rows store integer epoch milliseconds.
+
+Exact metadata tokens are `item.<registry_id>`, `fingerprint.<sha256>`,
+`name."<text>"`, `damage.<integer>`, `trim.<material_id>/<pattern_id>`,
+`enchantment.<registry_id>[:level]`, `lore."<text>"`, and
+`component.<registry_id>=<canonical JSON>`. Component values use persistent-codec JSON,
+canonicalized by sorting object keys while preserving array order. `name` compares the
+plain-text projection derived from the decoded `minecraft:custom_name` component. ItemGraph
+does not infer component values from arbitrary display text or historical GriefLogger
+payloads. A fingerprint whose
+component index is missing or incomplete remains a visibly unresolved candidate. Imported
+GriefLogger/audit rows without a fingerprint link cannot satisfy a rich metadata predicate.
 
 `limit` has no upper bound in the command grammar on purpose. An over-large request is
 **capped, not rejected**: an admin chasing an incident gets the first page of real output
@@ -160,7 +179,9 @@ before the query body begins — while queued or still opening its connection �
 says it waited too long in the queue — never the raw JDBC cancellation text. The progress handler interrupts a
 selective scan so the single query worker cannot be monopolized by one lookup. If the
 originating permission is revoked before delivery, the completed result is replaced by an
-explicit permission-revoked failure on every async path.
+explicit permission-revoked failure on every async path. Bounded incident export and verification jobs use a
+separate two-minute deadline, with explicit owner/operator cancellation and
+server-shutdown paths.
 
 `/ig inspect` changes only per-player volatile state and returns immediately. A left-click
 uses the bounded query worker for an exact-position audit-history page. Right-clicking a
@@ -182,8 +203,9 @@ dimension and position, then dispatches one read-only query on the bounded query
 `ig_item_transformations` with parameterized predicates, fetching at most
 `offset + limit` rows from each source. It merges rows by timestamp descending with a
 stable source/evidence-id tie-breaker before applying the global page offset. The action
-filter is OR within its comma-separated values; action, user, include/exclude, time, and
-radius filters are ANDed. A user value matches either stored name or UUID. Imported rows
+and state filters are OR within their comma-separated values; action, user, include/exclude,
+time, state, and radius filters are ANDed. State predicates run inside each source query
+before its bounded row limit. A user value matches either stored name or UUID. Imported rows
 retain `source_type=GRIEFLOGGER`, and output keeps the original action and prefixed
 `audit#`, `observation#`, or `transformation#` evidence reference. Radius checks require
 non-null coordinates and use the documented cubic bounds. No GriefLogger database is
@@ -286,28 +308,28 @@ are authoritative; the implemented surface above documents the current command c
 chosen arbitrarily: chat trace output lists candidates, while the GUI opens a candidate
 selection menu. String matching is exact-or-substring and returns at most 10 candidates.
 
-Intended metadata filters and broader matching remain future work:
+`/ig trace item-filtered` adds exact metadata and time predicates, applying them before the
+candidate cap. `/ig gui item-filtered` applies the same metadata and time predicates before opening
+the candidate or timeline view. Both require `itemgraph.metadata`. A possible candidate with
+an incomplete component index is labeled `COMPONENT_FILTER_UNRESOLVED`; it is not a confirmed
+metadata match.
 
 ```text
 /ig trace item "minecraft:iron_chestplate"
 /ig gui item "minecraft:iron_chestplate"
 ```
 
-With metadata:
+Filtered metadata example:
 
 ```text
-/ig trace item "minecraft:iron_chestplate" name:"Old Reliable"
+/ig trace item-filtered minecraft:iron_chestplate name."Old Reliable" after.2026-10-02T12:34:56.789Z
+/ig gui item-filtered diamond_sword damage.4 enchantment.minecraft:sharpness:5 after.2026-10-02T12:34:56.789Z
 ```
 
-Potential filters:
-
-```text
-since:2d
-after:"2026-09-14 18:00"
-before:"2026-09-15 12:00"
-player:Vlad
-world:minecraft:overworld
-```
+Absolute timestamps require UTC and exactly three fractional digits. `after` and `before`
+are exclusive; `between` is inclusive and takes comma-separated start and end timestamps.
+Relative `time` cannot be combined with absolute bounds. Metadata filters require
+`itemgraph.metadata`.
 
 ### Trace a player
 
@@ -446,7 +468,8 @@ matches collide. Lookup does not treat
 `fingerprint_hash` as an input and does not claim that equal fingerprints identify the same
 physical item.
 
-Not implemented: metadata predicates such as enchantment or trim filters, and direct
+Not implemented: metadata predicates such as enchantment or trim filters, absolute UTC
+time predicates, and direct
 `fingerprint:<hash>` syntax. For example, these remain design ideas, not accepted command
 syntax:
 
@@ -461,16 +484,20 @@ fingerprint:<hash>
 Chat output should distinguish:
 
 ```text
-[OBSERVED]      implemented
-[INFERRED]      implemented
-[AMBIGUOUS]     not implemented
-[UNRESOLVED]    not implemented
+[OBSERVED]      directly evidenced; quantity impact is the recorded amount
+[INFERRED]      deterministic reconstruction; quantity impact is the allocated amount
+[AMBIGUOUS]     candidate set shown; quantity impact is zero
+[UNRESOLVED]    stable reason shown; quantity impact is zero
 ```
 
-`[AMBIGUOUS]` and `[UNRESOLVED]` do not yet have separate line prefixes. Correlation
-ambiguity is explained with competing-candidate counts; ambiguous cross-source groups are
-labelled in observation details and cannot contribute independent quantity. An unresolved
-endpoint is rendered as `UNKNOWN`; the output does not invent a destination.
+Trace, `/ig event`, `/ig explain`, unified lookup, GUI details, API preview-3 results, and
+incident bundles use the same four-state vocabulary. Ambiguous source-equivalence rows list
+candidate observation refs prioritized by the alternatives that set the score's nearest-candidate
+gaps, capped at 50 with an explicit truncation
+flag. Unresolved rows show their stable reason code and remain queryable even when their
+disposition excludes them from active flow allocation. Unknown endpoints render as `UNKNOWN`;
+the output does not invent a destination. Unified lookup accepts state filters as
+`state.observed`, `state.inferred`, `state.ambiguous`, or `state.unresolved`.
 
 Implemented line shape for a `/ig trace item` hop:
 
@@ -502,7 +529,10 @@ results to immutable `QueryResult<FlowResult>` DTOs without exposing JDBC, schem
 `NodeRef` internals. Observed observations retain `EvidenceKind.OBSERVATION` and
 `Provenance.OBSERVED`; transformations retain `EvidenceKind.TRANSFORMATION`; inferred
 hops retain `EvidenceKind.INFERRED_EDGE`, `Provenance.INFERRED`, the stored explanation,
-and bounded supporting observation/transformation refs. Evidence is exposed only through
+and bounded supporting observation/transformation refs. Each `FlowHop` also carries
+`evidenceClass`, `reasonCode`, `candidateEvidenceIds`, `candidateEvidenceTruncated`, and
+`quantityImpact`; this DTO contract requires exact API negotiation at `PREVIEW_3`.
+Evidence is exposed only through
 opaque URIs (`itemgraph:observation:<id>`, `itemgraph:transformation:<id>`, and
 `itemgraph:inferred-edge:<id>`). API limits are validated separately but share the
 default `20`, hard cap `100`, `requestedLimit`/`appliedLimit`, and `truncated` contract;

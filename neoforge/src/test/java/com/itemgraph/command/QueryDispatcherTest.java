@@ -32,6 +32,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -718,6 +719,68 @@ class QueryDispatcherTest {
     }
 
     @Test
+    void testDataQueryRechecksPermissionBeforeDeliveringSensitivePage(@TempDir Path tempDir) throws Exception {
+        DatabaseManager.getInstance().initialize(tempDir.resolve("live-permission-revoked-data.db"));
+        CommandSourceStack source = mock(CommandSourceStack.class);
+        MinecraftServer server = mock(MinecraftServer.class);
+        ServerPlayer player = mock(ServerPlayer.class);
+        CountDownLatch callbackQueued = new CountDownLatch(1);
+        AtomicReference<Runnable> queuedTask = new AtomicReference<>();
+        AtomicBoolean pageDelivered = new AtomicBoolean();
+        AtomicBoolean failureHandled = new AtomicBoolean();
+        AtomicBoolean metadataAllowed = new AtomicBoolean(true);
+        ItemGraphPermissions.setChecker((checked, node) ->
+                !node.equals(ItemGraphPermissions.METADATA) || metadataAllowed.get());
+
+        when(source.getServer()).thenReturn(server);
+        when(source.getEntity()).thenReturn(player);
+        when(server.getRunningThread()).thenReturn(Thread.currentThread());
+        doAnswer(invocation -> {
+            queuedTask.set(invocation.getArgument(0));
+            callbackQueued.countDown();
+            return null;
+        }).when(server).execute(any(Runnable.class));
+
+        assertEquals(1, QueryDispatcher.dispatchData(source,
+                List.of(ItemGraphPermissions.GUI, ItemGraphPermissions.METADATA), "metadata flow page",
+                conn -> "sensitive page", (returnedSource, page) -> pageDelivered.set(true),
+                () -> failureHandled.set(true)));
+        assertTrue(callbackQueued.await(5, TimeUnit.SECONDS));
+        metadataAllowed.set(false);
+        queuedTask.get().run();
+
+        assertFalse(pageDelivered.get(), "the page must not be delivered after itemgraph.metadata is revoked");
+        assertTrue(failureHandled.get(), "the pending browser load must be released");
+    }
+
+    @Test
+    void testMetadataQueryStillDeliversToLevelFourConsole(@TempDir Path tempDir) throws Exception {
+        DatabaseManager.getInstance().initialize(tempDir.resolve("metadata-console-query.db"));
+        ItemGraphPermissions.setChecker((checked, node) ->
+                checked.hasPermission(ItemGraphPermissions.fallbackLevel(node)));
+        CommandSourceStack source = mock(CommandSourceStack.class);
+        MinecraftServer server = mock(MinecraftServer.class);
+        when(source.getServer()).thenReturn(server);
+        when(source.getEntity()).thenReturn(null);
+        when(source.hasPermission(2)).thenReturn(true);
+        when(source.hasPermission(4)).thenReturn(true);
+        when(server.getRunningThread()).thenReturn(Thread.currentThread());
+
+        AtomicReference<Integer> resultCode = new AtomicReference<>();
+        Thread caller = new Thread(() -> resultCode.set(QueryDispatcher.dispatch(source,
+                List.of(ItemGraphPermissions.LOOKUP, ItemGraphPermissions.METADATA), "metadata console",
+                conn -> QueryOutput.found(List.of("console metadata result")))));
+        caller.start();
+        caller.join(5_000);
+
+        assertFalse(caller.isAlive(), "entityless worker callers must complete without waiting for server-thread delivery");
+        assertEquals(1, resultCode.get());
+        verify(source, atLeastOnce()).hasPermission(4);
+        verify(source).sendSuccess(any(), eq(false));
+        verify(source, never()).sendFailure(any());
+    }
+
+    @Test
     void testCanStillReportServerStopped() {
         CommandSourceStack source = mock(CommandSourceStack.class);
         MinecraftServer server = mock(MinecraftServer.class);
@@ -1258,5 +1321,50 @@ class QueryDispatcherTest {
     void testShutdownIdempotent() {
         assertDoesNotThrow(QueryDispatcher::shutdown);
         assertDoesNotThrow(QueryDispatcher::shutdown);
+    }
+
+    @Test
+    void shutdownCancelsAnActiveCancellableWorkerTask() throws Exception {
+        CountDownLatch started = new CountDownLatch(1);
+        AtomicBoolean cancellationObserved = new AtomicBoolean();
+        QueryDispatcher.CancellableDataHandle<Boolean> handle = QueryDispatcher.submitCancellableTask(cancelled -> {
+            started.countDown();
+            while (!cancelled.getAsBoolean()) {
+                try {
+                    Thread.sleep(10);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+            cancellationObserved.set(cancelled.getAsBoolean());
+            return cancellationObserved.get();
+        });
+
+        assertTrue(started.await(5, TimeUnit.SECONDS), "the cancellable worker task should start");
+        QueryDispatcher.shutdown();
+
+        assertTrue(handle.future().isDone(), "shutdown must finish the accepted cancellable task");
+        assertTrue(cancellationObserved.get(), "the task must observe cancellation before worker shutdown returns");
+    }
+
+    @Test
+    void incidentJobCanCompleteAfterTheOrdinaryFiveSecondQueryDeadline(@TempDir Path tempDir) throws Exception {
+        DatabaseManager.getInstance().initialize(tempDir.resolve("long-incident-job.db"));
+        long startedAt = System.nanoTime();
+        QueryDispatcher.CancellableDataHandle<String> handle = QueryDispatcher.submitCancellableData(
+                (connection, cancelled, commit) -> {
+                    try {
+                        TimeUnit.MILLISECONDS.sleep(5_250);
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        throw new SQLException("incident job test interrupted", interrupted);
+                    }
+                    return "complete";
+                }, IncidentExportJobs.JOB_TIMEOUT_MS);
+
+        assertEquals("complete", handle.future().get(10, TimeUnit.SECONDS));
+        assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt) > 5_000,
+                "the regression case must outlast the normal five-second query deadline");
     }
 }

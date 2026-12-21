@@ -265,9 +265,11 @@ native boolean `PermissionNode` values; Fabric embeds `fabric-permissions-api`
 The provider matrix and each async/menu recheck are documented in
 [`SECURITY_AND_PERMISSIONS.md`](SECURITY_AND_PERMISSIONS.md). The direct lookup form
 accepts the six documented `name.value` filters and one-letter aliases, quoted
-comma-separated values, at most five filters, required radius, cubic distance,
-and AND semantics. The explicit `/ig lookup filters` spelling is an ItemGraph
-extension. The required-radius rule follows the published safety guidance even
+comma-separated values, required radius, cubic distance, and AND semantics.
+ItemGraph adds state, absolute-time, and exact metadata predicates under a
+12-token cap; metadata predicates require `itemgraph.metadata`. The explicit
+`/ig lookup filters` spelling and these additional predicates are ItemGraph
+extensions. The required-radius rule follows the published safety guidance even
 though pinned GriefLogger 26.2 `LookupCommand` accepts a no-radius query; that
 versioned source discrepancy is retained above rather than silently represented
 as exact parity.

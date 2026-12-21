@@ -46,10 +46,12 @@ import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.storage.LevelResource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -132,6 +134,10 @@ public final class ItemGraphCommands {
                     ItemGraphCommands.requiresAuditPermission(eventType),
                     createdAtMs);
         }
+
+        boolean requiresMetadataPermission() {
+            return filters != null && !filters.itemPredicates().isEmpty();
+        }
     }
 
     private ItemGraphCommands() {}
@@ -153,6 +159,7 @@ public final class ItemGraphCommands {
                         .then(Commands.literal("status").executes(ItemGraphCommands::status))
                         .then(Commands.literal("audit").requires(source -> ItemGraphPermissions.canUse(source, ItemGraphPermissions.AUDIT))
                                 .executes(ItemGraphCommands::audit))
+                        .then(buildExportCommand())
                         .then(buildStandalonePageCommand())
                         .then(buildLookupCommand())
                         .then(Commands.literal("ingest").requires(source -> ItemGraphPermissions.canUse(source, ItemGraphPermissions.INGEST))
@@ -213,6 +220,15 @@ public final class ItemGraphCommands {
                                                                                         LongArgumentType.getLong(ctx, "sinceMinutes"))))))))))
         );
 
+        root.getChild("trace").addChild(Commands.literal("item-filtered")
+                .requires(source -> ItemGraphPermissions.canUseAll(source, ItemGraphPermissions.TRACE,
+                        ItemGraphPermissions.AUDIT, ItemGraphPermissions.METADATA))
+                .then(Commands.argument("itemQuery", StringArgumentType.string())
+                        .suggests(ItemGraphCommands::suggestItemIds)
+                        .then(Commands.argument("filters", StringArgumentType.greedyString())
+                                .executes(ItemGraphCommands::traceItemFiltered)))
+                .build());
+
         LiteralCommandNode<CommandSourceStack> gui = Commands.literal("gui")
                 .requires(source -> ItemGraphPermissions.canUseAll(source, ItemGraphPermissions.GUI, ItemGraphPermissions.AUDIT)
                         && source.getEntity() instanceof ServerPlayer)
@@ -222,6 +238,11 @@ public final class ItemGraphCommands {
                                 .executes(ctx -> guiItem(ctx, null))
                                 .then(Commands.argument("sinceMinutes", LongArgumentType.longArg(1))
                                         .executes(ctx -> guiItem(ctx, LongArgumentType.getLong(ctx, "sinceMinutes"))))))
+                .then(Commands.literal("item-filtered")
+                        .then(Commands.argument("itemQuery", StringArgumentType.string())
+                                .suggests(ItemGraphCommands::suggestItemIds)
+                                .then(Commands.argument("metadataFilters", StringArgumentType.greedyString())
+                                        .executes(ItemGraphCommands::guiItemFiltered))))
                 .then(Commands.literal("player")
                         .then(Commands.argument("player", StringArgumentType.string())
                                 .suggests(ItemGraphCommands::suggestOnlinePlayers)
@@ -316,7 +337,8 @@ public final class ItemGraphCommands {
         Map<Integer, QueryDispatcher.ChatHoverDetail> hovers = new java.util.HashMap<>();
         for (int i = 0; i < result.hops().size(); i++) {
             var hop = result.hops().get(i);
-            String evidenceClass = hop.source() == com.itemgraph.query.TraceHop.Source.TRANSFORMATION
+            String evidenceClass = hop.evidenceClass() == EventTaxonomy.EvidenceClass.UNRESOLVED ? "UNRESOLVED"
+                    : hop.source() == com.itemgraph.query.TraceHop.Source.TRANSFORMATION
                     ? "OBSERVED / TRANSFORMATION"
                     : hop.detail() != null && hop.detail().contains("[source group ambiguous #")
                         ? "OBSERVED / AMBIGUOUS SOURCE GROUP"
@@ -332,6 +354,28 @@ public final class ItemGraphCommands {
             com.itemgraph.query.EdgeExplanation edge) {
         return Map.of(0, chatHover("INFERRED conf=" + QueryFormatter.formatConfidence(edge.confidence()),
                 edge.fingerprint(), "inferred transfer", edge.timeStart(), edge.from(), edge.to()));
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> buildExportCommand() {
+        LiteralArgumentBuilder<CommandSourceStack> export = Commands.literal("export")
+                .requires(source -> ItemGraphPermissions.canUseAll(source, ItemGraphPermissions.EXPORT, ItemGraphPermissions.AUDIT))
+                .then(Commands.literal("verify")
+                        .then(Commands.argument("filename", StringArgumentType.word())
+                                .executes(ItemGraphCommands::verifyIncidentBundle)))
+                .then(Commands.literal("cancel")
+                        .then(Commands.argument("jobId", StringArgumentType.word())
+                                .executes(ItemGraphCommands::cancelIncidentExport)))
+                .then(Commands.literal("full")
+                        .requires(source -> ItemGraphPermissions.canUse(source, ItemGraphPermissions.EXPORT_FULL))
+                        .then(Commands.argument("filename", StringArgumentType.word())
+                                .then(Commands.argument("filters", StringArgumentType.greedyString())
+                                        .executes(ctx -> startIncidentExport(ctx,
+                                                IncidentBundleService.RedactionProfile.FULL)))));
+        export.then(Commands.argument("filename", StringArgumentType.word())
+                .then(Commands.argument("filters", StringArgumentType.greedyString())
+                        .executes(ctx -> startIncidentExport(ctx,
+                                IncidentBundleService.RedactionProfile.REDACTED))));
+        return export;
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> buildLookupCommand() {
@@ -616,6 +660,86 @@ public final class ItemGraphCommands {
         return 1;
     }
 
+    private static int startIncidentExport(CommandContext<CommandSourceStack> ctx,
+                                           IncidentBundleService.RedactionProfile profile) {
+        CommandSourceStack source = ctx.getSource();
+        if (profile == IncidentBundleService.RedactionProfile.FULL
+                && !ItemGraphPermissions.canUse(source, ItemGraphPermissions.EXPORT_FULL)) {
+            source.sendFailure(Component.literal(ItemGraphLanguage.text("export.full_required",
+                    "[ItemGraph] Full incident exports require itemgraph.export.full.")));
+            return 0;
+        }
+        if (!(source.getEntity() instanceof ServerPlayer)) {
+            source.sendFailure(Component.literal(ItemGraphLanguage.text("export.player_required",
+                    "[ItemGraph] Incident export requires a player so radius can use the current dimension and position.")));
+            return 0;
+        }
+
+        String filename;
+        AuditLookupFilters filters;
+        try {
+            filename = IncidentBundleService.normalizeFilename(StringArgumentType.getString(ctx, "filename"));
+            filters = AuditLookupFilters.parse(StringArgumentType.getString(ctx, "filters"),
+                    System.currentTimeMillis());
+        } catch (IllegalArgumentException invalid) {
+            source.sendFailure(Component.literal(ItemGraphLanguage.text("export.invalid",
+                    "[ItemGraph] Invalid incident export: {0}", invalid.getMessage())));
+            return 0;
+        }
+        if (!filters.itemPredicates().isEmpty() && !ItemGraphPermissions.canUse(source, ItemGraphPermissions.METADATA)) {
+            source.sendFailure(Component.literal(
+                    ItemGraphLanguage.text("lookup.metadata_required", "[ItemGraph] Item metadata filters require itemgraph.metadata.")));
+            return 0;
+        }
+
+        var exportDirectory = source.getServer().getWorldPath(LevelResource.ROOT)
+                .resolve("itemgraph").resolve("exports");
+        try {
+            String jobId = IncidentExportJobs.submitExport(source, filename, filters, profile, exportDirectory);
+            source.sendSuccess(() -> Component.literal(ItemGraphLanguage.text("export.accepted",
+                    "[ItemGraph] Incident export job {0} accepted. It will write {1} to the world's itemgraph/exports folder.", jobId, filename)), false);
+            return 1;
+        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+            source.sendFailure(Component.literal(ItemGraphLanguage.text("export.rejected",
+                    "[ItemGraph] Not started: {0}.", rejected.getMessage())));
+            return 0;
+        } catch (IllegalStateException unavailable) {
+            source.sendFailure(Component.literal(ItemGraphLanguage.text("export.unavailable",
+                    "[ItemGraph] Incident export could not start: {0}", unavailable.getMessage())));
+            return 0;
+        }
+    }
+
+    private static int verifyIncidentBundle(CommandContext<CommandSourceStack> ctx) {
+        CommandSourceStack source = ctx.getSource();
+        String filename;
+        try {
+            filename = IncidentBundleService.normalizeFilename(StringArgumentType.getString(ctx, "filename"));
+        } catch (IllegalArgumentException invalid) {
+            source.sendFailure(Component.literal(ItemGraphLanguage.text("export.invalid_filename",
+                    "[ItemGraph] Invalid incident bundle filename: {0}", invalid.getMessage())));
+            return 0;
+        }
+        var exportDirectory = source.getServer().getWorldPath(LevelResource.ROOT)
+                .resolve("itemgraph").resolve("exports");
+        try {
+            String jobId = IncidentExportJobs.submitVerification(source, filename, exportDirectory);
+            source.sendSuccess(() -> Component.literal(ItemGraphLanguage.text("export.verify_accepted",
+                    "[ItemGraph] Incident bundle verification job {0} accepted for {1}.", jobId, filename)), false);
+            return 1;
+        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+            source.sendFailure(Component.literal(ItemGraphLanguage.text("export.rejected",
+                    "[ItemGraph] Not started: {0}.", rejected.getMessage())));
+            return 0;
+        }
+    }
+
+    private static int cancelIncidentExport(CommandContext<CommandSourceStack> ctx) {
+        boolean cancelled = IncidentExportJobs.cancel(ctx.getSource(),
+                StringArgumentType.getString(ctx, "jobId"));
+        return cancelled ? 1 : 0;
+    }
+
     private static int helpTopic(CommandContext<CommandSourceStack> ctx) {
         CommandSourceStack source = ctx.getSource();
         String topic = StringArgumentType.getString(ctx, "topic");
@@ -698,25 +822,41 @@ public final class ItemGraphCommands {
         String token = (quoted ? rawToken.substring(1) : rawToken)
                 .toLowerCase(java.util.Locale.ROOT);
         Set<String> usedFilters = usedLookupFilters(remaining.substring(0, tokenStart));
-        if (usedFilters.size() >= 5) {
+        if (usedFilters.size() >= 12) {
             return CompletableFuture.completedFuture(tokenBuilder.build());
         }
         if (!token.contains(".")) {
             boolean hasItemFilter = usedFilters.contains("include") || usedFilters.contains("exclude");
             List<String> suggestions = new java.util.ArrayList<>();
-            for (String filter : List.of("action", "user", "include", "exclude", "time", "radius")) {
-                if (usedFilters.contains(filter)
+            for (String filter : List.of("action", "user", "include", "exclude", "time", "radius", "state",
+                    "after", "before", "between", "item", "fingerprint", "name", "damage", "trim",
+                    "enchantment", "lore", "component")) {
+                boolean repeatable = filter.equals("component") || filter.equals("enchantment");
+                if ((!repeatable && usedFilters.contains(filter))
                         || hasItemFilter && (filter.equals("include") || filter.equals("exclude"))) {
                     continue;
                 }
                 suggestions.add(filter + ".");
-                suggestions.add(filter.substring(0, 1) + ".");
+                String alias = switch (filter) {
+                    case "action" -> "a.";
+                    case "user" -> "u.";
+                    case "include" -> "i.";
+                    case "exclude" -> "e.";
+                    case "time" -> "t.";
+                    case "radius" -> "r.";
+                    case "state" -> "s.";
+                    default -> null;
+                };
+                if (alias != null) {
+                    suggestions.add(alias);
+                }
             }
             return SharedSuggestionProvider.suggest(suggestions, tokenBuilder);
         }
         String name = token.substring(0, token.indexOf('.'));
         String canonicalName = canonicalLookupFilter(name);
-        if (canonicalName == null || usedFilters.contains(canonicalName)
+        boolean repeatable = "component".equals(canonicalName) || "enchantment".equals(canonicalName);
+        if (canonicalName == null || (!repeatable && usedFilters.contains(canonicalName))
                 || (canonicalName.equals("include") && usedFilters.contains("exclude"))
                 || (canonicalName.equals("exclude") && usedFilters.contains("include"))) {
             return CompletableFuture.completedFuture(tokenBuilder.build());
@@ -728,7 +868,18 @@ public final class ItemGraphCommands {
                     .map(ResourceLocation::toString)
                     .toList();
             case "time" -> List.of("5m", "1h", "1d", "1y");
+            case "after", "before" -> List.of(utcMillisecondSuggestion(System.currentTimeMillis()));
+            case "between" -> List.of(utcMillisecondSuggestion(System.currentTimeMillis() - 60_000L)
+                    + "," + utcMillisecondSuggestion(System.currentTimeMillis()));
             case "radius" -> List.of("5", "10", "50");
+            case "state" -> List.of("observed", "inferred", "ambiguous", "unresolved");
+            case "item" -> BuiltInRegistries.ITEM.keySet().stream().map(ResourceLocation::toString).toList();
+            case "enchantment" -> ctx.getSource().getServer().registryAccess()
+                    .registryOrThrow(Registries.ENCHANTMENT).keySet().stream()
+                    .map(ResourceLocation::toString).toList();
+            case "component" -> BuiltInRegistries.DATA_COMPONENT_TYPE.keySet().stream()
+                    .map(ResourceLocation::toString).toList();
+            case "damage" -> List.of("0", "1", "10");
             default -> List.of();
         };
         if (canonicalName.equals("user")) {
@@ -746,6 +897,12 @@ public final class ItemGraphCommands {
                 .map(value -> value.toLowerCase(java.util.Locale.ROOT))
                 .forEach(values::add);
         return List.copyOf(values);
+    }
+
+    private static String utcMillisecondSuggestion(long epochMillis) {
+        return java.time.format.DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.ROOT)
+                .withZone(java.time.ZoneOffset.UTC)
+                .format(java.time.Instant.ofEpochMilli(epochMillis));
     }
 
     private static CompletableFuture<Suggestions> suggestFilterValues(
@@ -794,6 +951,9 @@ public final class ItemGraphCommands {
             case "exclude", "e" -> "exclude";
             case "time", "t" -> "time";
             case "radius", "r" -> "radius";
+            case "state", "status", "s" -> "state";
+            case "after", "before", "between", "item", "fingerprint", "name", "damage", "trim",
+                    "enchantment", "lore", "component" -> name.toLowerCase(java.util.Locale.ROOT);
             default -> null;
         };
     }
@@ -885,6 +1045,55 @@ public final class ItemGraphCommands {
         });
     }
 
+    private static int traceItemFiltered(CommandContext<CommandSourceStack> ctx) {
+        String query = StringArgumentType.getString(ctx, "itemQuery");
+        AuditLookupFilters filters;
+        try {
+            filters = AuditLookupFilters.parse("radius.1 " + StringArgumentType.getString(ctx, "filters"),
+                    System.currentTimeMillis());
+        } catch (IllegalArgumentException invalid) {
+            ctx.getSource().sendFailure(Component.literal(ItemGraphLanguage.text("trace.filter_invalid",
+                    "[ItemGraph] Invalid item trace filter: {0}", invalid.getMessage())));
+            return 0;
+        }
+        if (filters.itemPredicates().isEmpty()
+                || !filters.eventTypes().isEmpty() || !filters.playerNames().isEmpty()
+                || !filters.includeSubjects().isEmpty() || !filters.excludeSubjects().isEmpty()
+                || !filters.evidenceClasses().isEmpty() || filters.radiusBlocks() != 1.0) {
+            ctx.getSource().sendFailure(Component.literal(ItemGraphLanguage.text("trace.filter_scope",
+                    "[ItemGraph] Filtered item trace needs at least one item metadata filter and accepts only metadata and time filters.")));
+            return 0;
+        }
+        return QueryDispatcher.dispatch(ctx.getSource(), List.of(ItemGraphPermissions.TRACE, ItemGraphPermissions.AUDIT,
+                ItemGraphPermissions.METADATA), "trace item metadata", conn -> {
+            List<FingerprintRef> candidates = TRACE_QUERIES.resolveFingerprints(
+                    conn, query, filters.itemPredicates());
+            if (candidates.isEmpty()) {
+                return QueryDispatcher.QueryOutput.notFound(QueryFormatter.traceNoSuchFingerprint(query));
+            }
+            if (candidates.size() > 1) {
+                return QueryDispatcher.QueryOutput.found(QueryFormatter.formatFingerprintCandidates(query, candidates));
+            }
+            FingerprintRef fingerprint = candidates.get(0);
+            TraceResult result = TRACE_QUERIES.trace(conn, fingerprint.id(), QueryLimits.DEFAULT_LIMIT, filters.window());
+            if (fingerprint.componentIndexUnresolved()) {
+                result = new TraceResult(result.targetDescription()
+                        + " [COMPONENT_FILTER_UNRESOLVED: possible candidate, match unconfirmed]",
+                        result.fingerprint(), result.hops(), result.window(), result.appliedLimit(),
+                        result.requestedLimit(), result.truncated());
+            }
+            List<String> lines = new java.util.ArrayList<>();
+            lines.add(ItemGraphLanguage.text("trace.filter_header", "[ItemGraph] Filters: {0}", filters.itemPredicates().stream()
+                    .map(com.itemgraph.query.ItemMetadataPredicate::normalizedToken)
+                    .collect(java.util.stream.Collectors.joining(" "))
+                    + " " + filters.window().normalizedPredicate()));
+            lines.addAll(QueryFormatter.formatTrace(result));
+            Map<Integer, QueryDispatcher.ChatHoverDetail> hovers = new java.util.HashMap<>();
+            traceHovers(result).forEach((line, hover) -> hovers.put(line + 1, hover));
+            return QueryDispatcher.QueryOutput.found(lines, locationsForHops(result), List.of(), hovers);
+        });
+    }
+
     /** /ig trace player <player> [limit] [sinceMinutes] */
     private static int tracePlayer(CommandContext<CommandSourceStack> ctx, int limit, Long sinceMinutes) {
         String player = StringArgumentType.getString(ctx, "player");
@@ -942,6 +1151,38 @@ public final class ItemGraphCommands {
     private static int guiItem(CommandContext<CommandSourceStack> ctx, Long sinceMinutes) {
         return FlowBrowserService.openItem(ctx.getSource(),
                 StringArgumentType.getString(ctx, "itemQuery"), sinceMinutes);
+    }
+
+    private static int guiItemFiltered(CommandContext<CommandSourceStack> ctx) {
+        CommandSourceStack source = ctx.getSource();
+        if (!ItemGraphPermissions.canUse(source, ItemGraphPermissions.METADATA)) {
+            source.sendFailure(Component.literal(
+                    ItemGraphLanguage.text("lookup.metadata_required", "[ItemGraph] Item metadata filters require itemgraph.metadata.")));
+            return 0;
+        }
+        try {
+            AuditLookupFilters filters = AuditLookupFilters.parse(
+                    "radius.1 " + StringArgumentType.getString(ctx, "metadataFilters"),
+                    System.currentTimeMillis());
+            if (filters.itemPredicates().isEmpty()) {
+                source.sendFailure(Component.literal(ItemGraphLanguage.text("browser.filter_required",
+                    "[ItemGraph] At least one item metadata filter is required.")));
+                return 0;
+            }
+            if (!filters.eventTypes().isEmpty() || !filters.playerNames().isEmpty()
+                    || !filters.includeSubjects().isEmpty() || !filters.excludeSubjects().isEmpty()
+                    || !filters.evidenceClasses().isEmpty() || filters.radiusBlocks() != 1.0) {
+                source.sendFailure(Component.literal(ItemGraphLanguage.text("browser.filter_scope",
+                    "[ItemGraph] The filtered item browser accepts only metadata and time filters.")));
+                return 0;
+            }
+            return FlowBrowserService.openItem(source, StringArgumentType.getString(ctx, "itemQuery"),
+                    filters.itemPredicates(), filters.window());
+        } catch (IllegalArgumentException invalid) {
+            source.sendFailure(Component.literal(ItemGraphLanguage.text("browser.filter_invalid",
+                    "[ItemGraph] Invalid item metadata filter: {0}", invalid.getMessage())));
+            return 0;
+        }
     }
 
     private static int guiPlayer(CommandContext<CommandSourceStack> ctx, Long sinceMinutes) {
@@ -1095,6 +1336,11 @@ public final class ItemGraphCommands {
                     ItemGraphLanguage.text("lookup.audit_required", "[ItemGraph] This lookup can include protected audit events and requires itemgraph.audit.")));
             return 0;
         }
+        if (!filters.itemPredicates().isEmpty() && !ItemGraphPermissions.canUse(source, ItemGraphPermissions.METADATA)) {
+            source.sendFailure(Component.literal(
+                    ItemGraphLanguage.text("lookup.metadata_required", "[ItemGraph] Item metadata filters require itemgraph.metadata.")));
+            return 0;
+        }
         String levelId = player.level().dimension().location().toString();
         double centerX = player.getX();
         double centerY = player.getY();
@@ -1231,6 +1477,9 @@ public final class ItemGraphCommands {
             requiredPermissions.add(permissionNode);
             if (session.requiresAuditPermission()) {
                 requiredPermissions.add(ItemGraphPermissions.AUDIT);
+            }
+            if (session.requiresMetadataPermission()) {
+                requiredPermissions.add(ItemGraphPermissions.METADATA);
             }
         }
         return QueryDispatcher.dispatch(source, List.copyOf(requiredPermissions), label, conn -> {
@@ -1401,6 +1650,9 @@ public final class ItemGraphCommands {
         if (session.requiresAuditPermission()) {
             permissions.add(ItemGraphPermissions.AUDIT);
         }
+        if (session.requiresMetadataPermission()) {
+            permissions.add(ItemGraphPermissions.METADATA);
+        }
         return List.copyOf(permissions);
     }
 
@@ -1409,6 +1661,7 @@ public final class ItemGraphCommands {
         permissions.add(session.originatingPermission());
         if (ItemGraphPermissions.PAGE.equals(permissionNode)) permissions.add(ItemGraphPermissions.PAGE);
         if (session.requiresAuditPermission()) permissions.add(ItemGraphPermissions.AUDIT);
+        if (session.requiresMetadataPermission()) permissions.add(ItemGraphPermissions.METADATA);
         return List.copyOf(permissions);
     }
 

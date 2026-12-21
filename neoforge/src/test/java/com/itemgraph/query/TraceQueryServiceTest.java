@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -176,6 +177,116 @@ class TraceQueryServiceTest extends QueryTestBase {
     }
 
     @Test
+    void inferredTraceHopCarriesPersistedCompetingCandidateIds() throws Exception {
+        long playerA = insertPlayerNode("AlphaA");
+        long playerB = insertPlayerNode("BetaB");
+        long fp = insertFingerprint("minecraft:diamond", "hash-diamond");
+        long edgeId = insertEdge(playerA, playerB, fp, 2, now - 2_000, now - 1_000, 0.8125,
+                "competing fixture");
+        try (PreparedStatement statement = conn.prepareStatement("""
+                UPDATE ig_inferred_edges
+                SET competing_observation_ids = '31,29', competing_candidates_truncated = 1
+                WHERE id = ?
+                """)) {
+            statement.setLong(1, edgeId);
+            statement.executeUpdate();
+        }
+
+        TraceResult result = service.trace(conn, fp, QueryLimits.DEFAULT_LIMIT, QueryWindow.unbounded());
+
+        TraceHop hop = result.hops().getFirst();
+        assertEquals(com.itemgraph.audit.EventTaxonomy.EvidenceClass.INFERRED, hop.evidenceClass());
+        assertEquals("CORRELATION_COMPETING_CANDIDATES", hop.reasonCode());
+        assertEquals(List.of("observation#31", "observation#29"), hop.candidateEvidenceIds());
+        assertTrue(hop.candidateEvidenceTruncated());
+        assertTrue(QueryFormatter.formatHop(hop).contains("candidates=observation#31,observation#29,…(truncated)"));
+    }
+
+    @Test
+    void inferredTraceMarksLegacyCandidateSetUnavailableAndKnownEmptySetAsEmpty() throws Exception {
+        long playerA = insertPlayerNode("AlphaA");
+        long playerB = insertPlayerNode("BetaB");
+        long fp = insertFingerprint("minecraft:diamond", "hash-diamond");
+        long legacyEdge = insertEdge(playerA, playerB, fp, 1, now - 2_000, now - 1_000, 0.8,
+                "legacy candidates absent");
+        long emptyEdge = insertEdge(playerA, playerB, fp, 1, now - 4_000, now - 3_000, 0.8,
+                "candidate tracking recorded no competitors");
+        try (PreparedStatement statement = conn.prepareStatement(
+                "UPDATE ig_inferred_edges SET competing_observation_ids = '' WHERE id = ?")) {
+            statement.setLong(1, emptyEdge);
+            statement.executeUpdate();
+        }
+
+        TraceResult result = service.trace(conn, fp, QueryLimits.DEFAULT_LIMIT, QueryWindow.unbounded());
+
+        TraceHop legacy = result.hops().stream().filter(hop -> hop.refId() == legacyEdge).findFirst().orElseThrow();
+        TraceHop empty = result.hops().stream().filter(hop -> hop.refId() == emptyEdge).findFirst().orElseThrow();
+        assertEquals("CORRELATION_CANDIDATES_UNAVAILABLE", legacy.reasonCode());
+        assertTrue(legacy.candidateEvidenceIds().isEmpty());
+        assertNull(empty.reasonCode());
+        assertTrue(empty.candidateEvidenceIds().isEmpty());
+    }
+
+    @Test
+    void danglingObservationFingerprintIsUnresolvedInTraceWithNoQuantityImpact() throws Exception {
+        long player = insertPlayerNode("AlphaA");
+        long ground = insertGroundNode(20, 64, 20);
+        try (var pragma = conn.createStatement()) {
+            pragma.execute("PRAGMA foreign_keys = OFF");
+        }
+        try (PreparedStatement statement = conn.prepareStatement("""
+                INSERT INTO ig_observations (source_type, timestamp_ms, node_id, target_node_id,
+                    fingerprint_id, action_type, amount, raw_data)
+                VALUES ('ITEMGRAPH_INTERNAL', ?, ?, ?, 999_991, 'DROP_ITEM', 5, '{}')
+                """)) {
+            statement.setLong(1, now - 1_000);
+            statement.setLong(2, player);
+            statement.setLong(3, ground);
+            statement.executeUpdate();
+        }
+        try (var pragma = conn.createStatement()) {
+            pragma.execute("PRAGMA foreign_keys = ON");
+        }
+
+        TraceResult result = service.trace(conn, 999_991,
+                QueryLimits.DEFAULT_LIMIT, QueryWindow.unbounded());
+
+        assertEquals(1, result.hops().size());
+        assertEquals(com.itemgraph.audit.EventTaxonomy.EvidenceClass.UNRESOLVED,
+                result.hops().getFirst().evidenceClass());
+        assertEquals("ITEM_FINGERPRINT_UNRESOLVED", result.hops().getFirst().reasonCode());
+        assertEquals(0, result.hops().getFirst().quantityImpact());
+    }
+
+    @Test
+    void transformationTraceUsesFingerprintReasonForMissingItemRow() throws Exception {
+        long player = insertPlayerNode("AlphaA");
+        long resultFp = insertFingerprint("minecraft:stone", "transform-result");
+        try (var pragma = conn.createStatement()) {
+            pragma.execute("PRAGMA foreign_keys = OFF");
+        }
+        try (PreparedStatement statement = conn.prepareStatement("""
+                INSERT INTO ig_item_transformations (transformation_type, player_node_id,
+                    source_fingerprint_id, result_fingerprint_id, quantity, timestamp_ms, details)
+                VALUES ('ANVIL_RENAME', ?, 999_992, ?, 3, ?, 'dangling source fingerprint')
+                """)) {
+            statement.setLong(1, player);
+            statement.setLong(2, resultFp);
+            statement.setLong(3, now - 1_000);
+            statement.executeUpdate();
+        }
+        try (var pragma = conn.createStatement()) {
+            pragma.execute("PRAGMA foreign_keys = ON");
+        }
+
+        TraceResult result = service.trace(conn, resultFp, QueryLimits.DEFAULT_LIMIT, QueryWindow.unbounded());
+
+        assertEquals(1, result.hops().size());
+        assertEquals("ITEM_FINGERPRINT_UNRESOLVED", result.hops().getFirst().reasonCode());
+        assertEquals(0, result.hops().getFirst().quantityImpact());
+    }
+
+    @Test
     void sessionNetDeltaIsIncludedWhenItsIntervalOverlapsTheTraceWindow() throws Exception {
         long container = insertContainerNode(10, 64, 10);
         long player = insertPlayerNode("AlphaA");
@@ -257,6 +368,73 @@ class TraceQueryServiceTest extends QueryTestBase {
         assertTrue(previous.hasNext());
         assertEquals(full.hops().stream().map(TraceQueryServiceTest::stableKey).toList(), pagedKeys);
         assertEquals(48, new java.util.HashSet<>(pagedKeys).size(), "every table row appears exactly once");
+    }
+
+    @Test
+    void metadataAndAbsoluteWindowFiltersResolveBeforeStableKeysetPaging() throws Exception {
+        long player = insertPlayerNode("Issue45MetadataPaging");
+        long ground = insertGroundNode(21, 64, 21);
+        String itemId = "itemgraph:issue45_relic";
+        long matchingFingerprint = insertFingerprint(itemId, "issue45-matching", "Old Reliable");
+        long otherFingerprint = insertFingerprint(itemId, "issue45-other", "Different Relic");
+        markFingerprintComponentsComplete(matchingFingerprint, otherFingerprint);
+        indexComponent(matchingFingerprint, "minecraft:custom_name#plain_text", "\"Old Reliable\"");
+
+        long base = 1_700_000_000_000L;
+        long before = insertObservation(base + 1_000, player, ground, matchingFingerprint, "DROP_ITEM", 1);
+        long firstInside = insertObservation(base + 2_000, player, ground, matchingFingerprint, "DROP_ITEM", 1);
+        long secondInside = insertObservation(base + 3_000, player, ground, matchingFingerprint, "DROP_ITEM", 1);
+        long after = insertObservation(base + 4_000, player, ground, matchingFingerprint, "DROP_ITEM", 1);
+        List<ItemMetadataPredicate> predicates = AuditLookupFilters.parse(
+                "radius.1 name.\"Old Reliable\"", base).itemPredicates();
+        QueryWindow window = new QueryWindow(base + 1_500, base + 3_500);
+
+        TracePage first = service.traceItemPage(conn, itemId, predicates, 1, window,
+                null, TracePage.Direction.FORWARD);
+        TracePage second = service.traceItemPage(conn, itemId, predicates, 1, window,
+                first.nextCursor(), TracePage.Direction.FORWARD);
+        TracePage previous = service.traceItemPage(conn, itemId, predicates, 1, window,
+                second.previousCursor(), TracePage.Direction.BACKWARD);
+
+        assertEquals(TracePage.Resolution.RESOLVED, first.resolution());
+        assertEquals(matchingFingerprint, first.fingerprint().id());
+        assertFalse(first.fingerprint().componentIndexUnresolved());
+        assertEquals(List.of(firstInside), first.hops().stream().map(TraceHop::refId).toList());
+        assertEquals(List.of(secondInside), second.hops().stream().map(TraceHop::refId).toList());
+        assertEquals(List.of(firstInside), previous.hops().stream().map(TraceHop::refId).toList());
+        assertTrue(first.hasNext());
+        assertFalse(second.hasNext());
+        assertTrue(second.hasPrevious());
+        assertEquals(base + 2_000, first.nextCursor().timestampMs());
+        assertEquals(base + 3_000, second.previousCursor().timestampMs());
+        assertFalse(List.of(first, second).stream().flatMap(page -> page.hops().stream())
+                .map(TraceHop::refId).toList().contains(before));
+        assertFalse(List.of(first, second).stream().flatMap(page -> page.hops().stream())
+                .map(TraceHop::refId).toList().contains(after));
+        assertNotEquals(otherFingerprint, first.fingerprint().id());
+    }
+
+    private void markFingerprintComponentsComplete(long... fingerprintIds) throws Exception {
+        try (PreparedStatement statement = conn.prepareStatement(
+                "UPDATE ig_item_fingerprints SET component_index_state = 'COMPLETE' WHERE id = ?")) {
+            for (long fingerprintId : fingerprintIds) {
+                statement.setLong(1, fingerprintId);
+                statement.executeUpdate();
+            }
+        }
+    }
+
+    private void indexComponent(long fingerprintId, String componentId, String value) throws Exception {
+        try (PreparedStatement statement = conn.prepareStatement("""
+                INSERT INTO ig_fingerprint_components (fingerprint_id, component_id, value_hash, canonical_value)
+                VALUES (?, ?, ?, ?)
+                """)) {
+            statement.setLong(1, fingerprintId);
+            statement.setString(2, componentId);
+            statement.setString(3, com.itemgraph.canon.ItemCanonicalizer.sha256Hex(value));
+            statement.setString(4, value);
+            statement.executeUpdate();
+        }
     }
 
     @Test
@@ -471,7 +649,7 @@ class TraceQueryServiceTest extends QueryTestBase {
         assertTrue(result.hops().isEmpty());
         assertFalse(result.truncated());
         assertTrue(String.join("\n", QueryFormatter.formatTrace(result))
-                .contains("No observed or inferred movement recorded"));
+                .contains("No observed, inferred, ambiguous, or unresolved evidence recorded"));
     }
 
     // ------------------------------------------------------------------
@@ -700,7 +878,7 @@ class TraceQueryServiceTest extends QueryTestBase {
             }
         }
 
-        assertTrue(out.contains("2 observed hops, 1 inferred hop."), out);
+        assertTrue(out.contains("2 observed, 1 inferred, 0 ambiguous, 0 unresolved result(s)."), out);
         assertTrue(out.contains("/ig explain"), "the output must say how to see the evidence");
     }
 }

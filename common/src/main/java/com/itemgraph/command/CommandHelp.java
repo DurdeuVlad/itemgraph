@@ -20,10 +20,11 @@ public final class CommandHelp {
             "journeys inspect", "journeys trace", "journeys near", "journeys filters",
             "goto",
             "lookup", "lookup near", "lookup page", "lookup player", "lookup filters", "lookup provenance",
-            "lookup admin", "lookup world", "lookup lifecycle", "lookup transformations",
+            "lookup admin", "lookup world", "lookup lifecycle", "lookup transformations", "lookup metadata",
+            "export", "export full", "export verify", "export cancel",
             "page",
-            "trace", "trace item", "trace player", "trace container",
-            "gui", "gui item", "gui player", "gui container", "inspect");
+            "trace", "trace item", "trace item filtered", "trace player", "trace container",
+            "gui", "gui item", "gui item filtered", "gui player", "gui container", "inspect");
 
     private static final Map<String, List<String>> TOPICS = topics();
 
@@ -124,27 +125,27 @@ public final class CommandHelp {
                 "[ItemGraph] CHEST? /ig trace container; /ig help trace container.",
                 "[ItemGraph] NEARBY? /ig lookup near; /ig help lookup; /ig inspect.",
                 "[ItemGraph] WHY LINKED? /ig event <observationId>; /ig explain <edgeId>.",
-                "[ItemGraph] PAGES: /ig page <page>; /ig goto <token> is click-only.",
+                "[ItemGraph] REPORT? /ig export; /ig help export. PAGES: /ig page <page>.",
                 "[ItemGraph] OPS: /ig status; /ig audit; /ig ingest history; /ig ingest now.",
                 "[ItemGraph] Example: /ig help trace item; /ig help <topic>; /ig help guide."));
         topics.put("permissions", List.of(
                 "[ItemGraph] All commands need itemgraph.command; status/help need only it.",
                 "[ItemGraph] Example lookup: itemgraph.command + itemgraph.command.lookup.",
                 "[ItemGraph] Protected lookup adds itemgraph.audit.",
-                "[ItemGraph] For provenance chats/commands, add itemgraph.audit to lookup.",
-                "[ItemGraph] Other provenance tables: itemgraph.command.lookup only.",
+                "[ItemGraph] Provenance: lookup; chats/commands add itemgraph.audit.",
                 "[ItemGraph] /ig audit: itemgraph.command + itemgraph.audit.",
                 "[ItemGraph] Saved pages: add itemgraph.command.page to lookup grants.",
                 "[ItemGraph] Trace: itemgraph.command + itemgraph.trace + itemgraph.audit.",
                 "[ItemGraph] Event detail: itemgraph.command + itemgraph.event + itemgraph.audit.",
                 "[ItemGraph] Explain: itemgraph.command + itemgraph.explain + itemgraph.audit.",
                 "[ItemGraph] Inspect on/off: itemgraph.command + itemgraph.command.inspect.",
-                "[ItemGraph] Block history in Inspect also needs itemgraph.audit.",
-                "[ItemGraph] GUI in Inspect: add itemgraph.gui + itemgraph.audit.",
+                "[ItemGraph] Inspect history adds itemgraph.audit; its GUI, itemgraph.gui.",
                 "[ItemGraph] Direct GUI: itemgraph.command + itemgraph.gui + itemgraph.audit.",
                 "[ItemGraph] /ig ingest now: itemgraph.command + itemgraph.ingest.",
                 "[ItemGraph] Import: itemgraph.command + itemgraph.ingest + itemgraph.import.",
-                "[ItemGraph] Explicit false denies; unset nodes use level 2.",
+                "[ItemGraph] Export: itemgraph.export + itemgraph.audit.",
+                "[ItemGraph] Level 4 if unset: itemgraph.metadata, itemgraph.export.full.",
+                "[ItemGraph] Explicit false denies; other unset nodes use level 2.",
                 "[ItemGraph] Dotted nodes do not inherit; grant each named permission.",
                 "[ItemGraph] Matrix/provider behavior: docs/SECURITY_AND_PERMISSIONS.md."));
         topics.put("journeys", List.of(
@@ -218,6 +219,33 @@ public final class CommandHelp {
                 "[ItemGraph] Syntax: /ig audit",
                 "[ItemGraph] Runs a read-only invariant audit off the server thread: conservation, positivity, relational integrity, and allocation state.",
                 "[ItemGraph] Example: /ig audit"));
+        topics.put("export", List.of(
+                "[ItemGraph] Syntax: /ig export <filename> <filters>",
+                "[ItemGraph] Saves an incident report file you can check for tampering.",
+                "[ItemGraph] Names, coordinates, and raw data are redacted by default.",
+                "[ItemGraph] Filters match /ig lookup; radius is required (player-only).",
+                "[ItemGraph] Saved in <world>/itemgraph/exports; never overwrites a file.",
+                "[ItemGraph] Limits: 100 rows, 100 linked edges, 4 MiB; runs off-thread.",
+                "[ItemGraph] Perm: itemgraph.command + itemgraph.export + itemgraph.audit.",
+                "[ItemGraph] Check: /ig help export verify; stop: /ig help export cancel.",
+                "[ItemGraph] Unredacted: /ig help export full.",
+                "[ItemGraph] Example: /ig export raid-1 action.break_block radius.50 time.1h"));
+        topics.put("export full", List.of(
+                "[ItemGraph] Syntax: /ig export full <filename> <filters>",
+                "[ItemGraph] Same as /ig export, with names, coordinates, and raw data kept.",
+                "[ItemGraph] Also needs itemgraph.export.full (unset: level 4).",
+                "[ItemGraph] Treat the file as private; it can reveal bases and inventories.",
+                "[ItemGraph] Example: /ig export full raid-1 radius.50 time.1h"));
+        topics.put("export verify", List.of(
+                "[ItemGraph] Syntax: /ig export verify <filename>",
+                "[ItemGraph] Detects changed, reordered, missing, or added records.",
+                "[ItemGraph] Checks every hash in a file under <world>/itemgraph/exports.",
+                "[ItemGraph] Example: /ig export verify raid-1"));
+        topics.put("export cancel", List.of(
+                "[ItemGraph] Syntax: /ig export cancel <jobId>",
+                "[ItemGraph] Stops your running export or verification job.",
+                "[ItemGraph] Another player's job needs itemgraph.export.full.",
+                "[ItemGraph] Example: /ig export cancel 1A"));
         topics.put("page", List.of(
                 "[ItemGraph] Syntax: /ig page <page> [session]",
                 "[ItemGraph] Continues the issuing player's last lookup with the same filters and bounded page size.",
@@ -295,8 +323,8 @@ public final class CommandHelp {
                 "[ItemGraph] Example: /ig lookup player Alex COMMAND_ATTEMPT 50 1440"));
         topics.put("lookup filters", List.of(
                 "[ItemGraph] Start: /ig lookup <filters...>; grant itemgraph.command.lookup.",
-                "[ItemGraph] Filters: action, user, include, exclude, time, radius; see guide.",
-                "[ItemGraph] Alias: /ig lookup filters.",
+                "[ItemGraph] Filters: action, user, include, exclude, time, radius, state.",
+                "[ItemGraph] Alias: /ig lookup filters. More: /ig help lookup metadata.",
                 "[ItemGraph] Player-only: radius uses your position/dimension; max 1024.",
                 "[ItemGraph] From console: /ig lookup near; syntax: /ig help lookup near.",
                 "[ItemGraph] Include/exclude are exclusive; values may be comma-separated.",
@@ -305,6 +333,17 @@ public final class CommandHelp {
                 "[ItemGraph] Event detail: itemgraph.event + itemgraph.audit.",
                 "[ItemGraph] Protected: itemgraph.audit. Pages: itemgraph.command.page.",
                 "[ItemGraph] Provenance: /ig help lookup provenance."));
+        topics.put("lookup metadata", List.of(
+                "[ItemGraph] Add to /ig lookup, /ig trace item-filtered, /ig export.",
+                "[ItemGraph] Item: item, fingerprint, name, damage, trim, enchantment, lore.",
+                "[ItemGraph] Any component: component.<registry_id>=<JSON>.",
+                "[ItemGraph] UTC time: after.<UTC>, before.<UTC>, between.<UTC>,<UTC>.",
+                "[ItemGraph] UTC form: 2026-10-02T12:34:56.789Z (milliseconds required).",
+                "[ItemGraph] Item filters also need itemgraph.metadata (unset: level 4).",
+                "[ItemGraph] A match proves equal metadata, not the same physical item.",
+                "[ItemGraph] COMPONENT_FILTER_UNRESOLVED: possible match, not confirmed.",
+                "[ItemGraph] Maximum 12 filters; quote names that contain spaces.",
+                "[ItemGraph] Example: /ig lookup name.\"Old Reliable\" radius.50 time.1d"));
         topics.put("lookup provenance", List.of(
                 "[ItemGraph] Syntax: /ig lookup provenance <sourceSha256> <table> <sourceKey> [limit]",
                 "[ItemGraph] Opens one exact imported GriefLogger row from ItemGraph's read-only ledger, including reference and identity tables.",
@@ -353,6 +392,11 @@ public final class CommandHelp {
                 "[ItemGraph] query: registry ID, custom-name text, numeric fingerprint candidate, or quoted \"id:<fingerprintId>\".",
                 "[ItemGraph] limit: default 20, maximum 100. sinceMinutes: positive minutes; omitted means all history.",
                 "[ItemGraph] Ambiguous matches list candidates instead of choosing one. The query is read-only and asynchronous. Example: /ig trace item netherite_boots 20 120"));
+        topics.put("trace item filtered", List.of(
+                "[ItemGraph] Syntax: /ig trace item-filtered <query> <metadata/time filters>",
+                "[ItemGraph] Requires itemgraph.trace, itemgraph.audit, and itemgraph.metadata (unset: level 4). Accepts item, fingerprint, name, damage, trim, enchantment, lore, component, time, after, before, or between filters.",
+                "[ItemGraph] Incomplete component indexes stay labeled COMPONENT_FILTER_UNRESOLVED and are possible candidates only.",
+                "[ItemGraph] Example: /ig trace item-filtered diamond_sword damage.4 enchantment.minecraft:sharpness:5"));
         topics.put("trace player", List.of(
                 "[ItemGraph] Syntax: /ig trace player <playerName> [limit] [sinceMinutes]",
                 "[ItemGraph] playerName: exact stored player label; duplicate stored nodes are listed rather than silently selected.",
@@ -376,6 +420,11 @@ public final class CommandHelp {
                 "[ItemGraph] Syntax: /ig gui item <query> [sinceMinutes]",
                 "[ItemGraph] Uses the same item resolver as /ig trace item and opens candidates or a read-only timeline in the vanilla browser; lookup is asynchronous.",
                 "[ItemGraph] Example: /ig gui item stone 120"));
+        topics.put("gui item filtered", List.of(
+                "[ItemGraph] Syntax: /ig gui item-filtered <query> <metadata/time filters>",
+                "[ItemGraph] Requires itemgraph.gui, itemgraph.audit, and itemgraph.metadata (unset: level 4). Supports item metadata filters plus time, after, before, and between.",
+                "[ItemGraph] Incomplete component indexes remain labeled COMPONENT_FILTER_UNRESOLVED and are only possible candidates.",
+                "[ItemGraph] Example: /ig gui item-filtered diamond_sword damage.4 enchantment.minecraft:sharpness:5"));
         topics.put("gui player", List.of(
                 "[ItemGraph] Syntax: /ig gui player <playerName> [sinceMinutes]",
                 "[ItemGraph] Uses the exact stored player-node resolver and opens candidates or a read-only timeline in the vanilla browser; lookup is asynchronous.",

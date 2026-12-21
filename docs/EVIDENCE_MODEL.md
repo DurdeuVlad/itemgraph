@@ -181,9 +181,9 @@ the edge and allocations but changes `edge_state` to `SUPERSEDED_SOURCE_DUPLICAT
 equipment callbacks, records `PRE_USE_ARMOR_STAND_TRANSFER_UNVERIFIED` in
 `ig_observation_dispositions`, marks the observation `CLOSED_UNRESOLVED`, and changes any
 dependent active edge to `SUPERSEDED_UNVERIFIED_EVIDENCE`. Disposed observations stay
-available through `/ig event <id>` as unresolved raw evidence, but are excluded from current
-item traces and unified evidence results. Superseded edges are excluded from active traces
-and capacity audit totals; `/ig explain <edgeId>` labels them as superseded.
+available through `/ig event <id>`, item traces, and unified evidence results as unresolved
+raw evidence with zero quantity impact. Superseded edges are excluded from active traces and
+capacity audit totals; `/ig explain <edgeId>` labels them as superseded.
 
 ## Preview API raw observations (V12)
 
@@ -356,6 +356,19 @@ Useful for distinctive items.
 A deterministic hash over selected canonical components.
 
 The canonicalization rules must be versioned.
+
+The schema-v22 query projection stores persistent codec values in
+`ig_fingerprint_components(fingerprint_id, component_id, value_hash, canonical_value)`.
+The component ID is the registered Minecraft or mod component key; `canonical_value` is
+registry-aware JSON with object keys sorted, arrays left ordered, and numbers normalized.
+`ig_item_fingerprints.component_index_state` is `COMPLETE`, `PARTIAL`, or
+`LEGACY_UNKNOWN`. Non-persistent codecs, decode failures, raw component patches over
+1 MiB, and index size limits leave the state partial or unknown. The projection is an
+ItemGraph-owned search index, not a second evidence source and not an item UUID. Raw source
+evidence remains available for rebuilding or explaining the derived fingerprint. When a raw
+patch decodes but one or more values cannot be canonically serialized, its SHA-256 is added
+to the partial fingerprint as a conservative discriminator; equal known fields cannot make
+two different raw patches appear to be the same fingerprint.
 
 ## Quantity model
 
