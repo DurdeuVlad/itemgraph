@@ -34,35 +34,17 @@ Editing this draft does not publish or authorize changes to the external CurseFo
 
 ---
 
-## 3. Recommended Gallery Screenshots
+## 3. Gallery
 
-CurseForge projects with 3–5 clean screenshots convert substantially higher. The following screenshots should be captured in-game:
-
-1. **Screenshot 1: The Core Reconstructed Trace (`/ig trace item`)**
-   - **Caption**: *Chronological item trace distinguishing [OBSERVED] raw facts from [INFERRED] temporal flows.*
-   - **Content**: Run `/ig trace item <query>` showing container withdraw, ground drop, inferred bridge, pickup, and container deposit.
-
-2. **Screenshot 2: Forensic Explanation (`/ig explain <edgeId>`)**
-   - **Caption**: *Deterministic factor breakdown and evidence citations for every inferred transfer.*
-   - **Content**: Run `/ig explain <id>` showing confidence arithmetic, candidate counts, spatial delta, and exact supporting observations.
-
-3. **Screenshot 3: Player Timeline Trace (`/ig trace player <player>`)**
-   - **Caption**: *Comprehensive movement timeline for a player across containers, ground drops, and armor stands.*
-   - **Content**: Run `/ig trace player <player>` highlighting multi-hop transfers.
-
-4. **Screenshot 4: Database Invariant Audit (`/ig audit`)**
-   - **Caption**: *Live off-thread verification of quantity conservation, positivity, and graph integrity.*
-   - **Content**: Run `/ig audit` reporting `HEALTHY (ALL INVARIANTS SATISFIED)`.
-
-5. **Screenshot 5: Server Status & Telemetry (`/ig status`)**
-   - **Caption**: *Operational status showing ItemGraph capture, queue throughput, and entity tracking.*
-   - **Content**: Run `/ig status`.
+Six plain in-game screenshots, in [`docs/promo/gallery`](../promo/gallery). `gallery.json` holds
+their order, titles and descriptions. They were taken with the 1.0.0 release jar on a NeoForge
+server, in a plains village (seed `5155476450437551523`).
 
 ---
 
 ## 4. Full Project Description (Ready to Paste into CurseForge)
 
-```markdown
+````markdown
 ![ItemGraph Banner](https://raw.githubusercontent.com/DurdeuVlad/itemgraph/main/docs/branding/curseforge_banner.png)
 
 **Who took my diamonds, and where are they now?** ItemGraph records how items move on your server and shows you the trail: chest to player, player to ground, ground to the next player, and into the next chest.
@@ -77,14 +59,14 @@ Block loggers tell you that somebody opened a chest. ItemGraph follows the item 
 
 Type `/ig trace item bread` and read the trail:
 
-~~~text
+```
 [ItemGraph] Trail of bread, oldest first:
 3m ago: container 2 120 0 -> Alice, 12x
 2m ago: Alice -> ground 0 120 1, 12x
 2m ago: Alice -> Bob, 12x [inferred, confidence 0.9990]
 2m ago: ground 0 120 1 -> Bob, 12x
 1m ago: Bob -> container 8 120 4, 12x
-~~~
+```
 
 Hover a line for the exact time and item, or click it for the evidence behind it.
 
@@ -126,4 +108,10 @@ Every line that was not seen directly says so: `inferred`, `ambiguous`, or `part
 - English, Dutch, and Traditional Chinese.
 
 [Admin quick start](https://github.com/DurdeuVlad/itemgraph/blob/main/docs/ADMIN_QUICK_START.md) | [Configuration](https://github.com/DurdeuVlad/itemgraph/blob/main/docs/CONFIGURATION.md) | [Report a problem](https://github.com/DurdeuVlad/itemgraph/issues)
-```
+
+***
+
+Found a bug, or have an idea for this mod? Tell us in the [Dwurdy Workshop Discord](https://discord.gg/JEEffxDDMW), where we maintain it. Developers, testers, 3D modellers and 2D artists are welcome, and any help is appreciated.
+
+We also maintain: [Create: Contour](https://www.curseforge.com/minecraft/mc-mods/create-contour), [Dawnmine](https://www.curseforge.com/minecraft/mc-mods/dawnmine), [Dungeon World](https://www.curseforge.com/minecraft/mc-mods/dungeon-world), [Dwurdy Sharks](https://www.curseforge.com/minecraft/mc-mods/dwurdy-sharks), [Gatehouse](https://www.curseforge.com/minecraft/mc-mods/gatehousemc), [HeapHammer](https://www.curseforge.com/minecraft/mc-mods/heaphammer), [Lifepath](https://www.curseforge.com/minecraft/mc-mods/lifepath), [StoryNPCs](https://www.curseforge.com/minecraft/mc-mods/storynpcs), [Straja](https://www.curseforge.com/minecraft/mc-mods/straja).
+````

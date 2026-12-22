@@ -1,0 +1,38 @@
+[
+  {
+    "order": 1,
+    "file": "01-trail.jpg",
+    "title": "Follow a sword from chest to chest",
+    "description": "/ig trace item sword: Alice took it, dropped it, Bob picked it up and hid it in his chest."
+  },
+  {
+    "order": 2,
+    "file": "02-evidence.jpg",
+    "title": "Hover for the evidence",
+    "description": "Every line shows the exact time, item and places. Click it to see why ItemGraph thinks so."
+  },
+  {
+    "order": 3,
+    "file": "03-menu.jpg",
+    "title": "Browse the trail in a chest menu",
+    "description": "/ig gui item sword: newest step first. Players need no client mod for it."
+  },
+  {
+    "order": 4,
+    "file": "04-chest.jpg",
+    "title": "Who touched this chest?",
+    "description": "/ig trace container lists everything that went in and out of one block."
+  },
+  {
+    "order": 5,
+    "file": "05-player.jpg",
+    "title": "What did a player move?",
+    "description": "/ig trace player Bob: everything Bob received, picked up and stored."
+  },
+  {
+    "order": 6,
+    "file": "06-start.jpg",
+    "title": "Four commands to start with",
+    "description": "/ig help fits on one screen. Click a line to use the command."
+  }
+]
