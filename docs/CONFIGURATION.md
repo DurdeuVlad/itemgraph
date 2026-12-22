@@ -69,16 +69,16 @@ only in the pinned GriefLogger 26.2 source research, not in ItemGraph's shipped
 locale set. The exact GriefLogger 1.2.10-1.21.1 release fixture has no locale
 inventory, so no exact-release locale compatibility claim is made.
 
-Localization coverage is deliberately partial (recorded scope). All 217 catalog
+Localization coverage is deliberately partial (recorded scope). All 298 catalog
 keys are present and validated in each of `en_us`, `nl_nl`, and `zh_tw`, but the
 nine `source.<sha256>` hover/action-label keys (Evidence, Item, Canonical metadata
-fingerprint, Event, UTC time, Origin, Destination, Previous, Next) are the only
-translated `sourceText` phrases: the 36 `/ig help` topic bodies, the five-line
-command overview, and the permission recipes resolve to their English source
+fingerprint, Event, UTC time, Origin, Destination, Previous, Next) and the five-line
+command overview are the only translated `sourceText` phrases: the 36 `/ig help`
+topic bodies and the permission recipes resolve to their English source
 strings under `nl_nl`/`zh_tw`. This is intentional — fallback stays readable
 English and clients need no assets. `ItemGraphLanguage.sourceFallbackInventory`
 returns the exact untranslated phrase set if coverage is ever extended; the
-overview plus the `journeys` and `permissions` topics are the natural first
+`journeys` and `permissions` topics are the natural first
 candidates.
 
 ### Deleting old evidence

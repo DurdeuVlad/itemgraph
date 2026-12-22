@@ -47,6 +47,12 @@ class ChatSummaryTest {
         assertNull(ChatSummary.commandFor("observation#12 op me"));
     }
 
+    @Test
+    void anUnknownHolderIsNotShownAsAPlayer() {
+        String line = ChatSummary.of(row("unknown holder (minecraft:overworld)", 32, "minecraft:bread", "UNRESOLVED"), NOW);
+        assertEquals("3m ago: remove item 32x bread at 3 120 -1 [partly unknown]", line);
+    }
+
     private static UnifiedEvidenceDetail row(String player, Integer quantity, String subject, String evidence) {
         return new UnifiedEvidenceDetail("OBSERVATION", "observation#12", NOW - 180_000, "minecraft:overworld",
                 3.0, 120.0, -0.5, player, "REMOVE_ITEM", quantity, subject, "detail", evidence,

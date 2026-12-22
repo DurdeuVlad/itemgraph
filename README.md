@@ -42,7 +42,9 @@ An empty query result means no matching stored row exists. It does not prove
 nothing happened; the [coverage limits](docs/FEATURE_PARITY_INVENTORY.md) list
 event families that are not yet captured.
 
-ItemGraph records vanilla hopper, dispenser, and dropper movement on both loaders.
+ItemGraph records vanilla hopper, dispenser, and dropper movement on both loaders, and
+what a player moves through a storage screen: vanilla containers, chest minecarts and
+boats, and blocks or entities of other mods that use a standard storage screen.
 Other mods can opt into exact transfer evidence through the Fabric Transfer API or
 NeoForge `IItemHandler` adapter documented in [the Java API guide](docs/API.md).
 Portable inventories must provide a stable opaque inventory ID. Arbitrary third-party

@@ -78,7 +78,8 @@ final class ChatSummary {
         String where = x == null || y == null || z == null ? ""
                 : " " + text("chat.at", "at {0} {1} {2}", block(x), block(y), block(z));
         return text("chat.lookup_row", "{0}: {1}{2}{3}{4}{5}", ago(timestampMs, nowMs),
-                (actor == null || actor.isBlank() ? "" : clean(actor) + ", ") + action(action), quantity,
+                (actor == null || actor.isBlank() || actor.startsWith("unknown holder (") // The tag already says so.
+                        ? "" : clean(actor) + ", ") + action(action), quantity,
                 subject == null || subject.isBlank() ? "" : " " + clean(shortId(subject)), where, tag);
     }
 
