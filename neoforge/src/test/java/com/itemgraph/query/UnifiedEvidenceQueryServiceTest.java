@@ -64,6 +64,18 @@ class UnifiedEvidenceQueryServiceTest {
     }
 
     @Test
+    void lookingAroundLeavesOutChatAndCommandsButKeepsTheRest() throws Exception {
+        audit("BREAK_BLOCK", 1_000L, "minecraft:stone");
+        audit("COMMAND_ATTEMPT", 2_000L, "command");
+        audit("COMMAND_EXECUTED", 3_000L, "command");
+        audit("CHAT_MESSAGE", 4_000L, "chat");
+        AuditLookupFilters all = AuditLookupFilters.parse("radius.100", 10_000L);
+        assertEquals(4, service.findFiltered(conn, all, "minecraft:overworld", 10, 64, 10, 100, 0).size());
+        assertEquals(List.of("BREAK_BLOCK"), service.findFiltered(conn, all.forLookingAround(),
+                "minecraft:overworld", 10, 64, 10, 100, 0).stream().map(UnifiedEvidenceDetail::actionType).toList());
+    }
+
+    @Test
     void historicalNativeNameResolvesToTheSameUuidAcrossAuditAndItemFlow() throws Exception {
         audit("BREAK_BLOCK", 1_000L, "minecraft:stone");
         observation("ITEMGRAPH_INTERNAL", 2_000L, "DROP_ITEM", stoneFingerprint, 3);

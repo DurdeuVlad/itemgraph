@@ -372,6 +372,8 @@ public final class ItemGraphCommands {
             hovers.put(1, QueryDispatcher.ChatHoverDetail.headline(null)); // The window and limit the player just typed.
             int note = lines.indexOf(QueryFormatter.sessionNote());
             if (note >= 0) hovers.put(note, QueryDispatcher.ChatHoverDetail.headline(null));
+            // Every line already carries its own tag, so the totals add nothing in chat.
+            hovers.put(lines.indexOf(QueryFormatter.traceCounts(result)), QueryDispatcher.ChatHoverDetail.headline(null));
             hovers.put(lines.indexOf(QueryFormatter.traceLegend(result)),
                     QueryDispatcher.ChatHoverDetail.headline(ChatSummary.legend()));
         }
@@ -1364,7 +1366,8 @@ public final class ItemGraphCommands {
         }
         AuditLookupFilters filters;
         try {
-            filters = AuditLookupFilters.parse(AuditLookupFilters.withDefaultRadius(expression), System.currentTimeMillis());
+            filters = AuditLookupFilters.parse(AuditLookupFilters.withDefaultRadius(expression), System.currentTimeMillis())
+                    .forLookingAround();
         } catch (IllegalArgumentException e) {
             source.sendFailure(Component.literal(ItemGraphLanguage.text("lookup.invalid_filter",
                     "[ItemGraph] Invalid lookup filter: {0}", e.getMessage())));
@@ -1534,13 +1537,15 @@ public final class ItemGraphCommands {
                         session.centerX(), session.centerY(), session.centerZ(), clampedLimit, offset);
                 lines = QueryFormatter.formatUnifiedEvidence(evidence, filter);
                 returnedRows = evidence.size();
-                addUnifiedPresentation(session.radius(), evidence, locationPermissions, locations, hovers);
+                addUnifiedPresentation(ChatSummary.lookupHeader(session.radius(), session.filters() != null
+                        && session.filters().withoutChatAndCommands()), evidence, locationPermissions, locations, hovers);
             } else if (session.exactPositions() != null && !session.exactPositions().isEmpty()) {
                 List<UnifiedEvidenceDetail> evidence = UNIFIED_EVIDENCE_QUERIES.findExact(
                         conn, session.levelId(), session.exactPositions(), clampedLimit, offset);
                 lines = QueryFormatter.formatUnifiedEvidence(evidence, filter);
                 returnedRows = evidence.size();
-                addUnifiedPresentation(session.radius(), evidence, locationPermissions, locations, hovers);
+                addUnifiedPresentation(ChatSummary.lookupHeader(session.radius(), session.filters() != null
+                        && session.filters().withoutChatAndCommands()), evidence, locationPermissions, locations, hovers);
             } else {
                 List<AuditEventDetail> events = AUDIT_EVENT_QUERIES.find(
                                 conn, session.eventType(), session.playerName(),
@@ -1548,7 +1553,7 @@ public final class ItemGraphCommands {
                                 session.centerZ(), session.radius(), clampedLimit, offset);
                 lines = QueryFormatter.formatAuditEvents(events, filter);
                 returnedRows = events.size();
-                addAuditPresentation(session.radius(), events, locationPermissions, locations, hovers);
+                addAuditPresentation(ChatSummary.lookupHeader(session.radius(), false), events, locationPermissions, locations, hovers);
             }
             boolean hasNextPage = standaloneCommand
                     && canCheckNextAuditPage(effectivePage, clampedLimit, offset, returnedRows)
@@ -1558,10 +1563,10 @@ public final class ItemGraphCommands {
         });
     }
 
-    private static void addAuditPresentation(Double radius, List<AuditEventDetail> events, List<String> permissions,
+    private static void addAuditPresentation(String header, List<AuditEventDetail> events, List<String> permissions,
                                              List<QueryDispatcher.LocationAction> locations,
                                              Map<Integer, QueryDispatcher.ChatHoverDetail> hovers) {
-        if (!events.isEmpty()) hovers.put(0, QueryDispatcher.ChatHoverDetail.headline(ChatSummary.lookupHeader(radius)));
+        if (!events.isEmpty()) hovers.put(0, QueryDispatcher.ChatHoverDetail.headline(header));
         long nowMs = System.currentTimeMillis();
         for (int i = 0; i < events.size(); i++) {
             AuditEventDetail event = events.get(i);
@@ -1575,10 +1580,10 @@ public final class ItemGraphCommands {
         }
     }
 
-    private static void addUnifiedPresentation(Double radius, List<UnifiedEvidenceDetail> evidence, List<String> permissions,
+    private static void addUnifiedPresentation(String header, List<UnifiedEvidenceDetail> evidence, List<String> permissions,
                                                List<QueryDispatcher.LocationAction> locations,
                                                Map<Integer, QueryDispatcher.ChatHoverDetail> hovers) {
-        if (!evidence.isEmpty()) hovers.put(0, QueryDispatcher.ChatHoverDetail.headline(ChatSummary.lookupHeader(radius)));
+        if (!evidence.isEmpty()) hovers.put(0, QueryDispatcher.ChatHoverDetail.headline(header));
         long nowMs = System.currentTimeMillis();
         for (int i = 0; i < evidence.size(); i++) {
             UnifiedEvidenceDetail row = evidence.get(i);

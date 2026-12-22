@@ -23,7 +23,11 @@ public record AuditLookupFilters(
         double radiusBlocks,
         QueryWindow window,
         List<String> evidenceClasses,
-        List<ItemMetadataPredicate> itemPredicates) {
+        List<ItemMetadataPredicate> itemPredicates,
+        boolean withoutChatAndCommands) {
+
+    /** What players typed rather than did; left out of an unspecific look around. */
+    static final List<String> CHAT_AND_COMMANDS = List.of("CHAT_MESSAGE", "COMMAND_ATTEMPT", "COMMAND_EXECUTED");
 
     private static final int MAX_FILTERS = 12;
     private static final int MAX_VALUES_PER_FILTER = 32;
@@ -65,7 +69,24 @@ public record AuditLookupFilters(
                 evidenceClasses, List.of());
     }
 
-    /** Parses one or more bounded whitespace-separated lookup filter tokens. */
+    public AuditLookupFilters(List<String> eventTypes, List<String> playerNames,
+                              List<String> includeSubjects, List<String> excludeSubjects,
+                              double radiusBlocks, QueryWindow window, List<String> evidenceClasses,
+                              List<ItemMetadataPredicate> itemPredicates) {
+        this(eventTypes, playerNames, includeSubjects, excludeSubjects, radiusBlocks, window,
+                evidenceClasses, itemPredicates, false);
+    }
+
+    /**
+     * Leaves chat and commands out of a lookup that names neither an action nor a user. Otherwise the
+     * lookup commands themselves would push what happened at the spot off the first page.
+     */
+    public AuditLookupFilters forLookingAround() {
+        if (!eventTypes.isEmpty() || !playerNames.isEmpty()) return this;
+        return new AuditLookupFilters(eventTypes, playerNames, includeSubjects, excludeSubjects, radiusBlocks,
+                window, evidenceClasses, itemPredicates, true);
+    }
+
     /**
      * Adds the radius an interactive lookup uses when none was typed: the surroundings of the player,
      * or as far as allowed when the lookup names a user, who may have been anywhere.
@@ -77,6 +98,7 @@ public record AuditLookupFilters(
         return "radius." + (namesUser ? 1_024 : 10) + " " + expression;
     }
 
+    /** Parses one or more bounded whitespace-separated lookup filter tokens. */
     public static AuditLookupFilters parse(String expression, long nowMs) {
         if (expression == null || expression.isBlank()) {
             throw new IllegalArgumentException("at least one filter is required");
@@ -223,6 +245,9 @@ public record AuditLookupFilters(
         List<String> parts = new ArrayList<>();
         if (!eventTypes.isEmpty()) {
             parts.add("action=" + String.join(",", eventTypes));
+        }
+        if (withoutChatAndCommands) {
+            parts.add("without=" + String.join(",", CHAT_AND_COMMANDS));
         }
         if (!playerNames.isEmpty()) {
             parts.add("user=" + String.join(",", playerNames));

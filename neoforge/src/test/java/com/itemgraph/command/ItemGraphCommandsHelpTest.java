@@ -1347,6 +1347,14 @@ class ItemGraphCommandsHelpTest {
     }
 
     @Test
+    void lookingAroundLeavesOutChatAndCommandsUnlessAsked() {
+        assertTrue(AuditLookupFilters.parse("radius.5", 1L).forLookingAround().withoutChatAndCommands());
+        assertFalse(AuditLookupFilters.parse("radius.5", 1L).withoutChatAndCommands());
+        assertFalse(AuditLookupFilters.parse("radius.5 user.Alex", 1L).forLookingAround().withoutChatAndCommands());
+        assertFalse(AuditLookupFilters.parse("radius.5 action.command", 1L).forLookingAround().withoutChatAndCommands());
+    }
+
+    @Test
     void helpLinesPutTheirCommandIntoTheChatBox() {
         assertEquals("/ig trace item ", ItemGraphCommands.helpLine("[ItemGraph] Where? /ig trace item <name>")
                 .getStyle().getClickEvent().getValue());

@@ -36,7 +36,8 @@ beside large modpacks.
   into the chat box. `/ig status` gives players a four-line answer; `/ig status full` and the
   console show every diagnostic counter.
 - `/ig lookup time.1h` and other filters work without a radius: 10 blocks around you, or
-  1,024 when you name a user. `/ig export` still needs an explicit radius.
+  1,024 when you name a user. A lookup that names no action and no user leaves out chat and
+  commands and says so; use `action.chat` or `action.command` to see them. `/ig export` still needs an explicit radius.
 - All `Go to` links of a result share one chat line and show block positions.
 - **Mob spawns and flowing water are no longer recorded by default.** They move no items but
   filled lookups and the database: one test pool of water and lava wrote 12,000 records in

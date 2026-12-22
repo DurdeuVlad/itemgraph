@@ -198,6 +198,10 @@ shows those immutable rows with the replacement break ID and reason.
 
 ### Unified filtered lookup
 
+In chat, a lookup that names neither an action nor a user leaves out `CHAT_MESSAGE`,
+`COMMAND_ATTEMPT`, and `COMMAND_EXECUTED`, and its header says so. Otherwise the lookup
+commands would push the events at that spot off the first page. Exports never leave them out.
+
 `/ig lookup filters` resolves the radius around the issuing player's current
 dimension and position (when none is typed: 10 blocks, or 1,024 with a user filter), then dispatches one read-only query on the bounded query worker.
 `UnifiedEvidenceQueryService` reads `ig_audit_events`, `ig_observations`, and

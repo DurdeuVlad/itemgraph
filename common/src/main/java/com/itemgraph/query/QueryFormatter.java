@@ -415,8 +415,7 @@ public final class QueryFormatter {
             lines.add(sessionNote());
         }
 
-        lines.add("  " + t("trace.counts", "{0} observed, {1} inferred, {2} ambiguous, {3} unresolved result(s).",
-                result.observedCount(), result.inferredCount(), result.ambiguousCount(), result.unresolvedCount()));
+        lines.add(traceCounts(result));
         if (result.truncated()) {
             lines.add("  " + t("trace.truncated", "TRUNCATED at {0} hops - more movement matched. Narrow the window or raise the limit (max {1}).",
                     result.appliedLimit(), QueryLimits.MAX_LIMIT));
@@ -429,6 +428,11 @@ public final class QueryFormatter {
     /** Explains what container session rows can and cannot show. */
     public static String sessionNote() {
         return "  " + t("trace.session_delta_note", "Session net container deltas are interval measurements; intra-session order is unknown, and zero-net activity is not represented.");
+    }
+
+    public static String traceCounts(TraceResult result) {
+        return "  " + t("trace.counts", "{0} observed, {1} inferred, {2} ambiguous, {3} unresolved result(s).",
+                result.observedCount(), result.inferredCount(), result.ambiguousCount(), result.unresolvedCount());
     }
 
     /** Explains the evidence labels and which command opens each kind of ID. */
