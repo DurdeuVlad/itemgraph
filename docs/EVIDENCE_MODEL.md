@@ -210,6 +210,14 @@ remains `EXTERNAL_INVENTORY` rather than `UNKNOWN`, and returned API evidence us
 that leaves zero net change emits no row, and that absence is not evidence that no transfer
 occurred. Multi-viewer attribution remains one ambiguous row, not one row per viewer.
 
+`capture=storage_screen_matched_delta` covers storage screens that are not backed by a vanilla
+container: storage blocks of other mods, chest minecarts, chest boats, and ridden pack animals.
+Its amount is the smaller of two net changes with opposite signs between opening and closing the
+screen: that of the screen's own slots, and that of the player's inventory. `storage` is `block`
+or `entity:<uuid>`; for an entity the recorded position is where it was when the screen opened.
+Filter ghosts, machine input, and pipe traffic therefore create no rows. The same rule hides a
+move when another viewer reverses it at the same time.
+
 An `/ig inspect` click is an access request, not evidence. `InspectionListener` cancels the
 supported-container interaction before `ContainerSessionListener` records a pending opening,
 and the read-only `FlowBrowserMenu` is backed by `SimpleContainer`; therefore opening it

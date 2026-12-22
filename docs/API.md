@@ -47,7 +47,7 @@ It deliberately does not expose:
 - caller-computed inferred edges as a submission type;
 - authorization for player-facing use;
 - a custom packet/client protocol, web API, or CustomNPCs integration;
-- a stable pre-1.0 compatibility guarantee.
+- a compatibility guarantee while the API is marked `PREVIEW`, also after ItemGraph 1.0.0.
 
 Installed server mods are trusted to describe their own evidence honestly. The API still
 rejects inferred/scored submissions and returns explicit failures; trust does not mean

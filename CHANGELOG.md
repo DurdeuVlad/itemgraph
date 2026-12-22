@@ -2,11 +2,22 @@
 
 All notable changes to ItemGraph will be documented here.
 
-The project follows a simple pre-1.0 development changelog model.
+Versions follow `MAJOR.MINOR.PATCH`. Before 1.0.0, minor versions could change behavior.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-22
+
+The first stable release: it runs on NeoForge and Fabric, on servers and in singleplayer,
+beside large modpacks.
+
 ### Added
+
+- **Storage of other mods, chest minecarts, and chest boats:** what a player moves through
+  these screens is now recorded. A transfer counts only as far as the player's own inventory
+  changed in the opposite direction, so filter slots, machines, and pipes add no false
+  records. Backpacks and other storage without a fixed place are not recorded, and neither
+  are items thrown straight from such a screen onto the ground.
 
 - **Singleplayer on Fabric:** the Fabric version now records singleplayer and LAN worlds
   too, with each world's history in `<world>/itemgraph/`, as NeoForge does since 0.5.0.

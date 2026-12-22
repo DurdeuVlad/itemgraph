@@ -256,6 +256,14 @@ Automated inventory coverage is loader-specific:
   transfers, also with an unknown remote endpoint. The Fabric Transfer API
   adapter for modded inventories is not implemented.
 
+### Storage from other mods
+
+Items that a player moves by hand are recorded for vanilla containers, for blocks of other mods
+that open a storage screen, and for chest minecarts and chest boats. For storage that does not
+use the vanilla container class, ItemGraph records only what the player's own inventory confirms.
+It cannot see items moved while two players change the same such storage in opposite directions,
+items thrown from its screen onto the ground, or the contents of backpacks.
+
 The planned `DISPENSER_EFFECT` taxonomy entry does not prove that a dispenser
 launched an item. Do not assume a backpack, pipe, or arbitrary modded
 inventory is covered; see [GriefLogger integration](GRIEFLOGGER_INTEGRATION.md)

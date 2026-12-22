@@ -7,6 +7,7 @@ import com.itemgraph.listener.ContainerInteractionTracker;
 import com.itemgraph.listener.ContainerInteractionTracker.ContainerKey;
 import com.itemgraph.listener.ContainerInteractionTracker.InventoryTotals;
 import com.itemgraph.listener.EnderChestInteractionTracker;
+import com.itemgraph.listener.MenuTransferTracker;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.CompoundContainer;
 import net.minecraft.server.level.ServerLevel;
@@ -42,7 +43,7 @@ public final class FabricContainerSessionListener {
 
     public static void rememberClick(ServerPlayer player, ServerLevel level, BlockPos pos) {
         if (player == null || level == null || pos == null || level.isClientSide()
-                || !(level.getBlockEntity(pos) instanceof Container)) {
+                || level.getBlockEntity(pos) == null) {
             return;
         }
         PENDING_CLICKS.put(player.getUUID(), new PendingClick(
@@ -93,18 +94,20 @@ public final class FabricContainerSessionListener {
                     () -> snapshotTotals(observed), aliases(levelId, pos, canonical, player.level()));
             return;
         }
-        if (merged == null || click == null || !click.levelId().equals(levelId)
-                || player.level().getGameTime() - click.gameTime() > 1
-                || !(player.level().getBlockEntity(click.pos()) instanceof Container)) {
+        BlockPos clicked = click != null && click.levelId().equals(levelId)
+                && player.level().getGameTime() - click.gameTime() <= 1 ? click.pos() : null;
+        if (merged == null || clicked == null
+                || !(player.level().getBlockEntity(clicked) instanceof Container)) {
+            MenuTransferTracker.open(player, menu, clicked);
             return;
         }
 
-        BlockPos canonical = BlockInspectionTargets.canonicalPosition(player.level(), click.pos());
+        BlockPos canonical = BlockInspectionTargets.canonicalPosition(player.level(), clicked);
         CompoundContainer observed = merged;
         ContainerInteractionTracker.getInstance().openSession(
                 player.getUUID(), player.getGameProfile().getName(),
                 key(levelId, canonical),
-                () -> snapshotTotals(observed), aliases(levelId, click.pos(), canonical, player.level()));
+                () -> snapshotTotals(observed), aliases(levelId, clicked, canonical, player.level()));
     }
 
     private static ContainerKey key(String levelId, BlockPos pos) {
@@ -130,14 +133,21 @@ public final class FabricContainerSessionListener {
                 player.getUUID(), player.getX(), player.getY(), player.getZ());
     }
 
+    /** Runs after the menu has returned its temporary items to the player. */
+    public static void onMenuClosed(ServerPlayer player) {
+        MenuTransferTracker.close(player);
+    }
+
     public static void clearAll() {
         PENDING_CLICKS.clear();
+        MenuTransferTracker.clear();
         ContainerInteractionTracker.getInstance().clearAll();
         EnderChestInteractionTracker.getInstance().clearAll();
     }
 
     public static void flushAll() {
         PENDING_CLICKS.clear();
+        MenuTransferTracker.closeAll();
         ContainerInteractionTracker.getInstance().closeAllSessions();
         EnderChestInteractionTracker.getInstance().closeAllSessions();
     }
