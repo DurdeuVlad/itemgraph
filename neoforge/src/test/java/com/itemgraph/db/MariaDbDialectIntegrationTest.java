@@ -3,11 +3,17 @@ package com.itemgraph.db;
 import com.itemgraph.db.migration.MigrationRunner;
 import com.itemgraph.db.migration.V5__ContainerFlowTopology;
 import com.itemgraph.db.migration.V20__UnverifiedArmorStandInteractionEvidence;
+import com.itemgraph.db.migration.V22__PersistInferenceCandidates;
 import com.itemgraph.ingest.InternalObservationService;
 import com.itemgraph.ingest.GriefLoggerAdapter;
 import com.itemgraph.ingest.GriefLoggerHistoricalImporter;
 import com.itemgraph.query.AuditLookupFilters;
+import com.itemgraph.query.QueryWindow;
+import com.itemgraph.query.TraceHop;
+import com.itemgraph.query.TracePage;
+import com.itemgraph.query.TraceQueryService;
 import com.itemgraph.query.UnifiedEvidenceQueryService;
+import com.itemgraph.command.IncidentBundleService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -20,6 +26,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -115,6 +122,9 @@ class MariaDbDialectIntegrationTest {
             assertEquals(DatabaseDialect.MYSQL_MARIADB, DatabaseDialect.fromConnection(conn));
             assertEquals(MigrationRunner.LATEST_VERSION,
                     MigrationRunner.runMigrations(conn, DatabaseDialect.MYSQL_MARIADB));
+            new V22__PersistInferenceCandidates().apply(conn, DatabaseDialect.MYSQL_MARIADB);
+            assertEquals("longtext", columnDataType(conn, "ig_inferred_edges", "competing_observation_ids"));
+            assertEquals("bigint", columnDataType(conn, "ig_inferred_edges", "competing_candidates_truncated"));
             // The V5 archive check deletes active observations. Run it before inserting
             // the V20 disposition fixture, which intentionally holds an FK to its row.
             assertPopulatedLegacyObservationArchive(conn);
@@ -182,8 +192,10 @@ class MariaDbDialectIntegrationTest {
             StorageIndexManager.apply(conn, DatabaseDialect.MYSQL_MARIADB, true);
             assertTrue(hasIndex(conn, "ig_observations", "idx_obs_time_fp"));
             assertTrue(hasIndex(conn, "ig_grieflogger_lookup", "idx_gl_lookup_subject"));
+            assertTrue(hasIndex(conn, "ig_fingerprint_components", "idx_fingerprint_component_value"));
             StorageIndexManager.apply(conn, DatabaseDialect.MYSQL_MARIADB, false);
             assertFalse(hasIndex(conn, "ig_grieflogger_lookup", "idx_gl_lookup_subject"));
+            assertFalse(hasIndex(conn, "ig_fingerprint_components", "idx_fingerprint_component_value"));
             assertTrue(hasIndex(conn, "ig_observations", "idx_obs_bridge_lookup"),
                     "the sole index supporting the node_id foreign key must remain present after re-disable");
             assertTrue(hasIndex(conn, "ig_observations", "idx_obs_source_unique"));
@@ -226,7 +238,154 @@ class MariaDbDialectIntegrationTest {
             }
 
             assertHistoricalImportAndLookup(endpoint, conn, tempDir);
+            assertIncidentBundleExportIsPortable(conn, tempDir);
+            assertMetadataTimeCursorPagesArePortable(conn);
         }
+    }
+
+    private static void assertMetadataTimeCursorPagesArePortable(Connection conn) throws Exception {
+        String fixture = UUID.randomUUID().toString().replace("-", "");
+        String itemId = "itemgraph:issue45_" + fixture;
+        String sourceType = "ISSUE45_FILTER_" + fixture;
+        UUID owner = UUID.randomUUID();
+        long playerId;
+        try (PreparedStatement node = conn.prepareStatement(
+                "INSERT INTO ig_nodes (node_type, owner_uuid, level_id) VALUES ('PLAYER', ?, 'minecraft:overworld')",
+                Statement.RETURN_GENERATED_KEYS)) {
+            node.setString(1, owner.toString());
+            node.executeUpdate();
+            playerId = generatedKey(node);
+        }
+        long matchingFingerprint = insertIssue45Fingerprint(conn, itemId, "Old Reliable", fixture + "-match");
+        insertIssue45Fingerprint(conn, itemId, "Different Relic", fixture + "-other");
+        String componentValue = "\"Old Reliable\"";
+        try (PreparedStatement component = conn.prepareStatement("""
+                INSERT INTO ig_fingerprint_components
+                    (fingerprint_id, component_id, value_hash, canonical_value)
+                VALUES (?, 'minecraft:custom_name#plain_text', ?, ?)
+                """)) {
+            component.setLong(1, matchingFingerprint);
+            component.setString(2, com.itemgraph.canon.ItemCanonicalizer.sha256Hex(componentValue));
+            component.setString(3, componentValue);
+            component.executeUpdate();
+        }
+
+        long base = 1_700_000_000_000L;
+        long before = insertIssue45Observation(conn, sourceType, 1, base + 1_000, playerId, matchingFingerprint);
+        long firstInside = insertIssue45Observation(conn, sourceType, 2, base + 2_000, playerId, matchingFingerprint);
+        long secondInside = insertIssue45Observation(conn, sourceType, 3, base + 3_000, playerId, matchingFingerprint);
+        long after = insertIssue45Observation(conn, sourceType, 4, base + 4_000, playerId, matchingFingerprint);
+        var predicates = AuditLookupFilters.parse("radius.1 name.\"Old Reliable\"", base).itemPredicates();
+        QueryWindow window = new QueryWindow(base + 1_500, base + 3_500);
+        TraceQueryService service = new TraceQueryService();
+        TracePage first = service.traceItemPage(conn, itemId, predicates, 1, window,
+                null, TracePage.Direction.FORWARD);
+        TracePage second = service.traceItemPage(conn, itemId, predicates, 1, window,
+                first.nextCursor(), TracePage.Direction.FORWARD);
+        TracePage previous = service.traceItemPage(conn, itemId, predicates, 1, window,
+                second.previousCursor(), TracePage.Direction.BACKWARD);
+
+        assertEquals(TracePage.Resolution.RESOLVED, first.resolution());
+        assertEquals(matchingFingerprint, first.fingerprint().id());
+        assertFalse(first.fingerprint().componentIndexUnresolved());
+        assertEquals(List.of(firstInside), first.hops().stream().map(TraceHop::refId).toList());
+        assertEquals(List.of(secondInside), second.hops().stream().map(TraceHop::refId).toList());
+        assertEquals(List.of(firstInside), previous.hops().stream().map(TraceHop::refId).toList());
+        assertTrue(first.hasNext());
+        assertFalse(second.hasNext());
+        assertTrue(second.hasPrevious());
+        assertEquals(base + 2_000, first.nextCursor().timestampMs());
+        assertEquals(base + 3_000, second.previousCursor().timestampMs());
+        assertFalse(List.of(first, second).stream().flatMap(page -> page.hops().stream())
+                .map(TraceHop::refId).toList().contains(before));
+        assertFalse(List.of(first, second).stream().flatMap(page -> page.hops().stream())
+                .map(TraceHop::refId).toList().contains(after));
+    }
+
+    private static long insertIssue45Fingerprint(Connection conn, String itemId, String name, String hashSalt)
+            throws Exception {
+        long id;
+        try (PreparedStatement fingerprint = conn.prepareStatement("""
+                INSERT INTO ig_item_fingerprints
+                    (item_id, fingerprint_hash, custom_name, component_index_state)
+                VALUES (?, ?, ?, 'COMPLETE')
+                """, Statement.RETURN_GENERATED_KEYS)) {
+            fingerprint.setString(1, itemId);
+            fingerprint.setString(2, com.itemgraph.canon.ItemCanonicalizer.sha256Hex(hashSalt));
+            fingerprint.setString(3, name);
+            fingerprint.executeUpdate();
+            id = generatedKey(fingerprint);
+        }
+        return id;
+    }
+
+    private static long insertIssue45Observation(Connection conn, String sourceType, long sourceEventId,
+                                                 long timestamp, long playerId, long fingerprintId)
+            throws Exception {
+        try (PreparedStatement observation = conn.prepareStatement("""
+                INSERT INTO ig_observations (source_type, source_event_id, timestamp_ms,
+                    node_id, fingerprint_id, action_type, amount)
+                VALUES (?, ?, ?, ?, ?, 'DROP_ITEM', 1)
+                """, Statement.RETURN_GENERATED_KEYS)) {
+            observation.setString(1, sourceType);
+            observation.setLong(2, sourceEventId);
+            observation.setLong(3, timestamp);
+            observation.setLong(4, playerId);
+            observation.setLong(5, fingerprintId);
+            observation.executeUpdate();
+            return generatedKey(observation);
+        }
+    }
+
+    private static void assertIncidentBundleExportIsPortable(Connection conn, Path tempDir) throws Exception {
+        long timestamp = System.currentTimeMillis();
+        String uniqueId = Long.toUnsignedString(ThreadLocalRandom.current().nextLong(), 36);
+        long sourceEventId = ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE);
+        String itemId = "itemgraph:incident_export_" + uniqueId;
+        UUID playerUuid = UUID.randomUUID();
+        long playerId;
+        try (PreparedStatement node = conn.prepareStatement(
+                "INSERT INTO ig_nodes (node_type, owner_uuid, level_id, x, y, z) "
+                        + "VALUES ('PLAYER', ?, 'minecraft:overworld', 500000, 64, 500000)",
+                Statement.RETURN_GENERATED_KEYS)) {
+            node.setString(1, playerUuid.toString());
+            node.executeUpdate();
+            playerId = generatedKey(node);
+        }
+        long fingerprintId;
+        try (PreparedStatement fingerprint = conn.prepareStatement(
+                "INSERT INTO ig_item_fingerprints (item_id, fingerprint_hash) VALUES (?, ?)",
+                Statement.RETURN_GENERATED_KEYS)) {
+            fingerprint.setString(1, itemId);
+            fingerprint.setString(2, "incident-export-" + uniqueId);
+            fingerprint.executeUpdate();
+            fingerprintId = generatedKey(fingerprint);
+        }
+        try (PreparedStatement observation = conn.prepareStatement("""
+                INSERT INTO ig_observations (source_type, source_event_id, timestamp_ms,
+                    node_id, fingerprint_id, action_type, amount)
+                VALUES ('INCIDENT_EXPORT_TEST', ?, ?, ?, ?, 'DROP_ITEM', 1)
+                """)) {
+            observation.setLong(1, sourceEventId);
+            observation.setLong(2, timestamp);
+            observation.setLong(3, playerId);
+            observation.setLong(4, fingerprintId);
+            observation.executeUpdate();
+        }
+
+        Path exports = tempDir.resolve("incident-export-" + uniqueId);
+        IncidentBundleService.ExportResult result = IncidentBundleService.export(conn,
+                AuditLookupFilters.parse("action.drop_item include." + itemId + " radius.10", timestamp + 1),
+                "minecraft:overworld", 500000, 64, 500000, 10,
+                IncidentBundleService.RedactionProfile.REDACTED, false, exports, "network-backend.json",
+                () -> false, () -> true, () -> true, ignored -> {});
+
+        assertEquals(1, result.evidenceCount(), "the bounded export should include the isolated fixture row");
+        assertTrue(IncidentBundleService.verify(exports, "network-backend.json").valid());
+        String bundle = Files.readString(exports.resolve("network-backend.json"));
+        assertFalse(bundle.contains(itemId),
+                "redacted export must not retain item identity or filter value");
+        assertFalse(bundle.contains(playerUuid.toString()), "redacted export must not contain the player UUID");
     }
 
     private static void assertLegacyArmorStandDispositionIsPortable(Connection conn) throws Exception {

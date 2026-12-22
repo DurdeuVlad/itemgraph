@@ -80,6 +80,16 @@ public record DatabaseSettings(
                 username, password, connectionTimeoutMs, useIndexes, sslMode);
     }
 
+    /**
+     * Singleplayer keeps each world's history inside that world, so worlds never mix and a
+     * copied or deleted world takes its history along. Dedicated servers keep the set path.
+     */
+    public DatabaseSettings forServer(boolean dedicated, Path worldDirectory) {
+        if (dedicated || isNetworkBackend()) return this;
+        return new DatabaseSettings(backend, worldDirectory.toAbsolutePath().normalize().resolve("itemgraph").resolve("itemgraph.db"), host, port,
+                database, username, password, connectionTimeoutMs, useIndexes, sslMode);
+    }
+
     public boolean isNetworkBackend() {
         return backend == Backend.MYSQL_MARIADB;
     }

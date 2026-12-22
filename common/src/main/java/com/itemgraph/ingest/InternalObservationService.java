@@ -59,6 +59,7 @@ public class InternalObservationService {
     private static final Logger LOGGER = LoggerFactory.getLogger(InternalObservationService.class);
     private static final InternalObservationService INSTANCE = new InternalObservationService();
     private static final int QUEUE_CAPACITY = 10_000;
+    private static final int MERGE_SWEEP_TICKS = 20;
     static final int NATIVE_CAPTURE_BACKPRESSURE_CAPACITY = 1_024;
     private static final int RECOVERY_QUEUE_CAPACITY = QUEUE_CAPACITY * 2 + 1_000;
     private static final int DEFAULT_MAX_BATCH_SIZE = 100;
@@ -390,6 +391,8 @@ public class InternalObservationService {
         return ingestEventUuid == null ? UUID.randomUUID().toString() : UUID.fromString(ingestEventUuid).toString();
     }
 
+    private final RoutineTransferMerger routineTransfers = new RoutineTransferMerger();
+    private int ticksSinceMergeSweep;
     private final BlockingQueue<InternalObservation> queue = new LinkedBlockingQueue<>(RECOVERY_QUEUE_CAPACITY);
     private final BlockingQueue<InternalObservation> nativeCaptureBackpressureQueue =
             new LinkedBlockingQueue<>(NATIVE_CAPTURE_BACKPRESSURE_CAPACITY);
@@ -474,6 +477,11 @@ public class InternalObservationService {
         maxBatchSize = configuredMaxBatchSize;
         databaseHeartbeatIntervalMs = configuredDatabaseHeartbeatIntervalMs;
         captureEnabled = configuredCaptureEnabled;
+    }
+
+    /** Merges repeated automated transfers over this many seconds; 0 stores every transfer. */
+    public void configureTransferMerging(int windowSeconds) {
+        routineTransfers.configure(windowSeconds);
     }
 
     /** Retains source compatibility while using the production default flush cadence. */
@@ -650,6 +658,8 @@ public class InternalObservationService {
     }
 
     public void stop() {
+        // Admission is still open here, so the open windows reach the final drain.
+        storeMergedTransfers(true);
         synchronized (submissionLifecycleLock) {
             restartRetryRequested.set(false);
             // Close admission atomically with every producer enqueue before deciding
@@ -894,6 +904,20 @@ public class InternalObservationService {
             return false;
         }
         return submitAll(List.of(obs));
+    }
+
+    /** Stores an automated transfer, merged with the same container's recent repeats when configured. */
+    public boolean submitRoutineTransfer(InternalObservation transfer) {
+        return mergeRoutineTransfer(transfer) || submitNativeCapture(transfer);
+    }
+
+    /** Returns false when the transfer opens a new stream and the caller must submit it itself. */
+    public boolean mergeRoutineTransfer(InternalObservation transfer) {
+        return transfer != null && captureEnabled && acceptingSubmissions && routineTransfers.merge(transfer);
+    }
+
+    private void storeMergedTransfers(boolean everything) {
+        routineTransfers.drain(System.currentTimeMillis(), everything).forEach(this::submitNativeCapture);
     }
 
     /**
@@ -1239,6 +1263,7 @@ public class InternalObservationService {
                 auditQueuedObservations.set(0);
                 inFlightSnapshot = new PendingEvidenceSpool.Snapshot(List.of(), List.of(), List.of());
             }
+            routineTransfers.clear();
             synchronized (observationQueueLock) {
                 nativeCaptureBackpressureQueue.clear();
                 preferNativeCaptureBackpressureDrain = false;
@@ -1484,6 +1509,10 @@ public class InternalObservationService {
     public void onServerTick() {
         if (!running.get()) {
             return;
+        }
+        if (++ticksSinceMergeSweep >= MERGE_SWEEP_TICKS) {
+            ticksSinceMergeSweep = 0;
+            storeMergedTransfers(false);
         }
         if (serverTicksSinceFlush.incrementAndGet() >= queueFrequencyTicks) {
             serverTicksSinceFlush.set(0);
@@ -2364,15 +2393,17 @@ public class InternalObservationService {
             pstmt.setString(1, canonical.fingerprintHash());
             try (ResultSet rs = pstmt.executeQuery()) {
                 if (rs.next()) {
-                    return rs.getLong(1);
+                    long id = rs.getLong(1);
+                    com.itemgraph.canon.FingerprintComponentIndex.persist(conn, id, canonical);
+                    return id;
                 }
             }
         }
 
         String insertSql = """
             INSERT INTO ig_item_fingerprints (
-                item_id, fingerprint_hash, custom_name, rarity, component_summary
-            ) VALUES (?, ?, ?, ?, ?)
+                item_id, fingerprint_hash, custom_name, rarity, component_summary, component_index_state
+            ) VALUES (?, ?, ?, ?, ?, ?)
         """;
         try (PreparedStatement pstmt = conn.prepareStatement(insertSql, Statement.RETURN_GENERATED_KEYS)) {
             pstmt.setString(1, canonical.itemId());
@@ -2380,10 +2411,13 @@ public class InternalObservationService {
             pstmt.setString(3, canonical.customName());
             pstmt.setString(4, canonical.rarity());
             pstmt.setString(5, canonical.componentSummary());
+            pstmt.setString(6, canonical.componentIndexState());
             pstmt.executeUpdate();
             try (ResultSet keys = pstmt.getGeneratedKeys()) {
                 if (keys.next()) {
-                    return keys.getLong(1);
+                    long id = keys.getLong(1);
+                    com.itemgraph.canon.FingerprintComponentIndex.persist(conn, id, canonical);
+                    return id;
                 }
             }
         }

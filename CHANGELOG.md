@@ -6,6 +6,58 @@ The project follows a simple pre-1.0 development changelog model.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
+### Added
+
+- **Cleanup of old records, off by default:** set `retention.raw_evidence` (Fabric:
+  `raw_evidence_retention`) to a number of days, or run `/ig purge <days>` and confirm.
+  Results state which dates were deleted. Schema migration v24 records every cleanup. New
+  permission `itemgraph.purge` (level 4 when unset).
+- **Singleplayer on NeoForge:** all capture now works in singleplayer and LAN worlds, not
+  only on dedicated servers. Each world keeps its own history in `<world>/itemgraph/`, so
+  worlds never mix. Older singleplayer history stays unread in `itemgraph/itemgraph.db`.
+- **Exact item filters (#45):** `/ig lookup`, `/ig trace item-filtered`,
+  `/ig gui item-filtered`, and `/ig export` accept `item`, `fingerprint`, `name`,
+  `damage`, `trim`, `enchantment`, `lore`, and `component` filters, plus `after`,
+  `before`, and `between` UTC times. A lookup takes up to 12 filters. Schema migration
+  v23 adds a component index; items recorded before the upgrade are reported as
+  `COMPONENT_FILTER_UNRESOLVED` instead of being silently skipped or matched. New
+  permission `itemgraph.metadata` (level 4 when unset).
+- **Incident reports (#37):** `/ig export` saves a redacted, hash-chained JSON file;
+  `/ig export full` keeps names, coordinates, and raw data; `/ig export verify` detects
+  changed, reordered, missing, or added records; `/ig export cancel` stops a job. New
+  permissions `itemgraph.export` and `itemgraph.export.full` (level 4 when unset).
+- **First-class uncertainty (#44):** trace, event, explain, lookup, the flow browser, the
+  Java API, and exports all report `OBSERVED`, `INFERRED`, `AMBIGUOUS`, or `UNRESOLVED`
+  with a reason code. Ambiguous and unresolved rows never claim quantity. Lookups accept
+  `state.<class>`. Schema migration v22 stores the competing candidates of each inferred
+  edge.
+- **Cross-loader Java API (#36):** `com.itemgraph.api` `PREVIEW_3` works on NeoForge and
+  Fabric with explicit version negotiation and item-metadata selectors.
+- The mod list shows the new chest and graph logo, on Fabric for the first time.
+
+### Changed
+
+- **Smaller database:** the first hopper transfer of an item is stored at once, and
+  identical repeats within 60 seconds become one row with the exact total and transfer
+  count. 200 busy hopper pairs wrote 155 MB per minute before and 4 MB now. The new setting
+  `merge_automation_seconds` changes the window; `0` keeps one row per transfer.
+
+### Fixed
+
+- **Hopper lag:** 200 idle hoppers under full chests cost 121 ms per tick, enough to stall a
+  server. They now cost under 2 ms.
+- **Lost item trails:** a dropped item that rolled, floated, or was pushed to another block
+  before someone picked it up was never linked to that pickup. ItemGraph now links them by
+  item entity UUID, with confidence 0.999. Two identical items on one block no longer swap
+  owners.
+- The text list beside `/ig gui` called unresolved rows `OBSERVED`.
+- **Fabric packs:** ItemGraph demanded exactly Fabric API 0.116.12, so any pack with
+  another version could not start. It now accepts 0.116.0 and newer.
+- Lookup rows ran their fields together (`time=...quantity=5subject=...`) because the
+  message files lost the leading space of each field.
+
 ## [0.4.1] — 2026-11-17
 
 ### Fixed
@@ -634,7 +686,8 @@ paste real player data, private coordinates, databases, or unredacted logs.
 - **Issue #75 cross-loader interaction evidence:** non-armor-stand callbacks now carry stable `target_support=callback_only` and `target_support_reason=ENTITY_CLASS_UNSUPPORTED_FOR_RESULT` metadata, while armor-stand rows identify their supported method-result boundary. Callback-level denied/unresolved outcomes remain recorded where observed. NeoForge and Fabric isolated server GameTests send entity-use packets through each loader's server handler for unsupported-entity attempts and armor-stand boot equip/unequip. They separately call inherited `ArmorStand.interact` to verify its `PASS` return hook and persisted unresolved method result. Both tests compare the complete `ig_observations` row snapshots before and after, and check the same normalized audit query and `QueryFormatter` output used by `/ig lookup`. CI runs both loader GameTests without creating distributable mod jars.
 - **Issue #76 Ender action compatibility:** the release fixture validator now checksum-verifies both published 1.2.10-1.21.1 jars and finds no Ender action constant field references outside `ItemAction.class`; its `values()` calls are limited to the generic `Actions` catalog and the enum's own `fromId` decoder, and the only external `fromId` caller is `ItemHistory.<init>` reconstructing stored rows. The registry marks both GriefLogger actions `unsupported-no-writer` using `NO_WRITER_IN_EXACT_1_2_10_1_21_1_RELEASE`; existing ItemGraph session net deltas stay labeled as `ITEMGRAPH_INTERNAL` extensions. Regression coverage checks duplicate opens, reconnects, partial signed counts, atomic queue rejection/retry including orderly shutdown under one shared five-second retry deadline, opaque component redaction, no-net sessions, and restart persistence. Registry compatibility version is `m8.7.0`.
 - **Issue #24 command contract:** `/ig` and `/itemgraph` expose the same level-2 command tree; GriefLogger's published direct `name.value` lookup syntax, six filter names and one-letter aliases, required cubic radius, five-filter limit, AND combination, ten-row page default, per-player pages, and page navigation are covered across NeoForge and Fabric tests. The selected published-doc radius requirement is explicit because GriefLogger 26.2 source accepts no-radius lookup. Output retains ItemGraph evidence labels and provenance; `/gl` and `/grieflogger` remain unregistered.
-- **Issue #24 lookup filter boundary coverage:** Fabric and NeoForge now parse an exactly-five-filter valid lookup and execute both `/ig` and `/itemgraph` error cases through both direct and `lookup filters` forms for missing radius, malformed and invalid radius tokens, unknown and duplicate filters, include/exclude conflicts, and a sixth filter. Both roots return the same exact single failure before query output; runtime behavior is unchanged.
+- **Issue #44 evidence-state lookup:** unified history and item traces retain raw rows that are unresolved or superseded, label ambiguity and uncertainty with stable reason codes, report zero allocated quantity for inconclusive rows, and list bounded deterministic source-group candidates. Filtered lookup accepts `state.observed`, `state.inferred`, `state.ambiguous`, or `state.unresolved` before each source's bounded page limit. API flow hops expose the same evidence class, reason, candidates, and quantity impact under PREVIEW_2 negotiation.
+- **Issue #24 lookup filter boundary coverage:** Fabric and NeoForge parse a six-filter valid lookup and execute both `/ig` and `/itemgraph` error cases through both direct and `lookup filters` forms for missing radius, malformed and invalid radius tokens, unknown and duplicate filters, include/exclude conflicts, and a seventh filter. Both roots return the same exact single failure before query output.
 - **Historical user filter completion (#24):** `/ig lookup user.<name>` suggestions now include distinct names from imported GriefLogger `users` and `usernames` reference rows as well as online players. ItemGraph reads its own preserved provenance rows asynchronously through the bounded read-only query worker, caches the result for 30 seconds, and skips malformed payloads. Read-only queries now instrument JDBC statements with a five-second timeout and cancellation; SQLite keeps its progress-handler and connection-interrupt support.
 - **Issue #26 block inspector evidence timeline:** `/ig inspect` now opens one exact-position, globally paginated timeline for block audit events, container item deltas, transformations, and imported GriefLogger event rows. Double chests and doors resolve to their physical target cells without duplicate rows; a container observation matches either endpoint, so a transfer is found even when the player endpoint is stored first. Schema V19 records block-removal supersession links for native and imported interaction evidence while keeping every source row immutable. Imported row links use a SHA-256 key and retain the full source key. Ordinary lookup still returns superseded rows with the replacement evidence ID and reason. Both loaders consume an inspection click only after the bounded asynchronous query is accepted; queue rejection preserves normal gameplay. Live client/server matrix verification remains pending.
 - **Issue #30 configuration baseline:** added cross-loader page-cap, bounded

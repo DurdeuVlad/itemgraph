@@ -18,17 +18,31 @@ public final class ItemGraphPermissions {
     public static final String GUI = "itemgraph.gui";
     public static final String INGEST = "itemgraph.ingest";
     public static final String IMPORT = "itemgraph.import";
+    /** Filtering by exact item metadata; unset grants fall back to level 4. */
+    public static final String METADATA = "itemgraph.metadata";
+    /** Writing, verifying, and cancelling redacted incident bundles. */
+    public static final String EXPORT = "itemgraph.export";
+    /** Writing unredacted incident bundles; unset grants fall back to level 4. */
+    public static final String EXPORT_FULL = "itemgraph.export.full";
+
+    /** Deleting old evidence; unset grants fall back to level 4. */
+    public static final String PURGE = "itemgraph.purge";
 
     private static volatile BiPredicate<CommandSourceStack, String> checker =
-            (source, node) -> source != null && source.hasPermission(2);
+            (source, node) -> source != null && source.hasPermission(fallbackLevel(node));
 
     private ItemGraphPermissions() {}
 
-    /** Tests and loader adapters can replace the resolver; a null resolver restores level-2 fallback. */
+    /** Tests and loader adapters can replace the resolver; a null resolver restores the vanilla-level fallback. */
     public static void setChecker(BiPredicate<CommandSourceStack, String> permissionChecker) {
         checker = permissionChecker == null
-                ? (source, node) -> source != null && source.hasPermission(2)
+                ? (source, node) -> source != null && source.hasPermission(fallbackLevel(node))
                 : permissionChecker;
+    }
+
+    /** Vanilla permission level that applies when no provider has set {@code node}. */
+    public static int fallbackLevel(String node) {
+        return METADATA.equals(node) || EXPORT_FULL.equals(node) || PURGE.equals(node) ? 4 : 2;
     }
 
     public static boolean check(CommandSourceStack source, String node) {

@@ -43,7 +43,8 @@ public final class ItemGraphFabric implements ModInitializer {
             }
         };
         ItemGraphCommands.setRuntimeInformation(runtimeInformation);
-        ItemGraphPermissions.setChecker((source, node) -> Permissions.check(source, node, 2));
+        ItemGraphPermissions.setChecker((source, node) -> Permissions.check(source, node,
+                ItemGraphPermissions.fallbackLevel(node)));
         ItemGraphApiLifecycle.setRuntimeInformation(runtimeInformation);
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->

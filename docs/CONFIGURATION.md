@@ -5,7 +5,7 @@ Fabric properties key, default, accepted range, and reload requirement in the
 tables; the prose sections explain the behavior behind groups of keys.
 
 **Most servers need no configuration at all** — the defaults use a local
-SQLite file, enable native capture, and keep raw evidence indefinitely. Touch
+SQLite file, enable native capture, and keep raw evidence until you ask for a cleanup. Touch
 these keys only when you need a network database, the GriefLogger migration
 bridge, a different message language, or non-default queue/index behavior.
 
@@ -27,7 +27,7 @@ initialization logs also identify the selected backend.
 | ItemGraph setting | NeoForge TOML path | Fabric properties key | Type / default | Accepted values | Reload |
 |---|---|---|---|---|---|
 | Server message language | `general.language` | `language` | string / `en_us` | `en_us`, `nl_nl`, `zh_tw` | Restart |
-| SQLite path | `general.database_path` | `database_path` | string / `itemgraph/itemgraph.db` | Non-empty path; relative paths resolve from the game directory | Restart |
+| SQLite path | `general.database_path` | `database_path` | string / `itemgraph/itemgraph.db` | Non-empty path; relative paths resolve from the game directory. Singleplayer and LAN worlds ignore it and use `<world>/itemgraph/itemgraph.db` | Restart |
 | Storage backend | `general.database_backend` | `database_backend` | string / `sqlite` | `sqlite`, `mysql`, `mariadb`, `mysql_mariadb` | Restart |
 | Network DB host | `general.database_host` | `database_host` | string / `127.0.0.1` | Required and non-blank for MySQL/MariaDB | Restart |
 | Network DB port | `general.database_port` | `database_port` | integer / `3306` | `[1,65535]` | Restart |
@@ -53,7 +53,8 @@ initialization logs also identify the selected backend.
 | Maximum batch size | `ingestion.max_batch_size` | `max_batch_size` | integer / `100` | `[1,1000]` records drained per queue per worker pass | Restart |
 | Network database keepalive | `operations.database_heartbeat_interval_ms` | `database_heartbeat_interval_ms` | integer / `30000` | `[1000,3600000]` milliseconds; best-effort validation of the shared MySQL/MariaDB connection on the ItemGraph worker; SQLite does not send heartbeats | Restart |
 | Native capture | `capture.enabled` | `capture_enabled` | boolean / `true` | `true` or `false`; false suppresses new ItemGraph-native records and does not change the separately configured GriefLogger migration bridge | Restart |
-| Raw evidence retention | `retention.raw_evidence` | `raw_evidence_retention` | string / `indefinite` | `indefinite`; no automatic purge is implemented | Restart |
+| Merge automation transfers | `capture.merge_automation_seconds` | `merge_automation_seconds` | integer / `60` | `[0,3600]` seconds. The first hopper or capability transfer of an item is stored at once; identical repeats within this window become one row with the exact total quantity, transfer count, and start and end time. `0` stores every transfer as its own row | Restart |
+| Raw evidence retention | `retention.raw_evidence` | `raw_evidence_retention` | string / `indefinite` | `indefinite` keeps everything. A number of days in `[7,36500]`, for example `"90"`, deletes older evidence once a day, for good | Restart |
 
 `general.language` selects server-rendered ItemGraph message resources. The
 NeoForge server config rejects unsupported values while validating its config
@@ -79,9 +80,25 @@ returns the exact untranslated phrase set if coverage is ever extended; the
 overview plus the `journeys` and `permissions` topics are the natural first
 candidates.
 
-The raw evidence retention value is a safety invariant, not a purge scheduler.
-ItemGraph preserves raw observations and audit events indefinitely. During
-legacy upgrades, migrations V3–V5 retain the old observation columns, raw
+### Deleting old evidence
+
+ItemGraph never deletes raw observations or audit events on its own. An admin can ask for
+it in two ways:
+
+- Set the retention value above to a number of days. The cleanup then runs once a day.
+- Run `/ig purge <days>` to see how many records are older, then `/ig purge <days> confirm`
+  to delete them. It needs `itemgraph.purge` (level 4 when unset). A player can only delete
+  records older than 30 days; the server console can go down to 1 day.
+
+Deleted evidence cannot be recovered, so make a backup first. The cleanup works in small
+steps on a background thread. A record is kept while a newer inferred link still cites it.
+Imported GriefLogger copies and the item and location dictionaries also stay. Every run is
+recorded in `ig_retention_runs`, and `/ig status`, traces, and empty lookups say which dates
+were deleted. Freed space is reused, so the database stops growing, but the SQLite file does
+not get smaller by itself. To shrink it, stop the server and run `VACUUM` on
+`itemgraph/itemgraph.db` with the `sqlite3` tool.
+
+During legacy upgrades, migrations V3–V5 retain the old observation columns, raw
 payloads, and referenced fingerprint values in `ig_legacy_observation_evidence` before clearing rows with obsolete
 endpoint semantics from the active `ig_observations` projection. The archive is
 not included in current graph queries; it remains available for forensic review.
@@ -91,7 +108,7 @@ V18 adds nullable, unique queue-event UUID columns to the observation,
 transformation, and audit ledgers. New queued records carry one UUID across
 retries; existing records remain readable with a null UUID.
 Keep database backups under the server operator's backup policy. ItemGraph does
-not delete raw rows after exporting or archiving them.
+not delete raw rows just because they were exported or archived.
 
 ## Bounded queue behavior
 

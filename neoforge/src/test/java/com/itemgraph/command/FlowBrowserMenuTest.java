@@ -132,7 +132,8 @@ class FlowBrowserMenuTest {
         assertTrue(inferredItem.get(DataComponents.LORE).lines().stream()
                 .anyMatch(line -> line.getString().contains("edge #12")));
         assertTrue(inferredItem.get(DataComponents.LORE).lines().stream()
-                .anyMatch(line -> line.getString().contains("Amount: 2x")));
+                .noneMatch(line -> line.getString().contains("Quantity impact")),
+                "the impact line is only useful when it differs from the amount");
         TraceHop unscored = new TraceHop(TraceHop.Kind.INFERRED, 14, null, null, 1,
                 3_500L, 3_500L, null, "missing confidence", fingerprint, TraceHop.Source.INFERRED_EDGE);
         assertTrue(FlowBrowserService.hopItem(unscored).get(DataComponents.CUSTOM_NAME).getString()
@@ -306,9 +307,9 @@ class FlowBrowserMenuTest {
         assertTrue(FlowBrowserService.pageCompanionLines(ambiguousTarget, 0).stream()
                 .anyMatch(line -> line.contains("AMBIGUOUS candidate")));
         assertTrue(FlowBrowserService.pageCompanionLines(unresolvedTarget, 0).stream()
-                .anyMatch(line -> line.contains("UNRESOLVED — no matching")));
+                .anyMatch(line -> line.contains("UNRESOLVED: no matching")));
         assertTrue(FlowBrowserService.pageCompanionLines(emptyHistory, 0).stream()
-                .anyMatch(line -> line.contains("UNRESOLVED — no observed or inferred movement")));
+                .anyMatch(line -> line.contains("UNRESOLVED: no observed or inferred movement")));
 
         List<FingerprintRef> tenCandidates = java.util.stream.IntStream.rangeClosed(1, 10)
                 .mapToObj(id -> new FingerprintRef(id, "minecraft:diamond", "candidate " + id, "hash" + id))

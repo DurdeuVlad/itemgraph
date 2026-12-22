@@ -111,7 +111,9 @@ separately.
 The CI-only MySQL fixture explicitly enables `allowPublicKeyRetrieval` with dummy
 credentials to exercise the disposable service.
 
-The compatibility artifact's tested scope is GriefLogger `1.2.10-1.21.1` on
+This artifact is a temporary bridge while tracked replacement gates remain
+open; it is not required when running ItemGraph alone. Its tested scope is
+GriefLogger `1.2.10-1.21.1` on
 Minecraft 1.21.1 / NeoForge 21.1.248. Other GriefLogger versions need a separate
 compatibility check before widening this artifact's declared version range.
 

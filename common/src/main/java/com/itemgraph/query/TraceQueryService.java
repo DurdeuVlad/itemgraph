@@ -18,8 +18,7 @@ import java.util.Map;
 public final class TraceQueryService {
 
     private static final String OBSERVATIONS_BASE = ObservationQueries.SELECT_FROM
-            + " WHERE o.fingerprint_id = ? AND NOT EXISTS ("
-            + "SELECT 1 FROM ig_observation_dispositions d WHERE d.observation_id = o.id)";
+            + " WHERE o.fingerprint_id = ?";
 
     private record CursorSql(String clause, List<Long> parameters) {}
 
@@ -102,6 +101,8 @@ public final class TraceQueryService {
                    e.time_start AS e_time_start,
                    e.time_end AS e_time_end,
                    e.confidence AS e_confidence,
+                   e.competing_observation_ids AS e_competing_observation_ids,
+                   e.competing_candidates_truncated AS e_competing_candidates_truncated,
                    e.from_node_id AS origin_id,
                    origin.node_type AS origin_type,
                    origin.custom_label AS origin_label,
@@ -163,8 +164,17 @@ public final class TraceQueryService {
     public TracePage traceItemPage(Connection conn, String itemQuery, int requestedPageSize,
                                    QueryWindow window, TraceCursor cursor, TracePage.Direction direction)
             throws SQLException {
+        return traceItemPage(conn, itemQuery, List.of(), requestedPageSize, window, cursor, direction);
+    }
+
+    public TracePage traceItemPage(Connection conn, String itemQuery,
+                                   List<ItemMetadataPredicate> metadataPredicates,
+                                   int requestedPageSize, QueryWindow window, TraceCursor cursor,
+                                   TracePage.Direction direction) throws SQLException {
         int pageSize = clampPageSize(requestedPageSize);
-        List<FingerprintRef> candidates = resolveFingerprints(conn, itemQuery);
+        List<FingerprintRef> candidates = metadataPredicates == null || metadataPredicates.isEmpty()
+                ? resolveFingerprints(conn, itemQuery)
+                : resolveFingerprints(conn, itemQuery, metadataPredicates);
         if (candidates.isEmpty()) {
             return new TracePage("item '" + itemQuery + "'", TracePage.Resolution.NOT_FOUND,
                     null, null, List.of(), List.of(), List.of(), window, pageSize, null, false, null, false);
@@ -174,7 +184,16 @@ public final class TraceQueryService {
                     null, null, candidates, List.of(), List.of(), window, pageSize, null, false, null, false);
         }
 
-        return fingerprintPage(conn, candidates.get(0), pageSize, window, cursor, direction);
+        TracePage page = fingerprintPage(conn, candidates.get(0), pageSize, window, cursor, direction);
+        return candidates.get(0).componentIndexUnresolved()
+                ? withUnresolvedComponentFilter(page, candidates.get(0)) : page;
+    }
+
+    private static TracePage withUnresolvedComponentFilter(TracePage page, FingerprintRef candidate) {
+        return new TracePage(page.targetDescription() + " [COMPONENT_FILTER_UNRESOLVED: possible candidate, match unconfirmed]",
+                page.resolution(), candidate, page.targetNode(), page.candidates(), page.nodeCandidates(), page.hops(),
+                page.window(), page.pageSize(), page.previousCursor(), page.hasPrevious(),
+                page.nextCursor(), page.hasNext());
     }
 
     public TracePage traceFingerprintPage(Connection conn, long fingerprintId, int requestedPageSize,
@@ -484,6 +503,79 @@ public final class TraceQueryService {
         return new ArrayList<>(results.values());
     }
 
+    /** Resolves item selectors and exact metadata predicates before applying the candidate limit. */
+    public List<FingerprintRef> resolveFingerprints(Connection conn, String query,
+                                                    List<ItemMetadataPredicate> metadataPredicates)
+            throws SQLException {
+        if (metadataPredicates == null || metadataPredicates.isEmpty()) {
+            return resolveFingerprints(conn, query);
+        }
+        if (query == null || query.isBlank()) {
+            return List.of();
+        }
+        String selector;
+        List<Object> args = new ArrayList<>();
+        if (query.startsWith("id:")) {
+            String idText = query.substring(3);
+            if (!idText.matches("\\d+")) {
+                return List.of();
+            }
+            try {
+                idText = Long.toString(Long.parseLong(idText));
+            } catch (NumberFormatException overflow) {
+                return List.of();
+            }
+            selector = "f.id = ?";
+            args.add(idText);
+        } else if (query.matches("\\d+")) {
+            Long numericId;
+            try {
+                numericId = Long.parseLong(query);
+            } catch (NumberFormatException overflow) {
+                numericId = null;
+            }
+            selector = numericId == null
+                    ? "(f.item_id = ? OR f.item_id LIKE ? OR f.custom_name = ? OR f.custom_name LIKE ?)"
+                    : "(f.id = ? OR f.item_id = ? OR f.item_id LIKE ? OR f.custom_name = ? OR f.custom_name LIKE ?)";
+            if (numericId != null) {
+                args.add(Long.toString(numericId));
+            }
+            args.add(query);
+            args.add("%" + query + "%");
+            args.add(query);
+            args.add("%" + query + "%");
+        } else {
+            selector = "(f.item_id = ? OR f.item_id LIKE ? OR f.custom_name = ? OR f.custom_name LIKE ?)";
+            args.add(query);
+            args.add("%" + query + "%");
+            args.add(query);
+            args.add("%" + query + "%");
+        }
+        boolean componentPredicate = metadataPredicates.stream().anyMatch(predicate ->
+                predicate.kind() != ItemMetadataPredicate.Kind.ITEM_ID
+                        && predicate.kind() != ItemMetadataPredicate.Kind.FINGERPRINT);
+        StringBuilder sql = new StringBuilder("SELECT f.id, f.item_id, f.custom_name, f.fingerprint_hash, f.component_index_state "
+                + "FROM ig_item_fingerprints f WHERE " + selector);
+        ItemMetadataSql.append(sql, args, metadataPredicates, "f.id", "f.item_id", "f.fingerprint_hash");
+        sql.append(componentPredicate
+                ? " ORDER BY CASE WHEN f.component_index_state = 'COMPLETE' THEN 0 ELSE 1 END, f.id DESC LIMIT 10"
+                : " ORDER BY f.id DESC LIMIT 10");
+        List<FingerprintRef> candidates = new ArrayList<>();
+        try (PreparedStatement statement = conn.prepareStatement(sql.toString())) {
+            for (int i = 0; i < args.size(); i++) {
+                statement.setString(i + 1, args.get(i).toString());
+            }
+            try (ResultSet rs = statement.executeQuery()) {
+                while (rs.next()) {
+                    candidates.add(new FingerprintRef(rs.getLong("id"), rs.getString("item_id"),
+                            rs.getString("custom_name"), rs.getString("fingerprint_hash"), false,
+                            componentPredicate && !"COMPLETE".equals(rs.getString("component_index_state"))));
+                }
+            }
+        }
+        return List.copyOf(candidates);
+    }
+
     private List<TraceHop> loadObservedHops(Connection conn, long fingerprintId, int fetch, QueryWindow window)
             throws SQLException {
         return loadObservedHops(conn, fingerprintId, fetch, window, null, TracePage.Direction.FORWARD);
@@ -509,7 +601,7 @@ public final class TraceQueryService {
         sql.append(cursorFilter.clause());
         sql.append(orderBy("o.timestamp_ms", "o.id", direction));
 
-        List<TraceHop> hops = new ArrayList<>();
+        List<ObservationDetail> observations = new ArrayList<>();
         try (PreparedStatement pstmt = conn.prepareStatement(sql.toString())) {
             int idx = 1;
             pstmt.setLong(idx++, fingerprintId);
@@ -523,11 +615,12 @@ public final class TraceQueryService {
             pstmt.setInt(idx, fetch);
             try (ResultSet rs = pstmt.executeQuery()) {
                 while (rs.next()) {
-                    hops.add(TraceHop.observed(ObservationQueries.map(rs)));
+                    observations.add(ObservationQueries.map(rs));
                 }
             }
         }
-        return hops;
+        return ObservationQueries.withAmbiguousCandidates(conn, observations).stream()
+                .map(TraceHop::observed).toList();
     }
 
     private List<TraceHop> loadNodeObservations(Connection conn, long nodeId, int fetch, QueryWindow window)
@@ -544,8 +637,7 @@ public final class TraceQueryService {
                                                 QueryWindow window, TraceCursor cursor,
                                                 TracePage.Direction direction) throws SQLException {
         StringBuilder sql = new StringBuilder(ObservationQueries.SELECT_FROM)
-                .append(" WHERE (o.node_id = ? OR o.target_node_id = ?)"
-                        + " AND NOT EXISTS (SELECT 1 FROM ig_observation_dispositions d WHERE d.observation_id = o.id)");
+                .append(" WHERE (o.node_id = ? OR o.target_node_id = ?)");
         if (window.sinceMs() != null) {
             sql.append(" AND COALESCE(o.timestamp_end_ms, o.timestamp_ms) >= ?");
         }
@@ -557,7 +649,7 @@ public final class TraceQueryService {
         sql.append(cursorFilter.clause());
         sql.append(orderBy("o.timestamp_ms", "o.id", direction));
 
-        List<TraceHop> hops = new ArrayList<>();
+        List<ObservationDetail> observations = new ArrayList<>();
         try (PreparedStatement pstmt = conn.prepareStatement(sql.toString())) {
             int idx = 1;
             pstmt.setLong(idx++, nodeId);
@@ -572,11 +664,12 @@ public final class TraceQueryService {
             pstmt.setInt(idx, fetch);
             try (ResultSet rs = pstmt.executeQuery()) {
                 while (rs.next()) {
-                    hops.add(TraceHop.observed(ObservationQueries.map(rs)));
+                    observations.add(ObservationQueries.map(rs));
                 }
             }
         }
-        return hops;
+        return ObservationQueries.withAmbiguousCandidates(conn, observations).stream()
+                .map(TraceHop::observed).toList();
     }
 
     private List<TraceHop> loadInferredHops(Connection conn, long fingerprintId, int fetch, QueryWindow window)
@@ -692,6 +785,8 @@ public final class TraceQueryService {
         long edgeId = rs.getLong("e_id");
         double confidence = EdgeConfidence.readRequired(rs, edgeId);
 
+        String storedCandidates = rs.getString("e_competing_observation_ids");
+        List<String> competingCandidates = EdgeExplanation.parseCompetingCandidateIds(storedCandidates);
         return new TraceHop(
                 TraceHop.Kind.INFERRED,
                 edgeId,
@@ -702,7 +797,14 @@ public final class TraceQueryService {
                 timeEnd,
                 confidence,
                 "inferred transfer spanning " + QueryFormatter.formatDuration(timeEnd - timeStart),
-                fp
+                fp,
+                TraceHop.Source.INFERRED_EDGE,
+                com.itemgraph.audit.EventTaxonomy.EvidenceClass.INFERRED,
+                storedCandidates == null ? "CORRELATION_CANDIDATES_UNAVAILABLE"
+                        : competingCandidates.isEmpty() ? null : "CORRELATION_COMPETING_CANDIDATES",
+                competingCandidates,
+                rs.getInt("e_competing_candidates_truncated") != 0,
+                rs.getInt("e_amount")
         );
     }
 
@@ -793,13 +895,23 @@ public final class TraceQueryService {
                     int amount = rs.getInt("t_amount");
                     long timestamp = rs.getLong("t_timestamp");
 
+                    boolean missingFingerprint = sourceFpId == 0 || resultFpId == 0
+                            || rs.getString("s_item_id") == null || rs.getString("r_item_id") == null;
                     FingerprintRef otherFp = (sourceFpId == fingerprintId)
-                            ? new FingerprintRef(resultFpId, rs.getString("r_item_id"), rs.getString("r_name"), rs.getString("r_hash"))
-                            : new FingerprintRef(sourceFpId, rs.getString("s_item_id"), rs.getString("s_name"), rs.getString("s_hash"));
+                            ? (resultFpId == 0 || rs.getString("r_item_id") == null
+                                    ? FingerprintRef.missing(resultFpId)
+                                    : new FingerprintRef(resultFpId, rs.getString("r_item_id"), rs.getString("r_name"), rs.getString("r_hash")))
+                            : (sourceFpId == 0 || rs.getString("s_item_id") == null
+                                    ? FingerprintRef.missing(sourceFpId)
+                                    : new FingerprintRef(sourceFpId, rs.getString("s_item_id"), rs.getString("s_name"), rs.getString("s_hash")));
 
                     String arrow = (sourceFpId == fingerprintId) ? "->" : "<-";
                     String detail = "[TRANSFORMATION " + type + " " + arrow + " " + otherFp.describe() + "] (" + details + ")";
 
+                    boolean unresolved = playerNode == null || "UNKNOWN".equals(playerNode.nodeType())
+                            || missingFingerprint;
+                    String unresolvedReason = missingFingerprint ? "ITEM_FINGERPRINT_UNRESOLVED"
+                            : unresolved ? "UNKNOWN_ENDPOINT" : null;
                     hops.add(new TraceHop(
                             TraceHop.Kind.OBSERVED,
                             rs.getLong("t_id"),
@@ -811,7 +923,13 @@ public final class TraceQueryService {
                             null,
                             detail,
                             otherFp,
-                            TraceHop.Source.TRANSFORMATION
+                            TraceHop.Source.TRANSFORMATION,
+                            unresolved ? com.itemgraph.audit.EventTaxonomy.EvidenceClass.UNRESOLVED
+                                    : com.itemgraph.audit.EventTaxonomy.EvidenceClass.OBSERVED,
+                            unresolvedReason,
+                            List.of(),
+                            false,
+                            unresolved ? 0 : amount
                     ));
                 }
             }

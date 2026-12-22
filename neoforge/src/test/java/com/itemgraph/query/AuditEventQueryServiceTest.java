@@ -210,7 +210,7 @@ class AuditEventQueryServiceTest {
 
         assertEquals(2L, event.supersedingEventId());
         assertEquals("BLOCK_BROKEN_AFTER_INTERACTION", event.supersessionReason());
-        assertTrue(formatted.contains("superseded_by=audit#2 reason=BLOCK_BROKEN_AFTER_INTERACTION"));
+        assertTrue(formatted.contains("superseded_by=audit#2 supersession_reason=BLOCK_BROKEN_AFTER_INTERACTION"));
     }
 
     @Test

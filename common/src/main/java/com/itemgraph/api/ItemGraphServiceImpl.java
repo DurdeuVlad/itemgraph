@@ -99,7 +99,7 @@ final class ItemGraphServiceImpl implements ItemGraphService {
 
     @Override
     public ApiVersion apiVersion() {
-        return ApiVersion.PREVIEW_1;
+        return ItemGraphApi.API_VERSION;
     }
 
     @Override
@@ -126,7 +126,7 @@ final class ItemGraphServiceImpl implements ItemGraphService {
                     "INVALID_SOURCE", "a service-issued SourceHandle is required");
         }
         if (source.serviceGeneration() != generation
-                || source.apiVersion() != ApiVersion.PREVIEW_1) {
+                || source.apiVersion() != ItemGraphApi.API_VERSION) {
             return completedSubmission(SubmissionStatus.INVALID_INPUT, sourceModId, eventId,
                     "STALE_SOURCE", "the SourceHandle belongs to a different server lifetime");
         }
@@ -151,6 +151,9 @@ final class ItemGraphServiceImpl implements ItemGraphService {
     public CompletableFuture<QueryResult> traceItem(ItemQuery query, QueryOptions options) {
         options = options == null ? QueryOptions.defaults() : options;
         String invalid = ApiValidation.validateOptions(options);
+        if (invalid == null) {
+            invalid = ApiValidation.validateMetadataPredicates(query == null ? null : query.metadataPredicates());
+        }
         if (invalid != null) {
             return completedQuery(QueryStatus.INVALID_INPUT, "INVALID_QUERY", invalid);
         }
@@ -180,7 +183,8 @@ final class ItemGraphServiceImpl implements ItemGraphService {
                     "the ItemGraph database is not connected");
         }
         ItemQuery effectiveQuery = query.itemId() != null
-                ? ItemQuery.itemId(ResourceLocation.tryParse(query.itemId()).toString())
+                ? new ItemQuery(ResourceLocation.tryParse(query.itemId()).toString(), null, null,
+                query.metadataPredicates())
                 : query;
         CompletableFuture<ApiQueryBridge.ApiTraceResponse> response;
         try {
@@ -272,7 +276,8 @@ final class ItemGraphServiceImpl implements ItemGraphService {
                 .toList();
         return new FlowResult("ambiguous target", items, endpoints, List.of(),
                 window(response.window()), response.requestedLimit(),
-                Math.min(QueryOptions.MAX_LIMIT, response.requestedLimit()), false);
+                Math.min(QueryOptions.MAX_LIMIT, response.requestedLimit()), false,
+                response.normalizedPredicate(), response.metadataMatchUnconfirmed());
     }
 
     private FlowResult flow(ApiQueryBridge.ApiTraceResponse response) {
@@ -283,7 +288,7 @@ final class ItemGraphServiceImpl implements ItemGraphService {
         }
         return new FlowResult(result.targetDescription(), List.of(), List.of(), hops,
                 window(result.window()), result.requestedLimit(), result.appliedLimit(),
-                result.truncated());
+                result.truncated(), response.normalizedPredicate(), response.metadataMatchUnconfirmed());
     }
 
     private FlowHop flowHop(TraceHop hop, EdgeExplanation explanation) {
@@ -312,7 +317,16 @@ final class ItemGraphServiceImpl implements ItemGraphService {
                 hop.detail(),
                 explanationText,
                 supporting,
-                supportingTruncated);
+                supportingTruncated,
+                hop.evidenceClass(),
+                hop.reasonCode(),
+                hop.candidateEvidenceIds().stream()
+                        .map(candidate -> candidate.startsWith("observation#")
+                                ? "itemgraph:observation:" + candidate.substring("observation#".length())
+                                : candidate)
+                        .toList(),
+                hop.candidateEvidenceTruncated(),
+                hop.quantityImpact());
     }
 
     private EvidenceRef evidence(TraceHop hop) {
@@ -424,7 +438,7 @@ final class ItemGraphServiceImpl implements ItemGraphService {
                     """)) {
                 pstmt.setString(1, registration.modId());
                 pstmt.setString(2, registration.displayName());
-                pstmt.setInt(3, ApiVersion.PREVIEW_1.number());
+                pstmt.setInt(3, ItemGraphApi.API_VERSION.number());
                 pstmt.setLong(4, now);
                 pstmt.setLong(5, now);
                 pstmt.executeUpdate();
@@ -438,7 +452,7 @@ final class ItemGraphServiceImpl implements ItemGraphService {
                     status, registration.modId(), registration.displayName());
             return new RegistrationResult(status,
                     new SourceHandle(registration.modId(), registration.displayName(),
-                            ApiVersion.PREVIEW_1, generation),
+                            ItemGraphApi.API_VERSION, generation),
                     null, null);
         }
     }
@@ -592,15 +606,18 @@ final class ItemGraphServiceImpl implements ItemGraphService {
             select.setString(1, hash);
             try (ResultSet rs = select.executeQuery()) {
                 if (rs.next()) {
-                    return rs.getLong(1);
+                    long fingerprintId = rs.getLong(1);
+                    persistExternalComponentIndex(conn, fingerprintId, normalizedItemId, hash,
+                            effectiveCustomName, components);
+                    return fingerprintId;
                 }
             }
         }
 
         try (PreparedStatement insert = conn.prepareStatement("""
                 INSERT INTO ig_item_fingerprints
-                    (item_id, fingerprint_hash, custom_name, rarity, component_summary)
-                VALUES (?, ?, ?, ?, ?)
+                    (item_id, fingerprint_hash, custom_name, rarity, component_summary, component_index_state)
+                VALUES (?, ?, ?, ?, ?, 'PARTIAL')
                 """, Statement.RETURN_GENERATED_KEYS)) {
             insert.setString(1, normalizedItemId);
             insert.setString(2, hash);
@@ -610,11 +627,23 @@ final class ItemGraphServiceImpl implements ItemGraphService {
             insert.executeUpdate();
             try (ResultSet keys = insert.getGeneratedKeys()) {
                 if (keys.next()) {
-                    return keys.getLong(1);
+                    long fingerprintId = keys.getLong(1);
+                    persistExternalComponentIndex(conn, fingerprintId, normalizedItemId, hash,
+                            effectiveCustomName, components);
+                    return fingerprintId;
                 }
             }
         }
         throw new SQLException("failed to persist item fingerprint");
+    }
+
+    private void persistExternalComponentIndex(Connection conn, long fingerprintId, String itemId,
+                                               String hash, String customName,
+                                               Map<String, String> components) throws SQLException {
+        com.itemgraph.canon.CanonicalItem partial = new com.itemgraph.canon.CanonicalItem(
+                itemId, hash, customName, components.get("minecraft:rarity"),
+                componentSummary(components), Map.of(), "PARTIAL");
+        com.itemgraph.canon.FingerprintComponentIndex.persist(conn, fingerprintId, partial);
     }
 
     private String canonicalPayload(String itemId, String customName,
@@ -690,7 +719,10 @@ final class ItemGraphServiceImpl implements ItemGraphService {
     private byte[] rawObservation(SourceHandle source, DirectObservation observation) {
         StringBuilder json = new StringBuilder(512);
         json.append('{');
-        field(json, "api_version", String.valueOf(ApiVersion.PREVIEW_1.number()), false);
+        field(json, "api_version", String.valueOf(ItemGraphApi.API_VERSION.number()), false);
+        field(json, "evidence_class", "OBSERVED", true);
+        field(json, "source_reliability", "DIRECT_STATE_DELTA", true);
+        field(json, "privacy_class", "SENSITIVE_LOCATION", true);
         field(json, "source_mod_id", source.modId(), true);
         field(json, "source_event_id", String.valueOf(observation.sourceEventId()), false);
         field(json, "timestamp_ms", String.valueOf(observation.timestampMs()), false);

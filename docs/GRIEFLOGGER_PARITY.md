@@ -265,9 +265,11 @@ native boolean `PermissionNode` values; Fabric embeds `fabric-permissions-api`
 The provider matrix and each async/menu recheck are documented in
 [`SECURITY_AND_PERMISSIONS.md`](SECURITY_AND_PERMISSIONS.md). The direct lookup form
 accepts the six documented `name.value` filters and one-letter aliases, quoted
-comma-separated values, at most five filters, required radius, cubic distance,
-and AND semantics. The explicit `/ig lookup filters` spelling is an ItemGraph
-extension. The required-radius rule follows the published safety guidance even
+comma-separated values, required radius, cubic distance, and AND semantics.
+ItemGraph adds state, absolute-time, and exact metadata predicates under a
+12-token cap; metadata predicates require `itemgraph.metadata`. The explicit
+`/ig lookup filters` spelling and these additional predicates are ItemGraph
+extensions. The required-radius rule follows the published safety guidance even
 though pinned GriefLogger 26.2 `LookupCommand` accepts a no-radius query; that
 versioned source discrepancy is retained above rather than silently represented
 as exact parity.
@@ -466,8 +468,8 @@ not required to replace a GriefLogger capability because GriefLogger does not
 record those transfers.
 
 ItemGraph's query page cap defaults to ten rows and is operator-configurable in
-the range 1–100. Raw evidence is retained indefinitely and is never automatically
-purged. `ingestion.queue_frequency_ticks` defaults to 20, accepts the source
+the range 1–100. Raw evidence is retained indefinitely by default and is only
+deleted when an admin sets retention days or runs `/ig purge`. `ingestion.queue_frequency_ticks` defaults to 20, accepts the source
 range 1–100, and flushes on server end tick through a background worker; bounded
 SQL batch passes continue until the backlog drains. The isolated local NeoForge
 21.1.248 GameTest on Minecraft 1.21.1 persisted 8,000 uniquely tagged queued

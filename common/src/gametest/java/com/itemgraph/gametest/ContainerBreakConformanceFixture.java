@@ -389,7 +389,8 @@ public final class ContainerBreakConformanceFixture {
                     .filter(row -> row.evidenceId().equals("observation#" + expectedObservation.id()))
                     .toList();
             helper.assertTrue(expectedLookup.size() == 1 && expectedLookup.getFirst().actionType().equals("REMOVE_ITEM")
-                            && expectedLookup.getFirst().evidenceClass().equals("OBSERVED")
+                            // The slot was observed; where its contents went was not.
+                            && expectedLookup.getFirst().evidenceClass().equals("UNRESOLVED")
                             && expectedLookup.getFirst().x().equals((double) oneStackPos.getX())
                             && expectedLookup.getFirst().y().equals((double) oneStackPos.getY())
                             && expectedLookup.getFirst().z().equals((double) oneStackPos.getZ())

@@ -376,8 +376,6 @@ def main():
     import os
 
     here = os.path.dirname(os.path.abspath(__file__))
-    repo = os.path.dirname(os.path.dirname(here))
-    res = os.path.join(repo, "src", "main", "resources")
 
     # Archived alternates - kept for the record, not shipped. v1 reads as an
     # adventure/treasure map and v3's light stone reads softer than the brand
@@ -385,21 +383,12 @@ def main():
     map_item().image(scale=16).save(os.path.join(here, "itemgraph_icon_v1_map.png"))
     graph_tile(STONE).image(scale=8).save(os.path.join(here, "itemgraph_icon_v3_stone.png"))
 
-    # FINAL: dark slate is the shipped icon. Written to both places so the
-    # branding folder and the mod resource can never drift apart.
-    final_256 = graph_tile(SLATE).image(scale=8)
-    final_256.save(os.path.join(here, "itemgraph_icon_v2_slate.png"))
-    final_256.save(os.path.join(res, "itemgraph_icon.png"))
-
-    # High-resolution CurseForge avatar exports (512x512 and 1024x1024)
-    final_512 = graph_tile(SLATE).image(scale=16)
-    final_512.save(os.path.join(here, "curseforge_avatar_512.png"))
-
-    final_1024 = graph_tile(SLATE).image(scale=32)
-    final_1024.save(os.path.join(here, "curseforge_avatar_1024.png"))
+    # Archived too: the shipped icon until 0.4.1. The current logo comes from
+    # generate_logo.py.
+    graph_tile(SLATE).image(scale=8).save(os.path.join(here, "itemgraph_icon_v2_slate.png"))
 
     banner().image(scale=2).save(os.path.join(here, "curseforge_banner.png"))
-    print("wrote icons (256x256, 512x512, 1024x1024) and banner (1024x256)")
+    print("wrote archived icons (256x256) and banner (1024x256)")
 
 
 if __name__ == "__main__":

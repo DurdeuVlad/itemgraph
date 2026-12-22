@@ -74,7 +74,7 @@ tasks.named('processResources', ProcessResources) {
             minecraft_version: rootProject.minecraft_version,
             fabric_minecraft_version_range: rootProject.fabric_minecraft_version_range,
             fabric_loader_version: rootProject.fabric_loader_version,
-            fabric_api_version: rootProject.fabric_api_version
+            fabric_api_minimum_version: rootProject.fabric_api_minimum_version
     ])
     filesMatching('fabric.mod.json') {
         expand(inputs.properties)

@@ -49,7 +49,7 @@ class PlayerNameHistoryTest {
             MigrationRunner.runMigrations(connection);
             try (var statement = connection.createStatement()) {
                 statement.executeUpdate("DELETE FROM ig_player_name_history");
-                statement.executeUpdate("DELETE FROM ig_schema_migrations WHERE version = 21");
+                statement.executeUpdate("DELETE FROM ig_schema_migrations WHERE version >= 21");
                 statement.executeUpdate("""
                         INSERT INTO ig_audit_events (
                             event_type, timestamp_ms, player_uuid, player_name, level_id,

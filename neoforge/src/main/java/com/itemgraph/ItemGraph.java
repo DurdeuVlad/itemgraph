@@ -87,11 +87,16 @@ public class ItemGraph {
         com.itemgraph.i18n.ItemGraphLanguage.setLocale(ItemGraphConfig.language());
         operationalSettings.apply();
         CorrelationEngine.setDefaultWindowSeconds(ItemGraphConfig.GROUND_BRIDGE_MAX_SECONDS.get());
-        DatabaseManager.getInstance().prepareSettings(ItemGraphConfig.databaseSettings());
+        DatabaseManager.getInstance().prepareSettings(databaseSettings(server));
+    }
+
+    private static com.itemgraph.db.DatabaseSettings databaseSettings(net.minecraft.server.MinecraftServer server) {
+        return ItemGraphConfig.databaseSettings().forServer(server.isDedicatedServer(),
+                server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT));
     }
 
     private void onServerStarting(ServerStartingEvent event) {
-        var databaseSettings = ItemGraphConfig.databaseSettings();
+        var databaseSettings = databaseSettings(event.getServer());
         boolean griefLoggerDetected = net.neoforged.fml.ModList.get().isLoaded("grieflogger");
         var migration = com.itemgraph.ingest.GriefLoggerMigration.decide(
                 ItemGraphConfig.griefLoggerIntegrationEnabled(),

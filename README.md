@@ -57,7 +57,9 @@ NeoForge is the primary loader and Fabric is also supported.
 - `itemgraph-<version>-fabric.jar`
 
 Place the jar in the server's `mods/` folder and restart. ItemGraph targets
-Minecraft **1.21.1** on dedicated servers.
+Minecraft **1.21.1** on dedicated servers. The NeoForge version also works in singleplayer
+and LAN worlds, where each world keeps its own history. The Fabric version does nothing in
+singleplayer.
 
 ItemGraph **replaces** GriefLogger and can also run beside it. The SQLite
 driver is embedded at `META-INF/iglibs/` and loaded in a private classloader,
@@ -118,8 +120,9 @@ the [configuration reference](docs/CONFIGURATION.md); the essentials:
 | Query page size | Output defaults to ten rows, capped by `query.max_page_size`/`max_page_size` (range 1–100) |
 
 NeoForge's database connection keys are under `general`; the index setting is
-under `storage` in its server TOML. Raw evidence retention is fixed at
-`indefinite`; ItemGraph does not purge raw evidence. Legacy V3–V5 topology
+under `storage` in its server TOML. Evidence is kept forever by
+default; a [retention setting and `/ig purge`](docs/CONFIGURATION.md#deleting-old-evidence)
+delete old records when you ask for it. Legacy V3–V5 topology
 resets preserve old observation rows and their raw payloads in
 `ig_legacy_observation_evidence`; those superseded rows remain available for
 forensic review and are excluded from current graph queries.
@@ -157,6 +160,11 @@ Run `/ig help permissions` for the exact access nodes; the full contract is in
 /ig help permissions
 /ig status
 /ig audit
+/ig export <filename> <filters>
+/ig export full <filename> <filters>
+/ig export verify <filename>
+/ig export cancel <jobId>
+/ig purge <days> [confirm]
 /ig ingest now
 /ig ingest history
 /ig event   <observationId>
@@ -169,9 +177,11 @@ Run `/ig help permissions` for the exact access nodes; the full contract is in
 /ig lookup provenance <sourceSha256> <table> <sourceKey> [limit]
 /ig page <page> [session]
 /ig trace item <query> [limit] [sinceMinutes]
+/ig trace item-filtered <query> <metadata/time filters>
 /ig trace player <playerName> [limit] [sinceMinutes]
 /ig trace container <x> <y> <z> [limit] [sinceMinutes]
 /ig gui item <query> [sinceMinutes]
+/ig gui item-filtered <query> <metadata/time filters>
 /ig gui player <playerName> [sinceMinutes]
 /ig gui container <dimension> <x> <y> <z> [sinceMinutes]
 /ig inspect [on|off|status]
@@ -182,6 +192,8 @@ What each one is for:
 - `/ig help`: bare `/itemgraph` or `/ig` shows a short task-first overview. `/ig help commands` is a compact task hub that points to detailed topics; `/ig help <topic>` provides exact routes, syntax, and examples where applicable. Unknown topics suggest the closest matches and point to `/ig help commands`.
 - `/ig audit`: performs off-thread verification of database invariants (conservation, positivity, relational graph integrity, and allocation state consistency).
 - `/ig trace item`: accepts numeric fingerprint IDs, item registry names, or custom item names. Quote namespaced IDs or names containing spaces (for example, `/ig gui item "minecraft:netherite_boots"`); use `/ig gui item "id:123"` to force an exact fingerprint ID when a bare numeric query is ambiguous. Shows supported chronological lineage, including anvil transformations. Craft/smelt outputs with unobserved inputs remain unresolved audit events and do not create trace edges.
+- `/ig trace item-filtered` and `/ig gui item-filtered`: narrow an item to an exact variant (custom name, damage, enchantment, lore, trim, or any component) and an exact UTC time range. These filters also work in `/ig lookup`. They need `itemgraph.metadata`, which falls back to level 4 when unset.
+- `/ig export`: saves an incident as a file you can hand to another moderator. Names, coordinates, and raw data are redacted unless you use `/ig export full`. `/ig export verify` detects any later edit. See [incident bundle format and limits](docs/INCIDENT_BUNDLES.md).
 - `/ig trace player`: shows all movements involving a player across inventories, ground drops/pickups, containers, and armor stands.
 - `/ig trace container`: reconstructs item ingress and egress for a container at coordinates `(x, y, z)`.
 - `/ig event`, `/ig explain`, and `/ig trace`: preserve their stable visible text and provide bounded hover fields for evidence class, safe item identity, canonical fingerprint hash, event kind, UTC time, and recorded endpoints. Recorded spatial endpoints include a player-only, one-use `[Go to ...]` link; it rechecks the originating query permissions when clicked and works only while that dimension is loaded.
@@ -256,8 +268,8 @@ inventory to another over the last two days?*
 
 The first useful vertical slice (the MVP contract) should:
 
-1. Read relevant GriefLogger evidence without mutating it.
-2. Record only missing high-value inventory events where necessary.
+1. Capture native ItemGraph evidence without requiring another mod.
+2. Optionally import legacy GriefLogger history read-only during migration.
 3. Canonicalize an item fingerprint.
 4. Represent inventories as graph nodes.
 5. Represent raw observations separately from inferred movement.
@@ -281,7 +293,7 @@ only.
 
 ## Preview integration API
 
-Trusted server mods can use `com.itemgraph.api` `PREVIEW_1` to register their own source
+Trusted server mods can use `com.itemgraph.api` `PREVIEW_3` to register their own source
 identity, submit bounded raw observations, and run asynchronous item/player/container
 queries. The API is shipped in this JAR, uses a service-issued `SourceHandle`, and returns
 immutable DTOs plus opaque evidence URIs—not JDBC, schema IDs, mutable Minecraft state, or
@@ -296,8 +308,8 @@ The complete boundary and authorization rules are in [Preview integration API](d
 - **Alias:** `/ig`
 - **Platforms:** Fabric, NeoForge
 - **Target Minecraft version:** 1.21.1
-- **Primary deployment model:** dedicated server
-- **Preview integration API:** `com.itemgraph.api` `PREVIEW_1` in the main JAR
+- **Primary deployment model:** dedicated server; singleplayer works on NeoForge
+- **Preview integration API:** `com.itemgraph.api` `PREVIEW_3` in the main JAR
 - **Changelog:** [`CHANGELOG.md`](CHANGELOG.md)
 - **Tagline:** *Trace item movement through time.*
 
