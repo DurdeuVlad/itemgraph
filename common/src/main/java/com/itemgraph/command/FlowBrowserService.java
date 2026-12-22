@@ -291,7 +291,7 @@ public final class FlowBrowserService {
             }
         } else if (page.hops().isEmpty()) {
             items.set(22, display(Items.PAPER, t("browser.no_movement_title", "No recorded movement"), List.of(
-                    page.targetDescription(), t("browser.no_movement_lore", "No observed, inferred, ambiguous, or unresolved evidence was recorded in this time window."))));
+                    page.targetDescription(), t("browser.no_movement_lore", "No movement was recorded in this time window."))));
         } else {
             for (int i = 0; i < Math.min(page.pageSize(), page.hops().size()); i++) {
                 items.set(i, withMenuSlotLabel(hopItem(page.hops().get(i)), i + 1));

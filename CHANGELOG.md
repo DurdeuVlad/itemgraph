@@ -6,6 +6,26 @@ Versions follow `MAJOR.MINOR.PATCH`. Before 1.0.0, minor versions could change b
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-22
+
+### Fixed
+
+- Events now show the place where they happened. In 1.0.0 and earlier, items a player put into a
+  chest, dropped, crafted or was given were shown at the place where ItemGraph first saw that player,
+  so `/ig near` next to the chest could miss them and "Go to" led to the wrong spot. Chest moves and
+  drops recorded by older versions are corrected too, because the chest or ground position was always
+  stored. Older records without a position of their own, such as crafting, now show no place instead of
+  a wrong one. Schema migration v25 adds the place columns and runs once at the first start.
+- Trails no longer fill up with loot from explosions and mob farms that nobody is known to have
+  caused, so moves between chests stay visible. The records are kept; find them with
+  `/ig lookup action.loot_generation`. Loot lines are readable now, and an empty trail says that
+  such loot is left out.
+- `/ig trace item Old Reliable` and `/ig gui item Old Reliable` work without quotes around a name
+  with spaces, and so do ids such as `minecraft:bread`. A number behind the name is still the limit;
+  put a name that ends in a number in quotes.
+- The advice to raise the limit is only given when the limit can be raised.
+- `/ig status` opens with a plain sentence when everything works.
+
 ## [1.0.0] - 2026-12-22
 
 The first stable release: it runs on NeoForge and Fabric, on servers and in singleplayer,

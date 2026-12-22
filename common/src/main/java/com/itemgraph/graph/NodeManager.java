@@ -66,6 +66,22 @@ public class NodeManager {
         return levelId + ":" + x + ":" + y + ":" + z;
     }
 
+    /** Binds level, x, y and z of an event's own place, or four NULLs when it is not known. */
+    public static void bindEventPlace(PreparedStatement pstmt, int index, boolean record,
+                                      String level, double x, double y, double z) throws SQLException {
+        if (record && Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z)) {
+            pstmt.setString(index, normalizeLevel(level));
+            pstmt.setDouble(index + 1, x);
+            pstmt.setDouble(index + 2, y);
+            pstmt.setDouble(index + 3, z);
+            return;
+        }
+        pstmt.setNull(index, java.sql.Types.VARCHAR);
+        for (int i = 1; i <= 3; i++) {
+            pstmt.setNull(index + i, java.sql.Types.REAL);
+        }
+    }
+
     private static void setCoordinateOrNull(PreparedStatement pstmt, int index, double value) throws SQLException {
         if (Double.isFinite(value)) {
             pstmt.setDouble(index, value);

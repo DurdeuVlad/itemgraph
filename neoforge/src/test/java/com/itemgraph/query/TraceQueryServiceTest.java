@@ -116,6 +116,28 @@ class TraceQueryServiceTest extends QueryTestBase {
         assertEquals(List.of(5, 7), trace.hops().stream().map(TraceHop::amount).toList());
     }
 
+    /** Thousands of blocks broken by explosions must not push a chest move out of the trail. */
+    @Test
+    void lootNobodyIsKnownToHaveCausedStaysOutOfTrails() throws Exception {
+        long player = insertPlayerNode("AlphaA");
+        long ground = insertGroundNode(20, 64, 20);
+        // Exactly how the recorder stores loot without a known cause.
+        long unknown = new com.itemgraph.graph.NodeManager().getOrCreatePlayerNode(
+                conn, null, null, "minecraft:overworld", 5, 64, 5);
+        long cobblestone = insertFingerprint("minecraft:cobblestone", "hash-cobblestone");
+        long move = insertObservation(now - 60_000, player, ground, cobblestone, "DROP_ITEM", 40);
+        for (int i = 0; i < 20; i++) {
+            insertTransformation("LOOT_GENERATION", unknown, cobblestone, cobblestone, 1, now - 1_000 - i);
+        }
+        insertTransformation("LOOT_GENERATION", player, cobblestone, cobblestone, 1, now - 500);
+
+        TraceResult trace = service.trace(conn, cobblestone, 10, QueryWindow.unbounded());
+
+        assertEquals(2, trace.hops().size(), "the move and the loot of a known player");
+        assertEquals(move, trace.hops().getFirst().refId());
+        assertFalse(trace.truncated());
+    }
+
     /**
      * The charter's MVP chain, as an admin sees it:
      *
@@ -649,7 +671,7 @@ class TraceQueryServiceTest extends QueryTestBase {
         assertTrue(result.hops().isEmpty());
         assertFalse(result.truncated());
         assertTrue(String.join("\n", QueryFormatter.formatTrace(result))
-                .contains("No observed, inferred, ambiguous, or unresolved evidence recorded"));
+                .contains("No movement is recorded"));
     }
 
     // ------------------------------------------------------------------

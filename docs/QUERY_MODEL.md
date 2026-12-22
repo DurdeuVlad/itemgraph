@@ -556,6 +556,9 @@ Implemented:
 
 - page size (`limit`, default 10, capped by `query.max_page_size`, at most 100); a trace that has
   more steps keeps the newest ones, and `/ig gui` pages from the newest step to older ones
+- loot whose cause is unknown (`LOOT_GENERATION` without a known player, such as explosions and mob
+  farms) is left out of traces, because it says nothing about where an item went; the rows stay
+  stored and `/ig lookup action.loot_generation` shows them
 - an explicit `Only the newest N steps are shown.` marker, produced by fetching
   `LIMIT applied + 1` on each side so "there is more" is a fact rather than a guess
 - an explicit `(capped from N)` marker when the request exceeded the ceiling

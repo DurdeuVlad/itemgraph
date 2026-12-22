@@ -208,7 +208,10 @@ public final class ItemGraphCommands {
                                                         .then(Commands.argument("sinceMinutes", LongArgumentType.longArg(1))
                                                                 .executes(ctx -> traceItem(ctx,
                                                                         IntegerArgumentType.getInteger(ctx, "limit"),
-                                                                        LongArgumentType.getLong(ctx, "sinceMinutes")))))))
+                                                                        LongArgumentType.getLong(ctx, "sinceMinutes"))))))
+                                        // Names with spaces also work without quotes.
+                                        .then(Commands.argument("itemWords", StringArgumentType.greedyString())
+                                                .executes(ItemGraphCommands::traceItemWords)))
 
                                 // /ig trace player <player> [limit] [sinceMinutes]
                                 .then(Commands.literal("player")
@@ -255,7 +258,10 @@ public final class ItemGraphCommands {
                                 .suggests(ItemGraphCommands::suggestItemIds)
                                 .executes(ctx -> guiItem(ctx, null))
                                 .then(Commands.argument("sinceMinutes", LongArgumentType.longArg(1))
-                                        .executes(ctx -> guiItem(ctx, LongArgumentType.getLong(ctx, "sinceMinutes"))))))
+                                        .executes(ctx -> guiItem(ctx, LongArgumentType.getLong(ctx, "sinceMinutes")))))
+                        .then(Commands.argument("itemWords", StringArgumentType.greedyString())
+                                .executes(ctx -> FlowBrowserService.openItem(ctx.getSource(),
+                                        StringArgumentType.getString(ctx, "itemWords").trim(), null))))
                 .then(Commands.literal("item-filtered")
                         .then(Commands.argument("itemQuery", StringArgumentType.string())
                                 .suggests(ItemGraphCommands::suggestItemIds)
@@ -1065,8 +1071,29 @@ public final class ItemGraphCommands {
     }
 
     /** /ig trace item <query> [limit] [sinceMinutes] */
+    /** An item name typed without quotes, with the optional numbers behind it. */
+    record ItemWords(String query, int limit, Long sinceMinutes) {
+        private static final java.util.regex.Pattern NUMBERS =
+                java.util.regex.Pattern.compile("(.*?\\S)\\s+([1-9][0-9]{0,8})(?:\\s+([1-9][0-9]{0,8}))?");
+
+        static ItemWords parse(String words) {
+            var match = NUMBERS.matcher(words.trim());
+            if (!match.matches()) return new ItemWords(words.trim(), QueryLimits.DEFAULT_LIMIT, null);
+            return new ItemWords(match.group(1), Integer.parseInt(match.group(2)),
+                    match.group(3) == null ? null : Long.valueOf(match.group(3)));
+        }
+    }
+
+    private static int traceItemWords(CommandContext<CommandSourceStack> ctx) {
+        ItemWords words = ItemWords.parse(StringArgumentType.getString(ctx, "itemWords"));
+        return traceItem(ctx, words.query(), words.limit(), words.sinceMinutes());
+    }
+
     private static int traceItem(CommandContext<CommandSourceStack> ctx, int limit, Long sinceMinutes) {
-        String query = StringArgumentType.getString(ctx, "itemQuery");
+        return traceItem(ctx, StringArgumentType.getString(ctx, "itemQuery"), limit, sinceMinutes);
+    }
+
+    private static int traceItem(CommandContext<CommandSourceStack> ctx, String query, int limit, Long sinceMinutes) {
         QueryWindow window = sinceMinutes == null
                 ? QueryWindow.unbounded()
                 : QueryWindow.lastMinutes(sinceMinutes, System.currentTimeMillis());
@@ -1988,7 +2015,7 @@ public final class ItemGraphCommands {
             fallback = "[ItemGraph] ACTION: Review the failed correlation pass; paths may be missing.";
         } else {
             key = "status.action.verify_coverage";
-            fallback = "[ItemGraph] ACTION: No stop reported; confirm capture was active and supported.";
+            fallback = "[ItemGraph] Recording is on and no problems are reported.";
         }
         return ItemGraphLanguage.text(key, fallback);
     }

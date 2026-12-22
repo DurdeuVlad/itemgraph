@@ -38,6 +38,18 @@ public final class UnifiedEvidenceQueryService {
 
     private static final String OBSERVATION_ACTION = "CASE WHEN UPPER(o.action_type) = 'CRAFT_ITEM' THEN 'CRAFT' ELSE UPPER(o.action_type) END";
     private static final String TRANSFORMATION_ACTION = "UPPER(t.transformation_type)";
+    private static final String OBSERVATION_LEVEL = EventPlace.sql("level_id", "o", "origin", "dest");
+    private static final String OBSERVATION_X = EventPlace.sql("x", "o", "origin", "dest");
+    private static final String OBSERVATION_Y = EventPlace.sql("y", "o", "origin", "dest");
+    private static final String OBSERVATION_Z = EventPlace.sql("z", "o", "origin", "dest");
+    private static final String TRANSFORMATION_LEVEL = EventPlace.sql("level_id", "t", "p");
+    private static final String TRANSFORMATION_X = EventPlace.sql("x", "t", "p");
+    private static final String TRANSFORMATION_Y = EventPlace.sql("y", "t", "p");
+    private static final String TRANSFORMATION_Z = EventPlace.sql("z", "t", "p");
+    private static final String EDGE_LEVEL = EventPlace.sql("level_id", null, "ground", "origin");
+    private static final String EDGE_X = EventPlace.sql("x", null, "ground", "origin");
+    private static final String EDGE_Y = EventPlace.sql("y", null, "ground", "origin");
+    private static final String EDGE_Z = EventPlace.sql("z", null, "ground", "origin");
 
     public List<UnifiedEvidenceDetail> findFiltered(Connection conn, AuditLookupFilters filters,
                                                      String levelId, double centerX, double centerY,
@@ -343,10 +355,7 @@ public final class UnifiedEvidenceQueryService {
                        origin.node_type AS origin_type, dest.node_type AS dest_type,
                        og.id AS source_group_id, og.state AS source_group_state,
                        disposition.reason_code AS disposition_reason,
-                       COALESCE(origin.level_id, dest.level_id) AS level_id,
-                       COALESCE(origin.x, dest.x) AS x,
-                       COALESCE(origin.y, dest.y) AS y,
-                       COALESCE(origin.z, dest.z) AS z,
+                       %s AS level_id, %s AS x, %s AS y, %s AS z, %s AS place_known,
                        origin.level_id AS origin_level_id, origin.x AS origin_x,
                        origin.y AS origin_y, origin.z AS origin_z,
                        dest.level_id AS dest_level_id, dest.x AS dest_x,
@@ -369,7 +378,8 @@ public final class UnifiedEvidenceQueryService {
                 LEFT JOIN ig_observation_groups og ON og.id = ogm.group_id
                 LEFT JOIN ig_observation_dispositions disposition ON disposition.observation_id = o.id
                 WHERE 1 = 1
-                """);
+                """.formatted(OBSERVATION_LEVEL, OBSERVATION_X, OBSERVATION_Y, OBSERVATION_Z,
+                EventPlace.knownSql("o", "origin", "dest")));
         List<Object> args = new ArrayList<>();
         appendActionFilter(sql, args, OBSERVATION_ACTION, filters.eventTypes(), true);
         appendEvidenceClassFilter(sql, args,
@@ -386,9 +396,8 @@ public final class UnifiedEvidenceQueryService {
                 List.of("origin.owner_uuid", "dest.owner_uuid"), filters.playerNames());
         appendWindow(sql, args, filters.window(), "o.timestamp_ms");
         if (exactPositions == null) {
-            appendEvidenceLocation(sql, args, "COALESCE(origin.level_id, dest.level_id)",
-                    "COALESCE(origin.x, dest.x)", "COALESCE(origin.y, dest.y)",
-                    "COALESCE(origin.z, dest.z)", levelId, centerX, centerY, centerZ,
+            appendEvidenceLocation(sql, args, OBSERVATION_LEVEL, OBSERVATION_X, OBSERVATION_Y,
+                    OBSERVATION_Z, levelId, centerX, centerY, centerZ,
                     filters.radiusBlocks(), null);
         } else {
             appendObservationExactLocation(sql, args, levelId, exactPositions);
@@ -450,9 +459,9 @@ public final class UnifiedEvidenceQueryService {
                     }
                     Long sourceGroupId = nullableLong(rs, "source_group_id");
                     String rowLevel = rs.getString("level_id");
-                    Double rowX = nullableDouble(rs, "x");
-                    Double rowY = nullableDouble(rs, "y");
-                    Double rowZ = nullableDouble(rs, "z");
+                    Double rowX = knownPlace(rs, "x");
+                    Double rowY = knownPlace(rs, "y");
+                    Double rowZ = knownPlace(rs, "z");
                     if (exactPositions != null && !matchesAny(exactPositions,
                             levelId, rs.getString("origin_level_id"), nullableDouble(rs, "origin_x"),
                             nullableDouble(rs, "origin_y"), nullableDouble(rs, "origin_z"))) {
@@ -485,7 +494,8 @@ public final class UnifiedEvidenceQueryService {
                 SELECT t.id, t.transformation_type, t.quantity, t.timestamp_ms, t.details,
                        t.ingest_event_uuid,
                        p.id AS player_node_id, p.node_type AS player_node_type,
-                       p.level_id, p.x, p.y, p.z, p.custom_label AS player_name,
+                       %s AS level_id, %s AS x, %s AS y, %s AS z, %s AS place_known,
+                       p.custom_label AS player_name,
                        p.owner_uuid AS player_uuid,
                        source_fp.item_id AS source_item, result_fp.item_id AS result_item,
                        source_fp.component_index_state AS source_component_index_state,
@@ -495,7 +505,8 @@ public final class UnifiedEvidenceQueryService {
                 LEFT JOIN ig_item_fingerprints source_fp ON source_fp.id = t.source_fingerprint_id
                 LEFT JOIN ig_item_fingerprints result_fp ON result_fp.id = t.result_fingerprint_id
                 WHERE 1 = 1
-                """);
+                """.formatted(TRANSFORMATION_LEVEL, TRANSFORMATION_X, TRANSFORMATION_Y, TRANSFORMATION_Z,
+                EventPlace.knownSql("t", "p")));
         List<Object> args = new ArrayList<>();
         appendActionFilter(sql, args, TRANSFORMATION_ACTION, filters.eventTypes(), true);
         appendEvidenceClassFilter(sql, args,
@@ -506,7 +517,8 @@ public final class UnifiedEvidenceQueryService {
                         + "THEN 'UNRESOLVED' ELSE 'OBSERVED' END", filters.evidenceClasses());
         appendUserFilter(sql, args, List.of("p.custom_label"), List.of("p.owner_uuid"), filters.playerNames());
         appendWindow(sql, args, filters.window(), "t.timestamp_ms");
-        appendEvidenceLocation(sql, args, "p.level_id", "p.x", "p.y", "p.z", levelId,
+        appendEvidenceLocation(sql, args, TRANSFORMATION_LEVEL, TRANSFORMATION_X,
+                TRANSFORMATION_Y, TRANSFORMATION_Z, levelId,
                 centerX, centerY, centerZ, filters.radiusBlocks(), exactPositions);
         appendTransformationSubjectFilter(sql, args, filters.includeSubjects(), false);
         appendTransformationSubjectFilter(sql, args, filters.excludeSubjects(), true);
@@ -560,7 +572,7 @@ public final class UnifiedEvidenceQueryService {
                     rows.add(new UnifiedEvidenceDetail(
                             "TRANSFORMATION", "transformation#" + rs.getLong("id"),
                             rs.getLong("timestamp_ms"), rs.getString("level_id"),
-                            nullableDouble(rs, "x"), nullableDouble(rs, "y"), nullableDouble(rs, "z"),
+                            knownPlace(rs, "x"), knownPlace(rs, "y"), knownPlace(rs, "z"),
                             firstNonBlank(rs.getString("player_name"), rs.getString("player_uuid")),
                             action, unsupportedType ? null : Integer.valueOf(rs.getInt("quantity")),
                             unsupportedType ? "historical result (unverified)=" + valueOr(resultItem, "(missing)")
@@ -592,8 +604,8 @@ public final class UnifiedEvidenceQueryService {
         StringBuilder sql = new StringBuilder("""
                 SELECT e.id, e.amount, e.time_start, e.time_end, e.confidence, e.explanation,
                        e.competing_observation_ids, e.competing_candidates_truncated,
-                       origin.level_id AS origin_level, origin.x AS origin_x, origin.y AS origin_y,
-                       origin.z AS origin_z, origin.custom_label AS origin_label,
+                       %s AS level_id, %s AS x, %s AS y, %s AS z, %s AS place_known,
+                       origin.custom_label AS origin_label,
                        origin.owner_uuid AS origin_uuid,
                        destination.custom_label AS destination_label,
                        destination.owner_uuid AS destination_uuid,
@@ -601,9 +613,14 @@ public final class UnifiedEvidenceQueryService {
                 FROM ig_inferred_edges e
                 LEFT JOIN ig_nodes origin ON origin.id = e.from_node_id
                 LEFT JOIN ig_nodes destination ON destination.id = e.to_node_id
+                LEFT JOIN ig_nodes ground ON ground.id = (
+                    SELECT MIN(dropped.target_node_id) FROM ig_edge_allocations a
+                    JOIN ig_observations dropped ON dropped.id = a.observation_id
+                    WHERE a.edge_id = e.id AND a.allocation_role = 'SOURCE')
                 LEFT JOIN ig_item_fingerprints f ON f.id = e.fingerprint_id
                 WHERE e.edge_state = 'ACTIVE'
-                """);
+                """.formatted(EDGE_LEVEL, EDGE_X, EDGE_Y, EDGE_Z,
+                EventPlace.knownSql(null, "ground", "origin")));
         List<Object> args = new ArrayList<>();
         appendEvidenceClassFilter(sql, args, "'INFERRED'", filters.evidenceClasses());
         appendUserFilter(sql, args, List.of("origin.custom_label", "destination.custom_label"),
@@ -616,7 +633,7 @@ public final class UnifiedEvidenceQueryService {
             sql.append(" AND e.time_start <= ?");
             args.add(filters.window().untilMs());
         }
-        appendEvidenceLocation(sql, args, "origin.level_id", "origin.x", "origin.y", "origin.z",
+        appendEvidenceLocation(sql, args, EDGE_LEVEL, EDGE_X, EDGE_Y, EDGE_Z,
                 levelId, centerX, centerY, centerZ, filters.radiusBlocks(), exactPositions);
         appendSubjectFilter(sql, args, "f.item_id", filters.includeSubjects(), false);
         appendSubjectFilter(sql, args, "f.item_id", filters.excludeSubjects(), true);
@@ -640,8 +657,8 @@ public final class UnifiedEvidenceQueryService {
                                     ? " component_filter=UNRESOLVED" : "");
                     rows.add(new UnifiedEvidenceDetail(
                             "INFERRED", "edge#" + rs.getLong("id"), rs.getLong("time_start"),
-                            rs.getString("origin_level"), nullableDouble(rs, "origin_x"),
-                            nullableDouble(rs, "origin_y"), nullableDouble(rs, "origin_z"),
+                            rs.getString("level_id"), knownPlace(rs, "x"),
+                            knownPlace(rs, "y"), knownPlace(rs, "z"),
                             firstNonBlank(rs.getString("origin_label"), rs.getString("origin_uuid"),
                                     rs.getString("destination_label"), rs.getString("destination_uuid")),
                             "GROUND_BRIDGE", rs.getInt("amount"), rs.getString("item_id"), detail,
@@ -937,6 +954,11 @@ public final class UnifiedEvidenceQueryService {
                 statement.setString(i + 1, String.valueOf(value));
             }
         }
+    }
+
+    /** Null when only a player's first-seen position is stored, see {@link EventPlace}. */
+    private static Double knownPlace(ResultSet rs, String column) throws SQLException {
+        return rs.getInt("place_known") == 0 ? null : nullableDouble(rs, column);
     }
 
     private static Double nullableDouble(ResultSet rs, String column) throws SQLException {

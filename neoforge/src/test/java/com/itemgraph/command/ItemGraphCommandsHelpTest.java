@@ -70,6 +70,16 @@ class ItemGraphCommandsHelpTest {
     }
 
     @Test
+    void itemNamesWithSpacesWorkWithoutQuotes() {
+        assertEquals(new ItemGraphCommands.ItemWords("Old Reliable", 10, null),
+                ItemGraphCommands.ItemWords.parse("Old Reliable"));
+        assertEquals(new ItemGraphCommands.ItemWords("Old Reliable", 50, null),
+                ItemGraphCommands.ItemWords.parse("Old Reliable 50"));
+        assertEquals(new ItemGraphCommands.ItemWords("minecraft:bread", 50, 120L),
+                ItemGraphCommands.ItemWords.parse("minecraft:bread 50 120 "));
+    }
+
+    @Test
     void statusPutsAnActionBeforeDiagnosticsWithoutTreatingCountersAsHealthScores() {
         assertTrue(ItemGraphCommands.statusActionLine(
                 com.itemgraph.ingest.InternalObservationService.CaptureState.RECOVERY_BLOCKED,
@@ -79,7 +89,7 @@ class ItemGraphCommandsHelpTest {
                 false, 0, false, false).contains("Check database settings and logs"));
         assertTrue(ItemGraphCommands.statusActionLine(
                 com.itemgraph.ingest.InternalObservationService.CaptureState.ACTIVE,
-                true, 0, false, false).contains("confirm capture was active"));
+                true, 0, false, false).contains("Recording is on"));
         assertTrue(ItemGraphCommands.statusActionLine(
                 com.itemgraph.ingest.InternalObservationService.CaptureState.DISABLED_BY_CONFIG,
                 false, 5, true, true).contains("Native capture is off"));

@@ -51,7 +51,7 @@ class ItemGraphStatusSecurityTest {
                     .contains("failed correlation pass"));
             String active = ItemGraphCommands.statusActionLine(InternalObservationService.CaptureState.ACTIVE,
                     true, 0, false, false);
-            assertTrue(active.contains("confirm capture was active"));
+            assertTrue(active.contains("Recording is on"));
             assertFalse(active.contains("healthy"), "status must not invent an unmeasured health score");
             assertTrue(List.of(
                             ItemGraphCommands.statusActionLine(InternalObservationService.CaptureState.ACTIVE, false, 0, false, false),
@@ -85,7 +85,7 @@ class ItemGraphStatusSecurityTest {
                         () -> locale + " is missing status action translations: " + missing);
                 String action = ItemGraphCommands.statusActionLine(
                         InternalObservationService.CaptureState.ACTIVE, true, 0, false, false);
-                assertFalse(action.contains("No stop reported"),
+                assertFalse(action.contains("Recording is on"),
                         () -> locale + " unexpectedly fell back to English: " + action);
             }
         } finally {

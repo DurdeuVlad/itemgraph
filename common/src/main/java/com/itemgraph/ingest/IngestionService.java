@@ -475,8 +475,9 @@ public class IngestionService {
                 String insertObsSql = """
                     INSERT OR IGNORE INTO ig_observations (
                         source_type, source_event_id, timestamp_ms, node_id, target_node_id,
-                        fingerprint_id, action_type, amount, raw_data, item_entity_uuid
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        fingerprint_id, action_type, amount, raw_data, item_entity_uuid,
+                        event_level_id, event_x, event_y, event_z
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
 
                 try (PreparedStatement pstmt = igConn.prepareStatement(insertObsSql)) {
@@ -488,6 +489,10 @@ public class IngestionService {
                             FlowEndpoints endpoints = isContainerTable
                                     ? resolveContainerEndpoints(igConn, event, actionType)
                                     : resolveItemEndpoints(igConn, event, actionType);
+
+                            // The container or ground endpoint already holds the place.
+                            boolean placed = isContainerTable
+                                    || List.of("DROP_ITEM", "THROW_ITEM", "SHOOT_ITEM", "PICKUP_ITEM").contains(actionType);
 
                             pstmt.setString(1, SOURCE_TYPE_GRIEFLOGGER);
                             pstmt.setLong(2, sourceEventId);
@@ -513,6 +518,8 @@ public class IngestionService {
                                         event.levelName(), (int) Math.floor(event.x()), (int) Math.floor(event.y()), (int) Math.floor(event.z()),
                                         event.materialName(), event.timestampMs());
                             }
+                            NodeManager.bindEventPlace(pstmt, 11, !placed, event.levelName(),
+                                    event.x(), event.y(), event.z());
                             if (entityUuid != null) {
                                 pstmt.setString(10, entityUuid.toString());
                             } else {

@@ -399,8 +399,11 @@ public final class QueryFormatter {
                         ? t("trace.capped_from", " (capped from {0})", result.requestedLimit()) : ""));
 
         if (result.hops().isEmpty()) {
-            lines.add("  " + t("trace.empty", "No observed, inferred, ambiguous, or unresolved evidence recorded for {0} in that window.",
+            lines.add("  " + t("trace.empty", "No movement is recorded for {0} in that window.",
                     result.fingerprint() != null ? t("trace.this_fingerprint", "this fingerprint") : result.targetDescription()));
+            if (result.fingerprint() != null) {
+                lines.add("  " + t("trace.loot_left_out", "Loot nobody is known to have caused (explosions, mob farms) is not part of a trail: /ig lookup action.loot_generation"));
+            }
             addCleanupNote(lines);
             return lines;
         }
@@ -417,8 +420,11 @@ public final class QueryFormatter {
 
         lines.add(traceCounts(result));
         if (result.truncated()) {
-            lines.add("  " + t("trace.truncated", "Only the newest {0} steps are shown. For older ones, add a higher limit (max {1}) or open /ig gui.",
-                    result.appliedLimit(), QueryLimits.getConfiguredMaxPageSize()));
+            lines.add("  " + (result.appliedLimit() >= QueryLimits.getConfiguredMaxPageSize()
+                    ? t("trace.truncated_at_max", "Only the newest {0} steps are shown. Open /ig gui to page through older ones.",
+                            result.appliedLimit())
+                    : t("trace.truncated", "Only the newest {0} steps are shown. For older ones, add a higher limit (max {1}) or open /ig gui.",
+                            result.appliedLimit(), QueryLimits.getConfiguredMaxPageSize())));
         }
         lines.add(traceLegend(result));
         addCleanupNote(lines);

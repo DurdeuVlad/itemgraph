@@ -208,7 +208,7 @@ class QueryFormatterTest {
         TraceResult result = new TraceResult("item #1", null, List.of(), window, 50, 50, false);
 
         List<String> lines = QueryFormatter.formatTrace(result);
-        assertTrue(lines.stream().anyMatch(l -> l.contains("No observed, inferred, ambiguous, or unresolved evidence recorded")));
+        assertTrue(lines.stream().anyMatch(l -> l.contains("No movement is recorded")));
     }
 
     @Test

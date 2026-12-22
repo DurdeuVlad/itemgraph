@@ -20,13 +20,19 @@ import java.util.Locale;
 final class ChatSummary {
     private ChatSummary() {}
 
+    private static final String NO_ITEM = com.itemgraph.audit.TransformationEvidence.NON_ITEM_ENDPOINT.itemId();
     private static final java.util.regex.Pattern CHANGE = java.util.regex.Pattern.compile(
             "^\\[TRANSFORMATION (\\S+) (<-|->) ");
 
     static String of(TraceHop hop, boolean showItem, long nowMs) {
         var change = CHANGE.matcher(hop.detail() == null ? "" : hop.detail());
         if (hop.source() == TraceHop.Source.TRANSFORMATION && change.find()) {
-            // The hop carries the item on the other side of the change.
+            // The hop carries the item on the other side of the change. Loot and the like have none.
+            if (hop.item() != null && NO_ITEM.equals(hop.item().itemId())) {
+                return text("chat.changed", "{0}: {1}, {2} {3}x{4}", ago(hop.timestampMs(), nowMs),
+                        place(hop.origin()), action(change.group(1)), String.valueOf(hop.amount()),
+                        tag(hop.evidenceClass(), null));
+            }
             return change.group(2).equals("<-")
                     ? text("chat.changed_from", "{0}: {1}, {2} from {3}x {4}{5}", ago(hop.timestampMs(), nowMs),
                             place(hop.origin()), action(change.group(1)), String.valueOf(hop.amount()),
@@ -94,9 +100,9 @@ final class ChatSummary {
         String where = x == null || y == null || z == null ? ""
                 : " " + text("chat.at", "at {0} {1} {2}", block(x), block(y), block(z));
         return text("chat.lookup_row", "{0}: {1}{2}{3}{4}{5}", ago(timestampMs, nowMs),
-                (actor == null || actor.isBlank() || actor.startsWith("unknown holder (") // The tag already says so.
+                (actor == null || actor.isBlank() || actor.equals("unknown") || actor.startsWith("unknown holder (") // The tag already says so.
                         ? "" : clean(actor) + ", ") + action(action), quantity,
-                subject == null || subject.isBlank() ? "" : " " + clean(shortId(subject)), where, tag);
+                subject == null || subject.isBlank() ? "" : " " + clean(change(subject)), where, tag);
     }
 
     /** {@code REMOVE_ITEM} reads as {@code remove item}; IDs stay recognisable for filters. */
@@ -149,6 +155,12 @@ final class ChatSummary {
             case "UNRESOLVED" -> " " + text("chat.unresolved", "[partly unknown]");
             default -> " [" + action(evidenceClass) + "]";
         };
+    }
+
+    /** {@code minecraft:oak_log -> minecraft:oak_planks} without prefixes and without an empty side. */
+    private static String change(String subject) {
+        return java.util.Arrays.stream(subject.split(" -> ")).filter(side -> !side.equals(NO_ITEM))
+                .map(ChatSummary::shortId).collect(java.util.stream.Collectors.joining(" -> "));
     }
 
     private static String shortId(String id) {
