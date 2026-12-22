@@ -66,6 +66,17 @@ public record AuditLookupFilters(
     }
 
     /** Parses one or more bounded whitespace-separated lookup filter tokens. */
+    /**
+     * Adds the radius an interactive lookup uses when none was typed: the surroundings of the player,
+     * or as far as allowed when the lookup names a user, who may have been anywhere.
+     */
+    public static String withDefaultRadius(String expression) {
+        String padded = " " + expression.toLowerCase(java.util.Locale.ROOT);
+        if (padded.contains(" radius.") || padded.contains(" r.")) return expression;
+        boolean namesUser = padded.contains(" user.") || padded.contains(" u.");
+        return "radius." + (namesUser ? 1_024 : 10) + " " + expression;
+    }
+
     public static AuditLookupFilters parse(String expression, long nowMs) {
         if (expression == null || expression.isBlank()) {
             throw new IllegalArgumentException("at least one filter is required");

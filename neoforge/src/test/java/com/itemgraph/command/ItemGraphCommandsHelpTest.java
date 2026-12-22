@@ -55,7 +55,7 @@ class ItemGraphCommandsHelpTest {
         assertTrue(statusHelp.contains("RUNNING means the worker started, not database health or capture success"));
         assertTrue(statusHelp.contains("ACTION reports DB/capture state and a safe next step when known"));
         assertTrue(statusHelp.contains("No reported stop still does not prove event coverage"));
-        assertTrue(statusHelp.contains("DIAGNOSTIC counters follow; they do not form a health score"));
+        assertTrue(statusHelp.contains("DIAGNOSTIC counters do not form a health score"));
         assertTrue(statusHelp.contains("facts, not calibrated health thresholds"));
         assertTrue(statusHelp.contains("units, reset windows, and recovery next steps"));
     }
@@ -103,12 +103,11 @@ class ItemGraphCommandsHelpTest {
     @Test
     void commandOverviewFitsNarrowMinecraftChatAndRoutesByTask() {
         List<String> overview = CommandHelp.overviewLines();
-        assertTrue(overview.getFirst().contains("/ig trace item"),
+        assertTrue(overview.getFirst().contains("/ig near"),
                 "the first-time overview must lead with the most common investigation task");
         assertTrue(overview.size() <= 5,
                 "first-time help should fit the existing five-line overview layout");
         assertTrue(String.join(" ", overview).contains("/ig help journeys"));
-        assertTrue(String.join(" ", overview).contains("Required: itemgraph.command"));
         assertTrue(overview.stream().allMatch(line -> line.length() <= 80),
                 "the first-time command overview should not wrap multiple times in narrow chat");
     }
@@ -186,7 +185,7 @@ class ItemGraphCommandsHelpTest {
                 "GUI: player + itemgraph.gui + itemgraph.audit", "Pages:",
                 "Radius needs player", "empty ≠ proof");
         assertJourneyTopic("lookup filters", "itemgraph.command.lookup", "Filters: action, user, include, exclude, time, radius",
-                "Alias: /ig lookup filters", "Player-only: radius", "position/dimension",
+                "Alias: /ig lookup filters", "Player-only: radius", "your position",
                 "From console: /ig lookup near", "Include/exclude are exclusive", "10 default, 100 max",
                 "observation#N -> /ig event N", "Event detail: itemgraph.event + itemgraph.audit",
                 "Protected: itemgraph.audit", "Pages: itemgraph.command.page", "/ig help lookup provenance");
@@ -290,7 +289,10 @@ class ItemGraphCommandsHelpTest {
         try {
             com.itemgraph.i18n.ItemGraphLanguage.setLocale("nl_nl");
             List<String> nl = english.stream().map(com.itemgraph.i18n.ItemGraphLanguage::sourceText).toList();
-            assertEquals(english.get(0), nl.get(0), "Help remains English until this locale has a translation");
+            assertTrue(nl.get(0).contains("Wat is hier gebeurd?"), "The first screen is translated");
+            english = english.subList(CommandHelp.overviewLines().size(), english.size());
+            nl = nl.subList(CommandHelp.overviewLines().size(), nl.size());
+            assertEquals(english.get(0), nl.get(0), "Topic help remains English until this locale has a translation");
             Set<String> nlFallback = com.itemgraph.i18n.ItemGraphLanguage.sourceFallbackInventory("nl_nl");
             assertTrue(nlFallback.containsAll(english),
                     "Every help sentence must be registered as an explicit English fallback");
@@ -300,7 +302,7 @@ class ItemGraphCommandsHelpTest {
             }
             com.itemgraph.i18n.ItemGraphLanguage.setLocale("zh_tw");
             List<String> zh = english.stream().map(com.itemgraph.i18n.ItemGraphLanguage::sourceText).toList();
-            assertEquals(english.get(0), zh.get(0), "Help remains English until this locale has a translation");
+            assertEquals(english.get(0), zh.get(0), "Topic help remains English until this locale has a translation");
             Set<String> zhFallback = com.itemgraph.i18n.ItemGraphLanguage.sourceFallbackInventory("zh_tw");
             assertTrue(zhFallback.containsAll(english),
                     "Every help sentence must be registered as an explicit English fallback");
@@ -573,8 +575,8 @@ class ItemGraphCommandsHelpTest {
         assertTrue(overview.contains("/ig inspect on"));
         assertTrue(overview.contains("/ig event <id>"));
         assertTrue(overview.contains("/ig explain <id>"));
-        assertTrue(overview.contains("/ig help permissions"));
-        assertTrue(overview.contains("itemgraph.command"));
+        assertTrue(overview.contains("/ig near"));
+        assertTrue(overview.contains("/ig trace item"));
         assertTrue(overview.contains("inferred edge"));
         assertTrue(successes.size() <= 5, "first-use help must fit a normal chat view");
         assertFalse(overview.contains("/ig lookup page <page> <eventType>"),
@@ -674,7 +676,7 @@ class ItemGraphCommandsHelpTest {
                 "ItemGraph exposes its two named roots without GriefLogger command aliases");
         CommandNode<CommandSourceStack> root = dispatcher.getRoot().getChild("itemgraph");
         assertNotNull(root);
-        assertEquals(Set.of("help", "status", "audit", "lookup", "ingest", "event", "explain", "page", "trace", "gui", "inspect", "goto", "export", "purge"),
+        assertEquals(Set.of("help", "status", "near", "audit", "lookup", "ingest", "event", "explain", "page", "trace", "gui", "inspect", "goto", "export", "purge"),
                 root.getChildren().stream().map(CommandNode::getName).collect(Collectors.toSet()));
         assertEquals(Set.of("now", "history"), childNames(root, "ingest"));
         assertEquals(Set.of("item", "item-filtered", "player", "container"), childNames(root, "trace"));
@@ -793,8 +795,8 @@ class ItemGraphCommandsHelpTest {
 
     @Test
     void sharedHelpPermissionLineNamesTheRequiredRootNode() {
-        assertTrue(String.join("\n", CommandHelp.overviewLines()).contains("Required: itemgraph.command"),
-                "the primary /ig help screen must name the required root node");
+        assertTrue(String.join("\n", CommandHelp.topicLines("permissions")).contains("itemgraph.command"),
+                "the permission help must name the required root node");
         for (String topic : List.of("event", "explain", "trace", "gui")) {
             assertTrue(String.join("\n", CommandHelp.topicLines(topic)).contains("Every /ig command needs itemgraph.command"),
                     "the /ig help " + topic + " permission recipe must include the root node");
@@ -1308,7 +1310,6 @@ class ItemGraphCommandsHelpTest {
     void malformedLookupFiltersReturnExactFailuresOnBothRootsAndForms() throws Exception {
         CommandDispatcher<CommandSourceStack> dispatcher = dispatcher();
         List<InvalidLookup> invalidLookups = List.of(
-                new InvalidLookup("action.break_block", "radius filter is required"),
                 new InvalidLookup("radius.", "invalid filter 'radius.'; use name.value"),
                 new InvalidLookup("radius.0", "radius must be a positive number"),
                 new InvalidLookup("who.Alex radius.10", "unknown filter 'who'"),
@@ -1335,6 +1336,21 @@ class ItemGraphCommandsHelpTest {
                 }
             }
         }
+    }
+
+    @Test
+    void interactiveLookupsGetASensibleRadius() {
+        assertEquals("radius.10 time.1h", AuditLookupFilters.withDefaultRadius("time.1h"));
+        assertEquals("radius.1024 user.Alex time.1h", AuditLookupFilters.withDefaultRadius("user.Alex time.1h"));
+        assertEquals("time.1h r.20", AuditLookupFilters.withDefaultRadius("time.1h r.20"));
+        assertEquals("radius.5", AuditLookupFilters.withDefaultRadius("radius.5"));
+    }
+
+    @Test
+    void helpLinesPutTheirCommandIntoTheChatBox() {
+        assertEquals("/ig trace item ", ItemGraphCommands.helpLine("[ItemGraph] Where? /ig trace item <name>")
+                .getStyle().getClickEvent().getValue());
+        assertEquals(null, ItemGraphCommands.helpLine("[ItemGraph] No command here").getStyle().getClickEvent());
     }
 
     private record InvalidLookup(String filters, String expectedDetail) { }

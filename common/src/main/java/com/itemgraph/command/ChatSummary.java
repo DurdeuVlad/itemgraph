@@ -43,7 +43,12 @@ final class ChatSummary {
                 ? result.targetDescription() : item(result.fingerprint())));
     }
 
-    static String lookupHeader() {
+    /** @param radius searched blocks around the player, or null when the search was not local */
+    static String lookupHeader(Double radius) {
+        if (radius != null) {
+            return text("chat.lookup_header_near", "[ItemGraph] Within {0} blocks, newest first:",
+                    new java.math.BigDecimal(radius.toString()).stripTrailingZeros().toPlainString());
+        }
         return text("chat.lookup_header", "[ItemGraph] Results (hover here for the full query):");
     }
 

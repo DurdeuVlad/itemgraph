@@ -56,7 +56,7 @@ command itself. The complete command-to-node table is in
 Run:
 
 ```text
-/ig status
+/ig status full
 /ig audit
 ```
 
@@ -64,7 +64,8 @@ Run:
 database/capture problem, or says that no stop was reported while warning that capture
 coverage is still unproven. It then prints configuration and diagnostic counters,
 followed by stored row counts when the database is connected. The action line does not
-assign a health score.
+assign a health score. Players who run plain `/ig status` get only the action line, the
+totals, and the active database; `/ig status full` and the console print everything.
 
 `/ig audit` runs a read-only database integrity and quantity-conservation
 check. Fix a reported database/queue problem before treating an empty search
@@ -172,6 +173,7 @@ parent inheritance.
 | What happened to this item or item type? | `/ig trace item <item-or-name> [limit] [sinceMinutes]` | A time-ordered item-flow trace. Ambiguous fingerprints are shown as candidates. |
 | What item movement involved this player? | `/ig trace player <playerName> [limit] [sinceMinutes]` | Item movements through player inventory endpoints. Duplicate player nodes are shown as candidates. |
 | What item flow touched this container? | `/ig trace container <x> <y> <z> [limit] [sinceMinutes]` | A trace for container nodes at those coordinates. Use `/ig gui container` when dimension disambiguation or visual paging is useful. |
+| What happened right here? | `/ig near`, or `/ig near 20` for a 20-block radius | Player-only; default 5 blocks, maximum 1,024; all event types, newest first. Same permissions as `/ig lookup filters`: `itemgraph.command.lookup` + `itemgraph.audit`. |
 | What blocks, commands, or interactions were recorded nearby? | `/ig lookup near <dimension> <x> <y> <z> <radius> <eventType> [limit] [sinceMinutes]` | Native observed audit events in a bounded cube. |
 | What changed due to an explosion, piston, fluid, fire, Enderman, or falling block? | Use `/ig help lookup world` for event IDs, then run `/ig lookup near <dimension> <x> <y> <z> <radius> <eventType> [limit] [sinceMinutes]`. | World-cause events require `itemgraph.command.lookup` and `itemgraph.audit`. Results distinguish observed block-state changes, no-effect attempts, and incomplete coverage. They do not prove item quantity or a nearby player's action. |
 | What entity kill or accepted projectile spawn was recorded? | `/ig help lookup lifecycle`, then `/ig lookup KILL_ENTITY 50 1440` or `/ig lookup PROJECTILE_SPAWN_ACCEPTED 50 1440` | Both event types require `itemgraph.command.lookup` and `itemgraph.audit` because they expose sensitive coordinates. `THROW_ITEM` and `SHOOT_ITEM` are attempts; an attempt does not prove a projectile spawned or hit. Entity spawn/despawn and projectile impact are not covered. |

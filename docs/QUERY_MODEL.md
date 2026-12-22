@@ -80,6 +80,7 @@ Everything below this heading and above "Not yet implemented" is live.
 /ig lookup page <page> <eventType> [limit] [sinceMinutes]
 /ig lookup action.<value> [user.<value>] [include.<value>] [exclude.<value>] [time.<value>] radius.<value>
 /ig lookup filters <name.value> ... (maximum 12 filters)
+/ig near [blocks]                            # same as /ig lookup filters radius.<blocks>; default 5
 /ig lookup provenance <sourceSha256> <table> <sourceKey> [limit]
 /ig page <page> [session]
 ```
@@ -197,8 +198,8 @@ shows those immutable rows with the replacement break ID and reason.
 
 ### Unified filtered lookup
 
-`/ig lookup filters` resolves the required radius around the issuing player's current
-dimension and position, then dispatches one read-only query on the bounded query worker.
+`/ig lookup filters` resolves the radius around the issuing player's current
+dimension and position (when none is typed: 10 blocks, or 1,024 with a user filter), then dispatches one read-only query on the bounded query worker.
 `UnifiedEvidenceQueryService` reads `ig_audit_events`, `ig_observations`, and
 `ig_item_transformations` with parameterized predicates, fetching at most
 `offset + limit` rows from each source. It merges rows by timestamp descending with a

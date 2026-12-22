@@ -489,7 +489,7 @@ public final class QueryFormatter {
     }
 
     public static String traceNoSuchFingerprint(String query) {
-        return PREFIX + t("error.fingerprint_query_not_found", "No item fingerprint matching '{0}' exists in ig_item_fingerprints.", query);
+        return PREFIX + t("error.fingerprint_query_not_found", "No recorded item matches '{0}'. Check the spelling, or use an item id such as minecraft:bread.", query);
     }
 
     public static String traceNoSuchTarget(String target) {

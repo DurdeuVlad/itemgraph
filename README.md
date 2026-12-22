@@ -129,7 +129,7 @@ forensic review and are excluded from current graph queries.
 ## Verify ItemGraph is working
 
 ```text
-/ig status
+/ig status full
 /ig audit
 ```
 
@@ -157,7 +157,8 @@ Run `/ig help permissions` for the exact access nodes; the full contract is in
 ```text
 /ig help [topic]
 /ig help permissions
-/ig status
+/ig near [blocks]
+/ig status [full]
 /ig audit
 /ig export <filename> <filters>
 /ig export full <filename> <filters>

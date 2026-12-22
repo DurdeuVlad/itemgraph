@@ -298,9 +298,10 @@ public final class QueryDispatcher {
             }
         }
         final ScheduledFuture<?> playerTimeout = scheduledTimeout;
-        if (source.getEntity() instanceof ServerPlayer) {
-            source.sendSuccess(() -> Component.literal(
-                    ItemGraphLanguage.text("query.accepted", "[ItemGraph] Query accepted; results will appear in chat shortly.")), false);
+        if (source.getEntity() instanceof ServerPlayer player) {
+            // Above the hotbar: most results arrive within a second, so a chat line would only be noise.
+            player.displayClientMessage(Component.literal(
+                    ItemGraphLanguage.text("query.accepted", "[ItemGraph] Searching...")), true);
         }
 
         if (server != null && Thread.currentThread() == serverThread && source.getEntity() == null) {

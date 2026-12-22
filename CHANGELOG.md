@@ -22,12 +22,21 @@ beside large modpacks.
 - **Singleplayer on Fabric:** the Fabric version now records singleplayer and LAN worlds
   too, with each world's history in `<world>/itemgraph/`, as NeoForge does since 0.5.0.
 
+- **`/ig near [blocks]`:** shows the latest recorded events around you, within 5 blocks
+  unless you give a number.
+
 ### Changed
 
 - **Short chat results:** players now read one short line per step, such as
   `1m ago: Alice -> ground 0 120 1, 1x`. Hover for the full record and click for the
   evidence. Lines that are not directly observed say `[inferred, confidence 0.9990]`,
   `[ambiguous]`, or `[partly unknown]`. The console still prints full records.
+- **Friendlier first commands:** `/ig` now answers the three usual questions (what happened
+  here, where did an item go, what did a player move). Click a help line to put its command
+  into the chat box. `/ig status` gives players a four-line answer; `/ig status full` and the
+  console show every diagnostic counter.
+- `/ig lookup time.1h` and other filters work without a radius: 10 blocks around you, or
+  1,024 when you name a user. `/ig export` still needs an explicit radius.
 - All `Go to` links of a result share one chat line and show block positions.
 - **Mob spawns and flowing water are no longer recorded by default.** They move no items but
   filled lookups and the database: one test pool of water and lava wrote 12,000 records in

@@ -324,7 +324,7 @@ class QueryFormatterTest {
     void testMiscellaneousQueries() {
         assertEquals("[ItemGraph] Query failed: connection error", QueryFormatter.queryFailed("connection error"));
         assertEquals("[ItemGraph] No item fingerprint #99 exists in ig_item_fingerprints.", QueryFormatter.traceNoSuchFingerprint(99L));
-        assertEquals("[ItemGraph] No item fingerprint matching 'sword' exists in ig_item_fingerprints.", QueryFormatter.traceNoSuchFingerprint("sword"));
+        assertEquals("[ItemGraph] No recorded item matches 'sword'. Check the spelling, or use an item id such as minecraft:bread.", QueryFormatter.traceNoSuchFingerprint("sword"));
         assertEquals("[ItemGraph] No recorded history found for player Alice.", QueryFormatter.traceNoSuchTarget("player Alice"));
 
         FingerprintRef c1 = new FingerprintRef(1, "minecraft:diamond_sword", "Sword1", "h1");

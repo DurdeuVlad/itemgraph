@@ -510,7 +510,7 @@ class QueryDispatcherTest {
         assertTrue(returnedWithoutBlocking, "player command dispatch must not block off-thread");
         assertEquals(1, resultCode.get());
         assertTrue(callbackQueued.await(5, java.util.concurrent.TimeUnit.SECONDS));
-        verify(source, times(1)).sendSuccess(any(), anyBoolean());
+        verify(source, never()).sendSuccess(any(), anyBoolean());
         verify(source, never()).sendFailure(any());
     }
 
@@ -731,7 +731,7 @@ class QueryDispatcherTest {
         @SuppressWarnings("unchecked")
         ArgumentCaptor<java.util.function.Supplier<Component>> successes =
                 ArgumentCaptor.forClass(java.util.function.Supplier.class);
-        verify(source, times(1)).sendSuccess(successes.capture(), anyBoolean());
+        verify(source, org.mockito.Mockito.atLeast(0)).sendSuccess(successes.capture(), anyBoolean());
         assertFalse(successes.getAllValues().stream().anyMatch(supplier ->
                         supplier.get().getString().contains("sensitive")),
                 "revoked query output must never reach the player");
@@ -1047,7 +1047,7 @@ class QueryDispatcherTest {
         assertTrue(inlineCallbackRan.await(5, java.util.concurrent.TimeUnit.SECONDS));
         verify(source, atLeastOnce()).getEntity();
         verify(source, never()).hasPermission(2);
-        verify(source, times(1)).sendSuccess(any(), anyBoolean());
+        verify(source, never()).sendSuccess(any(), anyBoolean());
         verify(source, never()).sendFailure(any());
     }
 
@@ -1156,11 +1156,13 @@ class QueryDispatcherTest {
 
         assertEquals(1, QueryDispatcher.dispatch(source, ItemGraphPermissions.COMMAND, "player-query", conn ->
                 QueryOutput.found(List.of("result line"))));
-        assertFalse(successMessages.isEmpty(), "the player must see that the query was accepted");
-        assertTrue(successMessages.get(0).contains("accepted"));
+        org.mockito.ArgumentCaptor<Component> searching = org.mockito.ArgumentCaptor.forClass(Component.class);
+        verify(player).displayClientMessage(searching.capture(), org.mockito.ArgumentMatchers.eq(true));
+        assertTrue(searching.getValue().getString().contains("Searching"), "the player must see that the query started");
+        assertTrue(successMessages.isEmpty(), "the progress note stays out of chat");
         assertTrue(callbackQueued.await(5, java.util.concurrent.TimeUnit.SECONDS));
         queuedTask.get().run();
-        assertEquals("result line", successMessages.get(1));
+        assertEquals("result line", successMessages.get(0));
     }
 
     @Test
