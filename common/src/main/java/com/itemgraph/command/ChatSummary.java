@@ -49,7 +49,7 @@ final class ChatSummary {
             String blocks = new java.math.BigDecimal(radius.toString()).stripTrailingZeros().toPlainString();
             return withoutChatAndCommands
                     ? text("chat.lookup_header_around",
-                            "[ItemGraph] Within {0} blocks, newest first, without chat and commands:", blocks)
+                            "[ItemGraph] Within {0} blocks, no chat or commands:", blocks)
                     : text("chat.lookup_header_near", "[ItemGraph] Within {0} blocks, newest first:", blocks);
         }
         return text("chat.lookup_header", "[ItemGraph] Results (hover here for the full query):");
