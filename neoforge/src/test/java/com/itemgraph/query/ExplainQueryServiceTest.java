@@ -114,7 +114,7 @@ class ExplainQueryServiceTest extends QueryTestBase {
     @Test
     void testMissingEdgeIsEmptyRatherThanAnException() throws Exception {
         assertTrue(service.findEdge(conn, 4242L).isEmpty());
-        assertTrue(QueryFormatter.explainNotFound(4242L).contains("No inferred edge #4242"));
+        assertTrue(QueryFormatter.explainNotFound(4242L).contains("no inferred edge #4242"));
     }
 
     /**

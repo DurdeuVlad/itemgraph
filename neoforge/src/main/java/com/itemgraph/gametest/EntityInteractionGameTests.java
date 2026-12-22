@@ -77,7 +77,9 @@ public final class EntityInteractionGameTests {
         long bucketAuditWatermark = BucketPickupConformanceFixture.auditWatermark();
 
         BlockPos interactionChest = helper.absolutePos(new BlockPos(12, 1, 2));
-        helper.assertTrue(helper.getLevel().setBlock(interactionChest, Blocks.CHEST.defaultBlockState(), 3),
+        // The checks below read the block back: setBlock returns false if a neighbouring test left the same one.
+        helper.getLevel().setBlock(interactionChest, Blocks.CHEST.defaultBlockState(), 3);
+        helper.assertTrue(helper.getLevel().getBlockState(interactionChest).is(Blocks.CHEST),
                 "could not place the chest for the native block interaction replay");
         player.teleportTo(interactionChest.getX() + 0.5, interactionChest.getY(), interactionChest.getZ() + 2.0);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
@@ -87,12 +89,14 @@ public final class EntityInteractionGameTests {
                 player, InteractionHand.MAIN_HAND, interactionChest, chestHit));
 
         BlockPos placementSupport = helper.absolutePos(new BlockPos(14, 1, 2));
-        helper.assertTrue(helper.getLevel().setBlock(placementSupport, Blocks.STONE.defaultBlockState(), 3),
+        helper.getLevel().setBlock(placementSupport, Blocks.STONE.defaultBlockState(), 3);
+        helper.assertTrue(helper.getLevel().getBlockState(placementSupport).is(Blocks.STONE),
                 "could not place the support block for native block placement replay");
         player.teleportTo(placementSupport.getX() + 0.5, placementSupport.getY(), placementSupport.getZ() + 2.0);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_BLOCK));
         BlockPos placedBlock = placementSupport.above();
-        helper.assertTrue(helper.getLevel().setBlock(placedBlock, Blocks.DIAMOND_BLOCK.defaultBlockState(), 3),
+        helper.getLevel().setBlock(placedBlock, Blocks.DIAMOND_BLOCK.defaultBlockState(), 3);
+        helper.assertTrue(helper.getLevel().getBlockState(placedBlock).is(Blocks.DIAMOND_BLOCK),
                 "could not establish the diamond block state for the native placement listener replay");
         helper.assertTrue(helper.getLevel().getBlockState(placedBlock).is(Blocks.DIAMOND_BLOCK),
                 "diamond block state was not present before dispatching the native placement event");
@@ -170,11 +174,14 @@ public final class EntityInteractionGameTests {
         BlockPos waterPos = helper.absolutePos(new BlockPos(6, 1, 2));
         BlockPos emptyResultPos = helper.absolutePos(new BlockPos(7, 1, 2));
         BlockPos alternateFluidPos = helper.absolutePos(new BlockPos(8, 1, 2));
-        helper.assertTrue(helper.getLevel().setBlock(waterPos, Blocks.WATER.defaultBlockState(), 3),
+        helper.getLevel().setBlock(waterPos, Blocks.WATER.defaultBlockState(), 3);
+        helper.assertTrue(helper.getLevel().getBlockState(waterPos).is(Blocks.WATER),
                 "could not place the source water block for the bucket replay");
-        helper.assertTrue(helper.getLevel().setBlock(emptyResultPos, Blocks.WATER.defaultBlockState(), 3),
+        helper.getLevel().setBlock(emptyResultPos, Blocks.WATER.defaultBlockState(), 3);
+        helper.assertTrue(helper.getLevel().getBlockState(emptyResultPos).is(Blocks.WATER),
                 "could not place the source water block for the empty-result guard replay");
-        helper.assertTrue(helper.getLevel().setBlock(alternateFluidPos, Blocks.WATER.defaultBlockState(), 3),
+        helper.getLevel().setBlock(alternateFluidPos, Blocks.WATER.defaultBlockState(), 3);
+        helper.assertTrue(helper.getLevel().getBlockState(alternateFluidPos).is(Blocks.WATER),
                 "could not place the source water block for the alternate bucket-content replay");
         NativeAuditEventListener.recordBucketPickup(fluidPlayer, helper.getLevel(), emptyResultPos,
                 helper.getLevel().getBlockState(emptyResultPos), ItemStack.EMPTY);
@@ -195,7 +202,8 @@ public final class EntityInteractionGameTests {
                 "empty bucket use without a source fluid must not report a successful pickup");
 
         BlockPos containerPos = helper.absolutePos(new BlockPos(10, 1, 2));
-        helper.assertTrue(helper.getLevel().setBlock(containerPos, Blocks.CHEST.defaultBlockState(), 3),
+        helper.getLevel().setBlock(containerPos, Blocks.CHEST.defaultBlockState(), 3);
+        helper.assertTrue(helper.getLevel().getBlockState(containerPos).is(Blocks.CHEST),
                 "could not place the chest for the item movement replay");
         helper.getLevel().getBlockEntity(containerPos, net.minecraft.world.level.block.entity.BlockEntityType.CHEST)
                 .ifPresentOrElse(chest -> {

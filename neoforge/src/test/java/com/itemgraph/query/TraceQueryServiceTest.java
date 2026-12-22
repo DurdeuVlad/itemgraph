@@ -637,7 +637,7 @@ class TraceQueryServiceTest extends QueryTestBase {
         TraceResult result = service.trace(conn, 777L, QueryLimits.DEFAULT_LIMIT, QueryWindow.unbounded());
         assertFalse(result.fingerprint().resolved());
         assertTrue(result.hops().isEmpty());
-        assertTrue(QueryFormatter.traceNoSuchFingerprint(777L).contains("No item fingerprint #777"));
+        assertTrue(QueryFormatter.traceNoSuchFingerprint(777L).contains("no recorded item with number #777"));
     }
 
     @Test
