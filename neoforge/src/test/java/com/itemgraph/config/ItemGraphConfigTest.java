@@ -62,7 +62,7 @@ class ItemGraphConfigTest {
         assertEquals(Boolean.FALSE, ItemGraphConfig.GRIEFLOGGER_INTEGRATION_ENABLED.getDefault());
         assertEquals("database.db", ItemGraphConfig.GRIEFLOGGER_DATABASE_PATH.getDefault());
         assertEquals(300, ItemGraphConfig.GROUND_BRIDGE_MAX_SECONDS.getDefault());
-        assertEquals(10, ItemGraphConfig.MAX_PAGE_SIZE.getDefault());
+        assertEquals(100, ItemGraphConfig.MAX_PAGE_SIZE.getDefault());
         assertEquals(Boolean.TRUE, ItemGraphConfig.SERVER_SIDE_ONLY.getDefault());
         assertEquals("indefinite", ItemGraphConfig.RAW_EVIDENCE_RETENTION.getDefault());
         assertEquals(250, ItemGraphConfig.QUEUE_POLL_INTERVAL_MS.getDefault());
@@ -252,7 +252,7 @@ class ItemGraphConfigTest {
         assertEquals(Boolean.FALSE, config.get(List.of("general", "grieflogger_integration_enabled")));
         assertEquals(Boolean.TRUE, config.get(List.of("general", "grieflogger_auto_migrate")));
         assertEquals(300, config.getInt(List.of("correlation", "ground_bridge_max_seconds")));
-        assertEquals(10, config.getInt(List.of("query", "max_page_size")));
+        assertEquals(100, config.getInt(List.of("query", "max_page_size")));
         assertEquals(Boolean.TRUE, config.get(List.of("operations", "server_side_only")));
         assertEquals("indefinite", config.get(List.of("retention", "raw_evidence")));
         assertEquals(250, config.getInt(List.of("ingestion", "poll_interval_ms")));

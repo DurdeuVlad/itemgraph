@@ -66,11 +66,11 @@ class FabricItemGraphConfigTest {
     }
 
     @Test
-    void defaultsOperationalControlsToTenRowsServerOnlyAndIndefiniteRetention(@TempDir Path tempDir) throws Exception {
+    void defaultsOperationalControlsToHundredRowsServerOnlyAndIndefiniteRetention(@TempDir Path tempDir) throws Exception {
         Path config = tempDir.resolve("config");
         FabricItemGraphConfig loaded = FabricItemGraphConfig.load(tempDir, config);
 
-        assertEquals(10, loaded.operationalSettings().maxPageSize());
+        assertEquals(100, loaded.operationalSettings().maxPageSize());
         assertTrue(loaded.operationalSettings().serverSideOnly());
         assertEquals(250, loaded.operationalSettings().queuePollIntervalMs());
         assertEquals(20, loaded.operationalSettings().queueFrequencyTicks());

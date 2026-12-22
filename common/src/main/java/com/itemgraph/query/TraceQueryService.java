@@ -143,7 +143,8 @@ public final class TraceQueryService {
 
         boolean truncated = hops.size() > applied;
         if (truncated) {
-            hops = new ArrayList<>(hops.subList(0, applied));
+            // Keep the newest steps: they say where the item is now.
+            hops = new ArrayList<>(hops.subList(hops.size() - applied, hops.size()));
         }
 
         return new TraceResult(
@@ -340,7 +341,8 @@ public final class TraceQueryService {
         hops.sort(TraceHop.CHRONOLOGICAL);
         boolean truncated = hops.size() > applied;
         if (truncated) {
-            hops = new ArrayList<>(hops.subList(0, applied));
+            // Keep the newest steps: they say where the item is now.
+            hops = new ArrayList<>(hops.subList(hops.size() - applied, hops.size()));
         }
         return new TraceResult(title, null, hops, window, applied, requestedLimit, truncated);
     }
@@ -578,7 +580,7 @@ public final class TraceQueryService {
 
     private List<TraceHop> loadObservedHops(Connection conn, long fingerprintId, int fetch, QueryWindow window)
             throws SQLException {
-        return loadObservedHops(conn, fingerprintId, fetch, window, null, TracePage.Direction.FORWARD);
+        return loadObservedHops(conn, fingerprintId, fetch, window, null, TracePage.Direction.BACKWARD);
     }
 
     private List<TraceHop> loadObservedHops(Connection conn, long fingerprintId, int fetch,
@@ -625,7 +627,7 @@ public final class TraceQueryService {
 
     private List<TraceHop> loadNodeObservations(Connection conn, long nodeId, int fetch, QueryWindow window)
             throws SQLException {
-        return loadNodeObservations(conn, nodeId, fetch, window, null, TracePage.Direction.FORWARD);
+        return loadNodeObservations(conn, nodeId, fetch, window, null, TracePage.Direction.BACKWARD);
     }
 
     private List<TraceHop> loadNodeObservations(Connection conn, long nodeId, int fetch,
@@ -674,7 +676,7 @@ public final class TraceQueryService {
 
     private List<TraceHop> loadInferredHops(Connection conn, long fingerprintId, int fetch, QueryWindow window)
             throws SQLException {
-        return loadInferredHops(conn, fingerprintId, fetch, window, null, TracePage.Direction.FORWARD);
+        return loadInferredHops(conn, fingerprintId, fetch, window, null, TracePage.Direction.BACKWARD);
     }
 
     private List<TraceHop> loadInferredHops(Connection conn, long fingerprintId, int fetch,
@@ -720,7 +722,7 @@ public final class TraceQueryService {
 
     private List<TraceHop> loadNodeEdges(Connection conn, long nodeId, int fetch, QueryWindow window)
             throws SQLException {
-        return loadNodeEdges(conn, nodeId, fetch, window, null, TracePage.Direction.FORWARD);
+        return loadNodeEdges(conn, nodeId, fetch, window, null, TracePage.Direction.BACKWARD);
     }
 
     private List<TraceHop> loadNodeEdges(Connection conn, long nodeId, int fetch,
@@ -810,7 +812,7 @@ public final class TraceQueryService {
 
     private List<TraceHop> loadTransformations(Connection conn, long fingerprintId, int fetch, QueryWindow window)
             throws SQLException {
-        return loadTransformations(conn, fingerprintId, fetch, window, null, TracePage.Direction.FORWARD);
+        return loadTransformations(conn, fingerprintId, fetch, window, null, TracePage.Direction.BACKWARD);
     }
 
     private List<TraceHop> loadTransformations(Connection conn, long fingerprintId, int fetch,

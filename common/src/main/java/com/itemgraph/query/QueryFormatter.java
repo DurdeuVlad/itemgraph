@@ -417,8 +417,8 @@ public final class QueryFormatter {
 
         lines.add(traceCounts(result));
         if (result.truncated()) {
-            lines.add("  " + t("trace.truncated", "TRUNCATED at {0} hops - more movement matched. Narrow the window or raise the limit (max {1}).",
-                    result.appliedLimit(), QueryLimits.MAX_LIMIT));
+            lines.add("  " + t("trace.truncated", "Only the newest {0} steps are shown. For older ones, add a higher limit (max {1}) or open /ig gui.",
+                    result.appliedLimit(), QueryLimits.getConfiguredMaxPageSize()));
         }
         lines.add(traceLegend(result));
         addCleanupNote(lines);

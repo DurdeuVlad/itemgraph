@@ -308,8 +308,10 @@ packet, or client installation is required.
 
 Reading a timeline page:
 
-- Each page has at most nine rows. A numbered chat companion shows each row's
-  observed/inferred class and shortened safe item identity.
+- The newest step comes first; "Next" goes back in time. Each page has at most nine rows.
+- A numbered chat companion repeats each row in the short form `/ig trace` uses. A line without
+  a tag was directly observed; the others end in `[inferred, confidence ...]`, `[ambiguous]` or
+  `[partly unknown]`.
 - Match a chat-companion number to its menu slot in reading order:
   left-to-right, then top-to-bottom.
 - Hover the menu slot for the full amount, event kind, exact UTC time,

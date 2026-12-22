@@ -130,7 +130,7 @@ GriefLogger/audit rows without a fingerprint link cannot satisfy a rich metadata
 
 `limit` has no upper bound in the command grammar on purpose. An over-large request is
 **capped, not rejected**: an admin chasing an incident gets the first page of real output
-plus an explicit "capped from N" and "TRUNCATED at N" marker, rather than a usage message
+plus an explicit "capped from N" and "Only the newest N steps are shown" marker, rather than a usage message
 and no data. The cap lives in `QueryLimits.clampLimit`, applied before the value reaches
 SQL.
 
@@ -554,8 +554,9 @@ Never dump an unbounded result set.
 
 Implemented:
 
-- page size (`limit`, default 20, hard cap 100 in `QueryLimits`)
-- an explicit `TRUNCATED at N hops - more movement matched.` marker, produced by fetching
+- page size (`limit`, default 10, capped by `query.max_page_size`, at most 100); a trace that has
+  more steps keeps the newest ones, and `/ig gui` pages from the newest step to older ones
+- an explicit `Only the newest N steps are shown.` marker, produced by fetching
   `LIMIT applied + 1` on each side so "there is more" is a fact rather than a guess
 - an explicit `(capped from N)` marker when the request exceeded the ceiling
 - a separate 50-row cap on the `/ig explain` evidence listing, with its own truncation line

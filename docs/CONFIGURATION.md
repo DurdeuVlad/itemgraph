@@ -46,7 +46,7 @@ initialization logs also identify the selected backend.
 
 | ItemGraph setting | NeoForge TOML path | Fabric properties key | Type / default | Accepted values | Reload |
 |---|---|---|---|---|---|
-| Query page cap | `query.max_page_size` | `max_page_size` | integer / `10` | `[1,100]`; applies to command query rows and trace/browser pages, subject to the GUI's separate 45-slot ceiling | Restart |
+| Query page cap | `query.max_page_size` | `max_page_size` | integer / `100` (`10` in configs written before 1.0.0) | `[1,100]`; the most rows a command may ask for with its `[limit]` (10 rows without one); applies to command query rows and trace/browser pages, subject to the GUI's separate 45-slot ceiling | Restart |
 | Server-only operation | `operations.server_side_only` | `server_side_only` | boolean / `true` | `true`; `false` fails startup because client operation is unsupported | Restart |
 | Queue idle poll interval | `ingestion.poll_interval_ms` | `poll_interval_ms` | integer / `250` | `[10,5000]` milliseconds; worker's maximum wait while all three native queues are empty | Restart |
 | Queue flush cadence | `ingestion.queue_frequency_ticks` | `queue_frequency_ticks` | integer / `20` | `[1,100]` server ticks between scheduled evidence flushes; default and range match GriefLogger `queueFrequency` | Restart |
@@ -69,7 +69,7 @@ only in the pinned GriefLogger 26.2 source research, not in ItemGraph's shipped
 locale set. The exact GriefLogger 1.2.10-1.21.1 release fixture has no locale
 inventory, so no exact-release locale compatibility claim is made.
 
-Localization coverage is deliberately partial (recorded scope). All 298 catalog
+Localization coverage is deliberately partial (recorded scope). All 300 catalog
 keys are present and validated in each of `en_us`, `nl_nl`, and `zh_tw`, but the
 nine `source.<sha256>` hover/action-label keys (Evidence, Item, Canonical metadata
 fingerprint, Event, UTC time, Origin, Destination, Previous, Next) and the five-line

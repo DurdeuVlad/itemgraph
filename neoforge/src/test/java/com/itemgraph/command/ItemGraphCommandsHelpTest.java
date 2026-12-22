@@ -906,7 +906,7 @@ class ItemGraphCommandsHelpTest {
         assertTrue(itemHelp.contains("Syntax: /ig trace item <query> [limit] [sinceMinutes]"));
         assertTrue(itemHelp.contains("Unset grants use level 2"));
         assertTrue(itemHelp.contains("asynchronous"));
-        assertTrue(itemHelp.contains("default 20"));
+        assertTrue(itemHelp.contains("default 10"));
         assertTrue(itemHelp.contains("Example:"));
 
         successes.clear();
