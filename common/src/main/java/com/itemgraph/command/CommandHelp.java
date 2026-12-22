@@ -262,7 +262,7 @@ public final class CommandHelp {
         List<String> lookup = List.of(
                 "[ItemGraph] Syntax: /ig lookup <eventType> [limit] [sinceMinutes]",
                 "[ItemGraph] eventType: " + String.join(", ", AuditEventQueryService.EVENT_TYPES) + ".",
-                "[ItemGraph] Results are native OBSERVED evidence from ig_audit_events; limit defaults to 20 and is capped at 100.",
+                "[ItemGraph] Results are native OBSERVED evidence from ig_audit_events; limit defaults to 10 and is capped at 100.",
                 "[ItemGraph] /ig lookup near clamps radius to 1..1024 blocks and requires an exact dimension id.",
                 "[ItemGraph] Pages are 1-based; offsets are capped at 10,000 rows.",
                 "[ItemGraph] Focused help: /ig help lookup admin; /ig help lookup world.",
@@ -322,7 +322,7 @@ public final class CommandHelp {
                 "[ItemGraph] Legacy CRAFT/SMELT is unresolved output-only evidence."));
         topics.put("lookup page", List.of(
                 "[ItemGraph] Syntax: /ig lookup page <page> <eventType> [limit] [sinceMinutes]",
-                "[ItemGraph] page is 1-based; limit defaults to 20 and is capped at 100; sinceMinutes is omitted for all history.",
+                "[ItemGraph] page is 1-based; limit defaults to 10 and is capped at 100; sinceMinutes is omitted for all history.",
                 "[ItemGraph] This directly queries a bounded audit result page; /ig page <page> continues the issuing player's saved lookup session.",
                 "[ItemGraph] Example: /ig lookup page 2 BREAK_BLOCK 50 1440"));
         topics.put("lookup player", List.of(
@@ -390,7 +390,7 @@ public final class CommandHelp {
                 "[ItemGraph] Syntax: /ig trace item <query> [limit] [sinceMinutes]",
                 "[ItemGraph] Syntax: /ig trace player <playerName> [limit] [sinceMinutes]",
                 "[ItemGraph] Syntax: /ig trace container <x> <y> <z> [limit] [sinceMinutes]",
-                "[ItemGraph] limit: default 20, maximum 100. sinceMinutes: positive minutes; omitted means all recorded history.",
+                "[ItemGraph] limit: default 10, maximum 100. sinceMinutes: positive minutes; omitted means all recorded history.",
                 "[ItemGraph] Requires itemgraph.trace and itemgraph.audit; protected-only candidates and inferred edges are hidden by denying the whole query before lookup.",
                 "[ItemGraph] Trace queries are read-only and asynchronous. Output distinguishes OBSERVED rows from inferred edges and preserves ambiguous/UNKNOWN endpoints.",
                 "[ItemGraph] Hover a result row for canonical fingerprint hash, event kind, exact UTC time, and endpoints. Click [Go to ...] to move only yourself; the one-use link rechecks the exact trace permission.",
@@ -398,7 +398,7 @@ public final class CommandHelp {
         topics.put("trace item", List.of(
                 "[ItemGraph] Syntax: /ig trace item <query> [limit] [sinceMinutes]",
                 "[ItemGraph] query: registry ID, custom-name text, numeric fingerprint candidate, or quoted \"id:<fingerprintId>\".",
-                "[ItemGraph] limit: default 20, maximum 100. sinceMinutes: positive minutes; omitted means all history.",
+                "[ItemGraph] limit: default 10, maximum 100. sinceMinutes: positive minutes; omitted means all history.",
                 "[ItemGraph] Ambiguous matches list candidates instead of choosing one. The query is read-only and asynchronous. Example: /ig trace item netherite_boots 20 120"));
         topics.put("trace item filtered", List.of(
                 "[ItemGraph] Syntax: /ig trace item-filtered <query> <metadata/time filters>",
@@ -408,12 +408,12 @@ public final class CommandHelp {
         topics.put("trace player", List.of(
                 "[ItemGraph] Syntax: /ig trace player <playerName> [limit] [sinceMinutes]",
                 "[ItemGraph] playerName: exact stored player label; duplicate stored nodes are listed rather than silently selected.",
-                "[ItemGraph] limit: default 20, maximum 100. sinceMinutes: positive minutes; omitted means all history.",
+                "[ItemGraph] limit: default 10, maximum 100. sinceMinutes: positive minutes; omitted means all history.",
                 "[ItemGraph] The query is read-only and asynchronous. Example: /ig trace player PlayerA 50 60"));
         topics.put("trace container", List.of(
                 "[ItemGraph] Syntax: /ig trace container <x> <y> <z> [limit] [sinceMinutes]",
                 "[ItemGraph] x/y/z: block coordinates. Multiple matching nodes or dimensions are listed rather than silently selected.",
-                "[ItemGraph] limit: default 20, maximum 100. sinceMinutes: positive minutes; omitted means all history.",
+                "[ItemGraph] limit: default 10, maximum 100. sinceMinutes: positive minutes; omitted means all history.",
                 "[ItemGraph] The query is read-only and asynchronous. Example: /ig trace container -39 112 -8 20 120"));
         topics.put("gui", List.of(
                 "[ItemGraph] Syntax: /ig gui item <query> [sinceMinutes]",

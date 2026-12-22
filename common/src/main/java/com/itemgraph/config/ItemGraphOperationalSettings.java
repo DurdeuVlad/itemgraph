@@ -16,7 +16,7 @@ public record ItemGraphOperationalSettings(
         int mergeAutomationSeconds,
         boolean ambientEvents) {
 
-    public static final int DEFAULT_MAX_PAGE_SIZE = 10;
+    public static final int DEFAULT_MAX_PAGE_SIZE = 100;
     public static final int DEFAULT_QUEUE_POLL_INTERVAL_MS = 250;
     public static final int DEFAULT_QUEUE_FREQUENCY_TICKS = 20;
     public static final int DEFAULT_MAX_BATCH_SIZE = 100;

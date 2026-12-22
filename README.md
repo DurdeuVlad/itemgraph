@@ -118,7 +118,7 @@ the [configuration reference](docs/CONFIGURATION.md); the essentials:
 | MySQL/MariaDB instead of SQLite | `database_backend=mysql_mariadb` plus `database_host`, `database_port`, `database_name`, `database_username`, `database_password`, `database_ssl_mode`, `database_connection_timeout_ms` |
 | TLS to MySQL/MariaDB | `database_ssl_mode=verify-full` for production (use `verify-ca` with an explicitly trusted CA); `verify-full`/`verify-ca` are required for MySQL `caching_sha2_password`. `disable` is intended for a server authentication method that does not require RSA key retrieval, keeps database traffic plaintext, and warns when used with a non-loopback host |
 | Optional non-unique lookup indexes | Enabled by default. Set NeoForge `storage.use_indexes=false` or Fabric `use_indexes=false` and restart to drop them; set `true` and restart to recreate. Required unique indexes stay for deduplication; MySQL/MariaDB also retain an index when it alone supports a foreign key |
-| Query page size | Output defaults to ten rows, capped by `query.max_page_size`/`max_page_size` (range 1–100) |
+| Query page size | Output defaults to ten rows; `[limit]` asks for more, up to `query.max_page_size`/`max_page_size` (range 1–100) |
 
 NeoForge's database connection keys are under `general`; the index setting is
 under `storage` in its server TOML. Evidence is kept forever by

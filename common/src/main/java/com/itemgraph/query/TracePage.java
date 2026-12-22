@@ -29,6 +29,12 @@ public record TracePage(
         AMBIGUOUS
     }
 
+    /** The same page with its newest step first; "next" then leads to older steps. */
+    public TracePage newestFirst() {
+        return new TracePage(targetDescription, resolution, fingerprint, targetNode, candidates, nodeCandidates,
+                hops.reversed(), window, pageSize, nextCursor, hasNext, previousCursor, hasPrevious);
+    }
+
     public TracePage {
         Objects.requireNonNull(targetDescription, "targetDescription");
         Objects.requireNonNull(resolution, "resolution");

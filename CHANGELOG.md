@@ -38,6 +38,11 @@ beside large modpacks.
 - `/ig lookup time.1h` and other filters work without a radius: 10 blocks around you, or
   1,024 when you name a user. A lookup that names no action and no user leaves out chat and
   commands and says so; use `action.chat` or `action.command` to see them. `/ig export` still needs an explicit radius.
+- **The newest steps come first when there are too many:** `/ig trace` and `/ig inspect` kept the
+  oldest steps of a long history, so you could not see where an item is now. Traces now keep the
+  newest steps, and the chest-style menu starts at the newest page.
+- A `[limit]` you type now works up to 100 rows. The old default of `query.max_page_size`
+  silently cut it to 10; change that setting in a config written by an earlier version.
 - All `Go to` links of a result share one chat line and show block positions.
 - **Mob spawns and flowing water are no longer recorded by default.** They move no items but
   filled lookups and the database: one test pool of water and lava wrote 12,000 records in

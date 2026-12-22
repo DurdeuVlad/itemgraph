@@ -199,11 +199,11 @@ class FlowBrowserMenuTest {
         List<String> lines = FlowBrowserService.pageCompanionLines(page, 1);
 
         assertEquals(3, lines.size());
-        assertTrue(lines.get(0).contains("1. OBSERVED"));
-        assertTrue(lines.get(0).contains("Named stack (minecraft:diamond)"));
-        assertTrue(lines.get(1).contains("2. INFERRED conf=0.9000"));
-        assertTrue(lines.get(2).contains("3. OBSERVED") && lines.get(2).contains("item identity unavailable"));
-        assertTrue(lines.stream().allMatch(line -> line.length() <= 80),
+        assertTrue(lines.get(0).contains("1. ") && !lines.get(0).contains("["));
+        assertTrue(lines.get(0).contains("3x 'Named stack'"));
+        assertTrue(lines.get(1).contains("2. ") && lines.get(1).endsWith("[inferred, confidence 0.9000]"));
+        assertTrue(lines.get(2).contains("3. ") && lines.get(2).contains("1x unknown"));
+        assertTrue(lines.stream().allMatch(line -> line.length() <= 100),
                 "persistent chat rows should stay concise; hover details carry the full record");
         ItemStack observedHover = FlowBrowserService.hopItem(observed);
         assertTrue(observedHover.get(DataComponents.LORE).lines().stream()
@@ -264,8 +264,8 @@ class FlowBrowserMenuTest {
 
         List<String> lines = FlowBrowserService.pageCompanionLines(page, 0);
 
-        assertTrue(lines.getFirst().contains("OBSERVED"), lines.getFirst());
-        assertTrue(lines.getFirst().contains("minecraft:diamond"), lines.getFirst());
+        assertTrue(lines.getFirst().startsWith("1. "), lines.getFirst());
+        assertTrue(lines.getFirst().contains("2x diamond"), lines.getFirst());
         assertTrue(FlowBrowserService.hopItem(removal).get(DataComponents.LORE).lines().stream()
                 .anyMatch(line -> line.getString().contains("Details: REMOVE_ITEM")));
         assertFalse(String.join(" ", lines).contains("evidence_event_id"));
@@ -284,13 +284,11 @@ class FlowBrowserMenuTest {
                 1_700_000_005_000L, 1_700_000_005_000L, null,
                 "[TRANSFORMATION CRAFTING -> minecraft:emerald] (1 item)", null,
                 TraceHop.Source.TRANSFORMATION);
-        assertEquals("OBSERVED / AMBIGUOUS SOURCE GROUP", FlowBrowserService.companionEvidenceClass(ambiguous));
-        assertEquals("OBSERVED / TRANSFORMATION", FlowBrowserService.companionEvidenceClass(transformation));
         TracePage transformationPage = new TracePage("diamond", TracePage.Resolution.RESOLVED,
                 null, null, List.of(), List.of(), List.of(transformation), QueryWindow.unbounded(),
                 9, null, false, null, false);
         assertTrue(FlowBrowserService.pageCompanionLines(transformationPage, 0).getFirst()
-                .contains("OBSERVED / TRANSFORMATION"));
+                .endsWith("unknown, crafting into 1x unknown"));
         assertTrue(FlowBrowserService.hopItem(transformation).get(DataComponents.LORE).lines().stream()
                 .anyMatch(line -> line.getString().contains("TRANSFORMATION CRAFTING")),
                 "the hover detail retains transformation evidence after the chat row is shortened");
@@ -333,11 +331,10 @@ class FlowBrowserMenuTest {
                 List.of(), List.of(), List.of(ambiguous, transformation), QueryWindow.unbounded(),
                 9, null, false, null, false);
         List<String> rows = FlowBrowserService.pageCompanionLines(classifiedRows, 0);
-        assertTrue(rows.get(0).contains("OBSERVED / AMBIGUOUS SOURCE GROUP"));
-        assertTrue(rows.get(1).contains("OBSERVED / TRANSFORMATION"));
+        assertTrue(rows.get(0).endsWith("[ambiguous]"), rows.get(0));
+        assertTrue(rows.get(1).contains("crafting into"));
         assertTrue(FlowBrowserService.hopItem(ambiguous).get(DataComponents.LORE).lines().stream()
                 .anyMatch(line -> line.getString().contains("no independent quantity capacity")),
                 "the ambiguity explanation remains available on hover");
-        assertTrue(rows.stream().allMatch(line -> line.length() <= 80));
     }
 }

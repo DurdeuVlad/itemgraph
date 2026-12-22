@@ -59,9 +59,12 @@ public final class FlowBrowserService {
     private record Target(TargetKind kind, String query, List<ItemMetadataPredicate> metadataPredicates,
                           String dimension, int x, int y, int z,
                           Long resolvedId) {
+        /** Loads a page with the newest step first: FORWARD leads to older steps, BACKWARD to newer ones. */
         TracePage load(Connection conn, QueryWindow window, TraceCursor cursor,
-                       TracePage.Direction direction) throws SQLException {
-            return switch (kind) {
+                       TracePage.Direction browsing) throws SQLException {
+            TracePage.Direction direction = browsing == TracePage.Direction.FORWARD
+                    ? TracePage.Direction.BACKWARD : TracePage.Direction.FORWARD;
+            TracePage page = switch (kind) {
                 case ITEM -> resolvedId == null
                         ? TRACE_QUERIES.traceItemPage(conn, query, metadataPredicates,
                                 pageSize(), window, cursor, direction)
@@ -73,6 +76,7 @@ public final class FlowBrowserService {
                         ? TRACE_QUERIES.traceContainerPage(conn, dimension, x, y, z, pageSize(), window, cursor, direction)
                         : TRACE_QUERIES.traceContainerNodePage(conn, resolvedId, pageSize(), window, cursor, direction);
             };
+            return page.newestFirst();
         }
 
         Target forFingerprint(long fingerprintId) {
@@ -316,7 +320,7 @@ public final class FlowBrowserService {
         }
         pageLore.add(page.resolution() == TracePage.Resolution.AMBIGUOUS
                 ? t("browser.candidate_cap", "Candidate list capped at 10 matches.")
-                : t("browser.timeline_page_size", "Up to {0} timeline entries per page.", pageSize()));
+                : t("browser.timeline_page_size", "Newest first, up to {0} entries per page.", pageSize()));
         int shownPage = candidateList ? session.candidatePageIndex + 1 : session.pageIndex + 1;
         String pageTitle = candidateList
                 ? t("browser.candidate_title", "Candidates {0}{1}", shownPage,
@@ -418,30 +422,12 @@ public final class FlowBrowserService {
         } else if (page.hops().isEmpty()) {
             lines.add(pagePrefix + t("browser.empty", "UNRESOLVED: no observed or inferred movement was recorded in this window."));
         } else {
+            long nowMs = System.currentTimeMillis();
             for (int i = 0; i < Math.min(page.pageSize(), page.hops().size()); i++) {
-                TraceHop hop = page.hops().get(i);
-                String evidence = companionEvidenceClass(hop);
-                String rowPrefix = "[ItemGraph] " + (i + 1) + ". " + evidence + ": ";
-                int identityLimit = Math.max(1, Math.min(40, 80 - rowPrefix.length()));
-                lines.add("[ItemGraph] " + t("browser.row", "{0}. {1}: {2}",
-                        i + 1, evidence, safeSummary(safeIdentity(hop.item()), identityLimit)));
+                lines.add(t("browser.row", "{0}. {1}", i + 1, ChatSummary.of(page.hops().get(i), true, nowMs)));
             }
         }
         return List.copyOf(lines);
-    }
-
-    static String companionEvidenceClass(TraceHop hop) {
-        if (hop.source() == TraceHop.Source.TRANSFORMATION) return "OBSERVED / TRANSFORMATION";
-        if (hop.kind() == TraceHop.Kind.INFERRED) {
-            return "INFERRED conf=" + QueryFormatter.formatConfidence(hop.confidence());
-        }
-        if (hop.evidenceClass() == EventTaxonomy.EvidenceClass.UNRESOLVED) return "UNRESOLVED";
-        return isAmbiguousSourceGroup(hop) ? "OBSERVED / AMBIGUOUS SOURCE GROUP" : "OBSERVED";
-    }
-
-    private static boolean isAmbiguousSourceGroup(TraceHop hop) {
-        return hop.kind() == TraceHop.Kind.OBSERVED && hop.detail() != null
-                && hop.detail().contains("[source group ambiguous #");
     }
 
     private static void sendPageCompanion(ServerPlayer player, TracePage page, int pageIndex) {
@@ -502,8 +488,12 @@ public final class FlowBrowserService {
                     session.candidatePageIndex--;
                     showPage(player, session);
                 } else if (session.page != null && session.page.hasPrevious() && !session.loading) {
-                    loadPage(player.createCommandSourceStack(), session, session.page.previousCursor(),
-                            TracePage.Direction.BACKWARD, session.pageIndex - 1);
+                    if (session.pageIndex <= 1) { // The first page is always the newest, also if more was recorded meanwhile.
+                        loadPage(player.createCommandSourceStack(), session, null, TracePage.Direction.FORWARD, 0);
+                    } else {
+                        loadPage(player.createCommandSourceStack(), session, session.page.previousCursor(),
+                                TracePage.Direction.BACKWARD, session.pageIndex - 1);
+                    }
                 }
             }
             case NEXT_PAGE -> {

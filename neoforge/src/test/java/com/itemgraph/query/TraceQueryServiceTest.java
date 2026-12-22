@@ -684,7 +684,7 @@ class TraceQueryServiceTest extends QueryTestBase {
 
         String out = String.join("\n", QueryFormatter.formatTrace(result));
         assertTrue(out.contains("capped from " + (QueryLimits.MAX_LIMIT * 10)), out);
-        assertTrue(out.contains("TRUNCATED at " + QueryLimits.MAX_LIMIT), out);
+        assertTrue(out.contains("Only the newest " + QueryLimits.MAX_LIMIT), out);
     }
 
     /** {@link QueryLimits#clampLimit(int)} is the single place the ceiling is applied. */
@@ -701,12 +701,12 @@ class TraceQueryServiceTest extends QueryTestBase {
     }
 
     /**
-     * Truncation must report the earliest hops, not an arbitrary subset: both sides are
-     * queried with {@code LIMIT applied + 1} and ordered ascending, so the first
-     * {@code applied} of the merge really are the earliest overall.
+     * Truncation must keep the newest hops, which say where the item is now: both sides are
+     * queried with {@code LIMIT applied + 1} and ordered descending, so the last
+     * {@code applied} of the merge really are the newest overall.
      */
     @Test
-    void testTruncationKeepsTheEarliestHopsAcrossBothSources() throws Exception {
+    void testTruncationKeepsTheNewestHopsAcrossBothSources() throws Exception {
         long playerA = insertPlayerNode("AlphaA");
         long playerB = insertPlayerNode("BetaB");
         long ground = insertGroundNode(20, 64, 20);
@@ -716,17 +716,48 @@ class TraceQueryServiceTest extends QueryTestBase {
         long obs1 = insertObservation(base, playerA, ground, fp, "DROP_ITEM", 1);
         long edge1 = insertEdge(playerA, playerB, fp, 1, base + 1_000, base + 2_000, 0.9, "early bridge");
         long obs2 = insertObservation(base + 3_000, ground, playerB, fp, "PICKUP_ITEM", 1);
-        insertEdge(playerA, playerB, fp, 1, base + 4_000, base + 5_000, 0.9, "late bridge");
-        insertObservation(base + 6_000, playerB, ground, fp, "DROP_ITEM", 1);
+        long edge2 = insertEdge(playerA, playerB, fp, 1, base + 4_000, base + 5_000, 0.9, "late bridge");
+        long obs3 = insertObservation(base + 6_000, playerB, ground, fp, "DROP_ITEM", 1);
 
         TraceResult result = service.trace(conn, fp, 3, QueryWindow.unbounded());
 
         assertEquals(3, result.appliedLimit());
         assertFalse(result.limitWasCapped(), "3 is below the ceiling, so nothing was capped");
         assertTrue(result.truncated());
-        assertEquals(List.of(obs1, edge1, obs2), refIds(result));
+        assertEquals(List.of(obs2, edge2, obs3), refIds(result), "oldest first, but only the newest three");
         assertEquals(2, result.observedCount());
         assertEquals(1, result.inferredCount());
+    }
+
+    /** The chest menu starts at the newest step and "next" walks back in time, without gaps or repeats. */
+    @Test
+    void newestFirstPagesWalkBackThroughTheWholeHistory() throws Exception {
+        long player = insertPlayerNode("AlphaA");
+        long ground = insertGroundNode(20, 64, 20);
+        long fp = insertFingerprint("minecraft:diamond", "hash-diamond");
+        List<Long> newestFirst = new java.util.ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            newestFirst.add(0, insertObservation(now - 10_000 + i * 1_000, player, ground, fp, "DROP_ITEM", 1));
+        }
+
+        TracePage first = service.traceFingerprintPage(conn, fp, 2, QueryWindow.unbounded(),
+                null, TracePage.Direction.BACKWARD).newestFirst();
+        TracePage second = service.traceFingerprintPage(conn, fp, 2, QueryWindow.unbounded(),
+                first.nextCursor(), TracePage.Direction.BACKWARD).newestFirst();
+        TracePage last = service.traceFingerprintPage(conn, fp, 2, QueryWindow.unbounded(),
+                second.nextCursor(), TracePage.Direction.BACKWARD).newestFirst();
+        TracePage back = service.traceFingerprintPage(conn, fp, 2, QueryWindow.unbounded(),
+                last.previousCursor(), TracePage.Direction.FORWARD).newestFirst();
+
+        assertEquals(newestFirst.subList(0, 2), first.hops().stream().map(TraceHop::refId).toList());
+        assertFalse(first.hasPrevious());
+        assertTrue(first.hasNext());
+        assertEquals(newestFirst.subList(2, 4), second.hops().stream().map(TraceHop::refId).toList());
+        assertEquals(newestFirst.subList(4, 5), last.hops().stream().map(TraceHop::refId).toList());
+        assertFalse(last.hasNext());
+        assertEquals(newestFirst.subList(2, 4), back.hops().stream().map(TraceHop::refId).toList());
+        assertTrue(back.hasPrevious());
+        assertTrue(back.hasNext());
     }
 
     /** Exactly as many hops as the limit is a complete answer, not a truncated one. */
@@ -742,7 +773,7 @@ class TraceQueryServiceTest extends QueryTestBase {
         TraceResult result = service.trace(conn, fp, 2, QueryWindow.unbounded());
         assertEquals(2, result.hops().size());
         assertFalse(result.truncated());
-        assertFalse(String.join("\n", QueryFormatter.formatTrace(result)).contains("TRUNCATED"));
+        assertFalse(String.join("\n", QueryFormatter.formatTrace(result)).contains("Only the newest"));
     }
 
     // ------------------------------------------------------------------

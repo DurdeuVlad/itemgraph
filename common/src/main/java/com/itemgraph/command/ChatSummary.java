@@ -20,11 +20,27 @@ import java.util.Locale;
 final class ChatSummary {
     private ChatSummary() {}
 
+    private static final java.util.regex.Pattern CHANGE = java.util.regex.Pattern.compile(
+            "^\\[TRANSFORMATION (\\S+) (<-|->) ");
+
     static String of(TraceHop hop, boolean showItem, long nowMs) {
+        var change = CHANGE.matcher(hop.detail() == null ? "" : hop.detail());
+        if (hop.source() == TraceHop.Source.TRANSFORMATION && change.find()) {
+            // The hop carries the item on the other side of the change.
+            return change.group(2).equals("<-")
+                    ? text("chat.changed_from", "{0}: {1}, {2} from {3}x {4}{5}", ago(hop.timestampMs(), nowMs),
+                            place(hop.origin()), action(change.group(1)), String.valueOf(hop.amount()),
+                            item(hop.item()), tag(hop.evidenceClass(), null))
+                    : text("chat.changed_into", "{0}: {1}, {2} into {3}x {4}{5}", ago(hop.timestampMs(), nowMs),
+                            place(hop.origin()), action(change.group(1)), String.valueOf(hop.amount()),
+                            item(hop.item()), tag(hop.evidenceClass(), null));
+        }
         String item = showItem ? " " + item(hop.item()) : "";
         return text("chat.trace_row", "{0}: {1} -> {2}, {3}x{4}{5}", ago(hop.timestampMs(), nowMs),
                 place(hop.origin()), place(hop.destination()), String.valueOf(hop.amount()), item,
-                tag(hop.evidenceClass(), hop.kind() == TraceHop.Kind.INFERRED ? hop.confidence() : null));
+                hop.kind() == TraceHop.Kind.OBSERVED && hop.detail() != null
+                        && hop.detail().contains("[source group ambiguous #") ? tag("AMBIGUOUS")
+                        : tag(hop.evidenceClass(), hop.kind() == TraceHop.Kind.INFERRED ? hop.confidence() : null));
     }
 
     static String of(UnifiedEvidenceDetail row, long nowMs) {

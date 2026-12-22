@@ -284,7 +284,7 @@ class QueryFormatterTest {
         assertTrue(QueryFormatter.formatHop(unscored).contains("[INFERRED conf=(not recorded)]"));
         assertTrue(lines.stream().anyMatch(l -> l.contains("Use /ig event <id> only for observation# IDs")));
         assertTrue(lines.stream().anyMatch(l -> l.contains("/ig gui item \"id:1\"")));
-        assertTrue(lines.stream().anyMatch(l -> l.contains("TRUNCATED at 50 hops")));
+        assertTrue(lines.stream().anyMatch(l -> l.contains("Only the newest 50 steps")));
     }
 
     @Test
