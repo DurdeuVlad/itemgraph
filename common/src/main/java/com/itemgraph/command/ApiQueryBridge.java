@@ -296,14 +296,16 @@ public final class ApiQueryBridge {
     }
 
     private static NodeRef node(ResultSet rs) throws SQLException {
+        // A player's stored coordinates are only where that player was first seen.
+        boolean placed = !"PLAYER".equals(rs.getString("node_type"));
         return new NodeRef(
                 rs.getLong("id"),
                 rs.getString("node_type"),
                 rs.getString("custom_label"),
                 rs.getString("level_id"),
-                nullableDouble(rs, "x"),
-                nullableDouble(rs, "y"),
-                nullableDouble(rs, "z"),
+                placed ? nullableDouble(rs, "x") : null,
+                placed ? nullableDouble(rs, "y") : null,
+                placed ? nullableDouble(rs, "z") : null,
                 rs.getString("owner_uuid"),
                 rs.getString("external_key"));
     }

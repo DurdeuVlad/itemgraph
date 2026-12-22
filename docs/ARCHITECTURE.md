@@ -185,6 +185,8 @@ target_node_id = DESTINATION  (where the item went TO)
 This is ItemGraph's modeling decision, not something GriefLogger states. GriefLogger's `items` table is player-centric — every row records an action a player performed, naming only the player. Recording that literally (origin = player, destination = unset, for every action) loses direction entirely: a drop and the pickup that recovers the same stack would share no node, leaving correlation nothing to join on.
 
 The implemented node types are `PLAYER`, `CONTAINER`, `GROUND`, `ARMOR_STAND`, and `UNKNOWN` (`com.itemgraph.graph.NodeType`), resolved to stable identities by `com.itemgraph.graph.NodeManager`.
+
+A `PLAYER` node keeps the coordinates where that player was first seen, so no query may use them as the place of an event. The place of an event is, in this order (`com.itemgraph.query.EventPlace`): the `event_level_id`, `event_x`, `event_y`, `event_z` columns (schema 25, written to `ig_observations` when no endpoint has a position, and always to `ig_item_transformations`), then the position of a container, ground or armor stand endpoint. An inferred ground bridge is placed where the item was dropped. Rows from before schema 25 that have neither stay findable by the old position but are shown without a place.
 The endpoint table below applies to quantity rows imported from GriefLogger's
 `items` and `containers` tables. Native projectile spawn callbacks are stored in
 `ig_audit_events` and make no origin, destination, or quantity claim:

@@ -858,6 +858,10 @@ public final class TraceQueryService {
                     .append(String.join(",", java.util.Collections.nCopies(traceableTransformations.size(), "?")))
                     .append(")");
         }
+        // Loot nobody is known to have caused (explosions, mob farms) says nothing about where an item
+        // went, and thousands of such rows would push the real movements out of a trace.
+        sql.append(" AND NOT (UPPER(t.transformation_type) = 'LOOT_GENERATION'")
+                .append(" AND p.owner_uuid IS NULL)");
         if (window.sinceMs() != null) {
             sql.append(" AND t.timestamp_ms >= ?");
         }

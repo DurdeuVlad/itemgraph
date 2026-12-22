@@ -117,6 +117,43 @@ class InternalObservationServiceTest {
     }
 
     @Test
+    void eventsArePlacedWhereTheyHappenedNotWhereThePlayerFirstJoined() throws Exception {
+        initializeTopologyDatabase();
+        String level = "minecraft:overworld";
+        long now = System.currentTimeMillis();
+        // The first record fixes the player's node at spawn; everything after it happens far away.
+        persistTransformation(new InternalTransformation(now - 5_000, "CRAFT", PLAYER_UUID, "Alex", level,
+                0, 64, 0, DIAMOND, DIAMOND, 1, "{}"));
+        persist(new InternalObservation(now - 4_000, "ADD_ITEM", PLAYER_UUID, "Alex", level, 602.5, 120, 602.5,
+                        level, 602.0, 120.0, 600.0, "CONTAINER", DIAMOND, 20, null),
+                new InternalObservation(now - 3_000, "DROP_ITEM", PLAYER_UUID, "Alex", level, 602.5, 120, 602.5,
+                        level, 603.0, 120.0, 602.0, "GROUND", DIAMOND, 3, null),
+                new InternalObservation(now - 2_000, "ADMIN_ITEM_CREATE", PLAYER_UUID, "Alex", level, 602.5, 120, 602.5,
+                        level, null, null, null, "ADMIN_CREATE_PLAYER", DIAMOND, 4, null));
+        persistTransformation(new InternalTransformation(now - 1_000, "CRAFT", PLAYER_UUID, "Alex", level,
+                602.5, 120, 602.5, DIAMOND, DIAMOND, 1, "{}"));
+
+        UnifiedEvidenceQueryService queries = new UnifiedEvidenceQueryService();
+        AuditLookupFilters near = AuditLookupFilters.parse("radius.8", now);
+        List<UnifiedEvidenceDetail> there = queries.findFiltered(conn, near, level, 602, 120, 602, 20, 0);
+        assertEquals(List.of("CRAFT", "ADMIN_ITEM_CREATE", "DROP_ITEM", "ADD_ITEM"),
+                there.stream().map(UnifiedEvidenceDetail::actionType).toList());
+        assertEquals(List.of(602.5, 602.5, 603.0, 602.0), there.stream().map(UnifiedEvidenceDetail::x).toList());
+        List<UnifiedEvidenceDetail> spawn = queries.findFiltered(conn, near, level, 0, 64, 0, 20, 0);
+        assertEquals(1, spawn.size());
+        assertEquals(0.0, spawn.getFirst().x());
+
+        // Records from before schema 25 stay findable, but no longer claim a place they never had.
+        try (Statement statement = conn.createStatement()) {
+            statement.executeUpdate("UPDATE ig_item_transformations SET event_level_id = NULL, "
+                    + "event_x = NULL, event_y = NULL, event_z = NULL");
+        }
+        List<UnifiedEvidenceDetail> old = queries.findFiltered(conn, near, level, 0, 64, 0, 20, 0);
+        assertEquals(2, old.size());
+        assertTrue(old.stream().allMatch(row -> row.x() == null && row.y() == null && row.z() == null));
+    }
+
+    @Test
     void nativeAuditEventsPersistOutsideItemObservationLedger() throws Exception {
         initializeTopologyDatabase();
         persistAudit(new InternalAuditEvent(

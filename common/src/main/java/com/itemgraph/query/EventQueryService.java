@@ -26,7 +26,7 @@ public final class EventQueryService {
     private static final String BY_EVENT_UUID = ObservationQueries.SELECT_FROM + " WHERE o.ingest_event_uuid = ?";
     private static final String TRANSFORMATION_BY_EVENT_UUID = """
             SELECT t.id, t.transformation_type, t.quantity, t.timestamp_ms, t.details,
-                   t.ingest_event_uuid, p.level_id, p.x, p.y, p.z,
+                   t.ingest_event_uuid, %s AS level_id, %s AS x, %s AS y, %s AS z, %s AS place_known,
                    p.custom_label AS player_name, p.owner_uuid AS player_uuid,
                    source_fp.item_id AS source_item, result_fp.item_id AS result_item
             FROM ig_item_transformations t
@@ -34,7 +34,8 @@ public final class EventQueryService {
             LEFT JOIN ig_item_fingerprints source_fp ON source_fp.id = t.source_fingerprint_id
             LEFT JOIN ig_item_fingerprints result_fp ON result_fp.id = t.result_fingerprint_id
             WHERE t.ingest_event_uuid = ?
-            """;
+            """.formatted(EventPlace.sql("level_id", "t", "p"), EventPlace.sql("x", "t", "p"),
+            EventPlace.sql("y", "t", "p"), EventPlace.sql("z", "t", "p"), EventPlace.knownSql("t", "p"));
     private static final String AUDIT_BY_EVENT_UUID = """
             SELECT a.id, a.event_type, a.timestamp_ms, a.player_uuid, a.player_name,
                    a.level_id, a.x, a.y, a.z, a.subject_id, a.detail, a.raw_data
@@ -96,10 +97,12 @@ public final class EventQueryService {
                             + "source=" + sourceItem + " result=" + resultItem;
                     item = sourceItem + " -> " + resultItem;
                 }
+                boolean placed = rs.getInt("place_known") != 0;
                 return Optional.of(new UnifiedEvidenceDetail(
                         "TRANSFORMATION", "transformation#" + rs.getLong("id"),
                         rs.getLong("timestamp_ms"), rs.getString("level_id"),
-                        nullableDouble(rs, "x"), nullableDouble(rs, "y"), nullableDouble(rs, "z"),
+                        placed ? nullableDouble(rs, "x") : null, placed ? nullableDouble(rs, "y") : null,
+                        placed ? nullableDouble(rs, "z") : null,
                         rs.getString("player_name") == null ? rs.getString("player_uuid") : rs.getString("player_name"),
                         action, unresolved ? null : rs.getInt("quantity"), item,
                         detail, unresolved || definition == null ? EventTaxonomy.EvidenceClass.UNRESOLVED.name()

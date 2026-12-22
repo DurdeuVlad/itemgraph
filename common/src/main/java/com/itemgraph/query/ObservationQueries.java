@@ -246,14 +246,16 @@ final class ObservationQueries {
         if (type == null) {
             return NodeRef.missing(id);
         }
+        // A player's stored coordinates are where that player was first seen, not where this happened.
+        boolean placed = !"PLAYER".equals(type);
         return new NodeRef(
                 id,
                 type,
                 rs.getString(pfx + (pfx.isEmpty() ? "custom_label" : "label")),
                 rs.getString(pfx + (pfx.isEmpty() ? "level_id" : "level")),
-                nullableDouble(rs, pfx + "x"),
-                nullableDouble(rs, pfx + "y"),
-                nullableDouble(rs, pfx + "z"),
+                placed ? nullableDouble(rs, pfx + "x") : null,
+                placed ? nullableDouble(rs, pfx + "y") : null,
+                placed ? nullableDouble(rs, pfx + "z") : null,
                 rs.getString(pfx + "owner_uuid"),
                 rs.getString(pfx + "external_key")
         );

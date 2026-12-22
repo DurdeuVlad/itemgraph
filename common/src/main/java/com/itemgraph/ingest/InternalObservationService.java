@@ -2126,8 +2126,9 @@ public class InternalObservationService {
             String insertSql = """
                 INSERT OR IGNORE INTO ig_item_transformations (
                     transformation_type, player_node_id, source_fingerprint_id,
-                    result_fingerprint_id, quantity, timestamp_ms, details, ingest_event_uuid
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    result_fingerprint_id, quantity, timestamp_ms, details, ingest_event_uuid,
+                    event_level_id, event_x, event_y, event_z
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
             try (PreparedStatement pstmt = conn.prepareStatement(insertSql)) {
@@ -2146,6 +2147,8 @@ public class InternalObservationService {
                     pstmt.setLong(6, trans.timestampMs());
                     pstmt.setString(7, trans.details());
                     pstmt.setString(8, trans.ingestEventUuid());
+                    NodeManager.bindEventPlace(pstmt, 9, true, trans.levelName(),
+                            trans.x(), trans.y(), trans.z());
                     pstmt.addBatch();
                 }
                 pstmt.executeBatch();
@@ -2182,8 +2185,9 @@ public class InternalObservationService {
                 INSERT OR IGNORE INTO ig_observations (
                     source_type, source_event_id, timestamp_ms, node_id, target_node_id,
                     fingerprint_id, action_type, amount, raw_data, correlation_status,
-                    item_entity_uuid, timestamp_end_ms, ingest_event_uuid
-                ) VALUES ('ITEMGRAPH_INTERNAL', ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?)
+                    item_entity_uuid, timestamp_end_ms, ingest_event_uuid,
+                    event_level_id, event_x, event_y, event_z
+                ) VALUES ('ITEMGRAPH_INTERNAL', ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?, ?, ?, ?, ?)
             """;
 
             try (PreparedStatement pstmt = conn.prepareStatement(insertSql)) {
@@ -2363,6 +2367,11 @@ public class InternalObservationService {
                         pstmt.setNull(10, Types.BIGINT);
                     }
                     pstmt.setString(11, obs.ingestEventUuid());
+                    // A container, ground or armor stand endpoint already holds the place.
+                    NodeManager.bindEventPlace(pstmt, 12, obs.targetX() == null
+                                    || obs.targetType() == null || obs.targetType().endsWith("PLAYER")
+                                    || "UNKNOWN".equals(obs.targetType()) || "ENDER_CHEST".equals(obs.targetType()),
+                            obs.levelName(), obs.x(), obs.y(), obs.z());
                     pstmt.executeUpdate();
                 }
             }
