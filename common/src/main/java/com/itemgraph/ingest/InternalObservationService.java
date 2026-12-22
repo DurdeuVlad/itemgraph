@@ -2286,12 +2286,20 @@ public class InternalObservationService {
                                     originNodeId = containerNodeId;
                                     targetNodeId = actorNode(conn, nodeManager, obs);
                                 }
-                                case "CAPABILITY_INSERT", "HOPPER_INSERT" -> {
+                                case "HOPPER_INSERT" -> {
+                                    originNodeId = hopperCounterpart(conn, nodeManager, obs);
+                                    targetNodeId = containerNodeId;
+                                }
+                                case "HOPPER_EXTRACT" -> {
+                                    originNodeId = containerNodeId;
+                                    targetNodeId = hopperCounterpart(conn, nodeManager, obs);
+                                }
+                                case "CAPABILITY_INSERT" -> {
                                     // Capability-mediated insertion; the handler API does not identify the caller.
                                     originNodeId = unknownNode(conn, nodeManager, obs);
                                     targetNodeId = containerNodeId;
                                 }
-                                case "CAPABILITY_EXTRACT", "HOPPER_EXTRACT" -> {
+                                case "CAPABILITY_EXTRACT" -> {
                                     // Capability-mediated extraction; the handler API does not identify the caller.
                                     originNodeId = containerNodeId;
                                     targetNodeId = unknownNode(conn, nodeManager, obs);
@@ -2402,6 +2410,17 @@ public class InternalObservationService {
             return unknownNode(conn, nodeManager, obs);
         }
         return playerNode(conn, nodeManager, obs);
+    }
+
+    /**
+     * The other container of a hopper move. The hopper watcher passes its position as x, y, z; when it
+     * could not see the other side, those equal the target position and the endpoint stays UNKNOWN.
+     */
+    private static long hopperCounterpart(Connection conn, NodeManager nodeManager, InternalObservation obs)
+            throws SQLException {
+        return obs.x() == obs.targetX() && obs.y() == obs.targetY() && obs.z() == obs.targetZ()
+                ? unknownNode(conn, nodeManager, obs)
+                : nodeManager.getOrCreateContainerNode(conn, obs.levelName(), obs.x(), obs.y(), obs.z());
     }
 
     private static long unknownNode(Connection conn, NodeManager nodeManager, InternalObservation obs)

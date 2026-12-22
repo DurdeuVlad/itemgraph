@@ -16,6 +16,9 @@ import com.itemgraph.query.TracePage;
 import com.itemgraph.query.TraceQueryService;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.Container;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -115,6 +118,10 @@ public final class FlowBrowserService {
         }
     }
 
+    private static final double LOOK_BLOCKS = 5.0;
+    /** A chest menu is 176 pixels wide and the title starts 8 pixels in. */
+    private static final int MENU_TITLE_PIXELS = 160;
+
     private record DetailSession(BrowserSession browser, String title, List<String> lines, int pageIndex) {
         DetailSession {
             lines = List.copyOf(lines);
@@ -122,6 +129,29 @@ public final class FlowBrowserService {
     }
 
     private FlowBrowserService() {}
+
+    /** {@code /ig gui} alone: the container the player looks at, otherwise the held item. */
+    static int openWhatThePlayerMeans(CommandSourceStack source) {
+        if (!(source.getEntity() instanceof ServerPlayer player)) {
+            return 0;
+        }
+        if (player.pick(LOOK_BLOCKS, 0.0F, false) instanceof BlockHitResult hit
+                && hit.getType() == HitResult.Type.BLOCK
+                && player.level().getBlockEntity(hit.getBlockPos()) instanceof Container) {
+            var pos = hit.getBlockPos();
+            return openContainer(source, player.level().dimension().location().toString(),
+                    pos.getX(), pos.getY(), pos.getZ(), null);
+        }
+        ItemStack held = player.getMainHandItem();
+        if (!held.isEmpty()) {
+            Component name = held.get(DataComponents.CUSTOM_NAME);
+            return openItem(source, name != null ? name.getString()
+                    : BuiltInRegistries.ITEM.getKey(held.getItem()).toString(), null);
+        }
+        CommandReplies.send(source, () -> Component.literal(t("browser.hint",
+                "[ItemGraph] Look at a chest or hold an item, then use /ig gui. Or type /ig gui item bread or /ig gui player <name>.")));
+        return 1;
+    }
 
     static int openItem(CommandSourceStack source, String query, Long sinceMinutes) {
         return openItem(source, query, sinceMinutes, List.of());
@@ -740,15 +770,26 @@ public final class FlowBrowserService {
         return stack;
     }
 
+    /** Names what the menu shows. The vanilla header has no room for ids or dimensions. */
     static String menuTitle(TracePage page) {
-        if (page.fingerprint() != null && page.fingerprint().resolved()) {
-            return t("browser.title_item", "ItemGraph: item #{0}", page.fingerprint().id());
+        String title = page.fingerprint() != null && page.fingerprint().resolved()
+                ? ChatSummary.item(page.fingerprint())
+                : page.targetNode() != null && page.targetNode().resolved()
+                ? ChatSummary.place(page.targetNode())
+                : page.targetDescription().replace("minecraft:overworld ", "").replace("minecraft:", "");
+        return fitted(title);
+    }
+
+    /** Cuts text to the width of the chest header, counting wide (for example Chinese) letters as wide. */
+    static String fitted(String title) {
+        int width = 0;
+        for (int i = 0; i < title.length(); i++) {
+            width += title.charAt(i) < 0x250 ? 6 : 9;
+            if (width > MENU_TITLE_PIXELS) {
+                return title.substring(0, Math.max(0, i - 2)).stripTrailing() + "...";
+            }
         }
-        if (page.targetNode() != null && page.targetNode().resolved()) {
-            return t("browser.title_node", "ItemGraph: {0} #{1}",
-                    page.targetNode().nodeType().toLowerCase(Locale.ROOT), page.targetNode().id());
-        }
-        return shortText(t("browser.title_target", "ItemGraph: {0}", page.targetDescription()), 40);
+        return title;
     }
 
     private static String shortText(String line) {
@@ -785,7 +826,7 @@ public final class FlowBrowserService {
         boolean opened = player.openMenu(new SimpleMenuProvider(
                 (containerId, inventory, ignored) -> new FlowBrowserMenu(
                         containerId, inventory, items, actions, handler, requiredPermissions),
-                Component.literal(title))).isPresent();
+                Component.literal(fitted(title)))).isPresent();
         if (!opened) {
             player.sendSystemMessage(Component.literal(ItemGraphLanguage.text("flow.browser.open_failed", "[ItemGraph] Could not open the flow browser.")));
         }

@@ -43,8 +43,7 @@ public final class VanillaHopperConformanceFixture {
         });
     }
 
-    private record Row(String action, int amount, String itemId,
-                       int x, int y, int z, String knownEndpointType, String unknownEndpointType) { }
+    private record Row(String action, int amount, String itemId, String origin, String destination) { }
 
     private static void awaitRows(GameTestHelper helper, long priorId, BlockPos sourcePos,
                                   BlockPos hopperPos, int tick,
@@ -60,31 +59,20 @@ public final class VanillaHopperConformanceFixture {
             }
             try {
                 List<Row> rows = read.join();
-                if (rows.size() < 2 && tick < 100) {
+                if (rows.isEmpty() && tick < 100) {
                     pending.set(null);
                     retry(helper, priorId, sourcePos, hopperPos, tick, pending);
                     return;
                 }
-                helper.assertValueEqual(List.of("HOPPER_EXTRACT", "HOPPER_INSERT"),
-                        rows.stream().map(Row::action).sorted().toList(),
-                        "one chest-to-hopper transfer must retain both observed endpoint deltas");
-                helper.assertValueEqual(0, rows.stream().mapToInt(row ->
-                                "HOPPER_INSERT".equals(row.action()) ? row.amount() : -row.amount()).sum(),
-                        "paired hopper endpoint deltas must conserve quantity");
-                for (Row row : rows) {
-                    helper.assertValueEqual(1, row.amount(), "hopper transfer quantity differs");
-                    helper.assertValueEqual("minecraft:dirt", row.itemId(), "hopper item fingerprint differs");
-                    helper.assertValueEqual("CONTAINER", row.knownEndpointType(),
-                            "native hopper delta must anchor its exact changed container");
-                    helper.assertValueEqual("UNKNOWN", row.unknownEndpointType(),
-                            "native hopper delta must leave its unobserved remote endpoint unknown");
-                }
-                helper.assertTrue(rows.stream().anyMatch(row -> row.x() == sourcePos.getX()
-                                && row.y() == sourcePos.getY() && row.z() == sourcePos.getZ()),
-                        "hopper extraction must identify the source chest position");
-                helper.assertTrue(rows.stream().anyMatch(row -> row.x() == hopperPos.getX()
-                                && row.y() == hopperPos.getY() && row.z() == hopperPos.getZ()),
-                        "hopper insertion must identify the hopper position");
+                helper.assertValueEqual(1, rows.size(), "one chest-to-hopper transfer must be one record");
+                Row row = rows.getFirst();
+                helper.assertValueEqual("HOPPER_EXTRACT", row.action(), "hopper action differs");
+                helper.assertValueEqual(1, row.amount(), "hopper transfer quantity differs");
+                helper.assertValueEqual("minecraft:dirt", row.itemId(), "hopper item fingerprint differs");
+                helper.assertValueEqual("CONTAINER " + sourcePos.toShortString(), row.origin(),
+                        "the record must start at the source chest");
+                helper.assertValueEqual("CONTAINER " + hopperPos.toShortString(), row.destination(),
+                        "the record must end at the hopper");
                 helper.succeed();
             } catch (RuntimeException failure) {
                 helper.fail("Could not verify durable vanilla hopper evidence: " + failure);
@@ -132,15 +120,17 @@ public final class VanillaHopperConformanceFixture {
         }
     }
 
+    private static String endpoint(java.sql.ResultSet rows, int column) throws SQLException {
+        return rows.getString(column) + " " + new BlockPos((int) rows.getDouble(column + 1),
+                (int) rows.getDouble(column + 2), (int) rows.getDouble(column + 3)).toShortString();
+    }
+
     private static List<Row> readRows(long priorId, BlockPos source, BlockPos hopper) {
         try (var connection = DatabaseManager.getInstance().openReadOnlyConnection();
              var statement = connection.prepareStatement("""
                      SELECT observation.action_type, observation.amount, fingerprint.item_id,
-                            CASE WHEN observation.action_type = 'HOPPER_INSERT' THEN target.x ELSE origin.x END,
-                            CASE WHEN observation.action_type = 'HOPPER_INSERT' THEN target.y ELSE origin.y END,
-                            CASE WHEN observation.action_type = 'HOPPER_INSERT' THEN target.z ELSE origin.z END,
-                            CASE WHEN observation.action_type = 'HOPPER_INSERT' THEN target.node_type ELSE origin.node_type END,
-                            CASE WHEN observation.action_type = 'HOPPER_INSERT' THEN origin.node_type ELSE target.node_type END
+                            origin.node_type, origin.x, origin.y, origin.z,
+                            target.node_type, target.x, target.y, target.z
                      FROM ig_observations observation
                      JOIN ig_nodes origin ON origin.id = observation.node_id
                      JOIN ig_nodes target ON target.id = observation.target_node_id
@@ -165,8 +155,7 @@ public final class VanillaHopperConformanceFixture {
                 List<Row> result = new ArrayList<>();
                 while (rows.next()) {
                     result.add(new Row(rows.getString(1), rows.getInt(2), rows.getString(3),
-                            (int) rows.getDouble(4), (int) rows.getDouble(5), (int) rows.getDouble(6),
-                            rows.getString(7), rows.getString(8)));
+                            endpoint(rows, 4), endpoint(rows, 8)));
                 }
                 return List.copyOf(result);
             }

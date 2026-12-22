@@ -180,7 +180,18 @@ class FlowBrowserMenuTest {
                 fingerprint, null, List.of(), List.of(), List.of(), QueryWindow.unbounded(),
                 45, null, false, null, false);
 
-        assertEquals("ItemGraph: item #100", FlowBrowserService.menuTitle(page));
+        assertEquals("netherite_boots", FlowBrowserService.menuTitle(page));
+
+        assertEquals("container 602 120 600", FlowBrowserService.menuTitle(new TracePage(
+                "container minecraft:overworld at [602, 120, 600]", TracePage.Resolution.RESOLVED, null,
+                new com.itemgraph.query.NodeRef(819, "CONTAINER", null, "minecraft:overworld", 602.0, 120.0, 600.0),
+                List.of(), List.of(), List.of(), QueryWindow.unbounded(), 45, null, false, null, false)));
+        assertEquals("container at [602, 120, 600]".substring(0, 23) + "...",
+                FlowBrowserService.menuTitle(new TracePage("container minecraft:overworld at [602, 120, 600]",
+                        TracePage.Resolution.NOT_FOUND, null, null, List.of(), List.of(), List.of(),
+                        QueryWindow.unbounded(), 45, null, false, null, false)));
+        assertEquals("a".repeat(24) + "...", FlowBrowserService.fitted("a".repeat(60)));
+        assertEquals("a".repeat(26), FlowBrowserService.fitted("a".repeat(26)));
     }
 
     @Test

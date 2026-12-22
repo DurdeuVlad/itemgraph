@@ -253,6 +253,7 @@ public final class ItemGraphCommands {
         LiteralCommandNode<CommandSourceStack> gui = Commands.literal("gui")
                 .requires(source -> ItemGraphPermissions.canUseAll(source, ItemGraphPermissions.GUI, ItemGraphPermissions.AUDIT)
                         && source.getEntity() instanceof ServerPlayer)
+                .executes(ctx -> FlowBrowserService.openWhatThePlayerMeans(ctx.getSource()))
                 .then(Commands.literal("item")
                         .then(Commands.argument("itemQuery", StringArgumentType.string())
                                 .suggests(ItemGraphCommands::suggestItemIds)
@@ -1109,9 +1110,21 @@ public final class ItemGraphCommands {
             FingerprintRef fp = candidates.get(0);
             TraceResult result = TRACE_QUERIES.trace(conn, fp.id(), limit, window);
             List<String> lines = QueryFormatter.formatTrace(result);
-            return QueryDispatcher.QueryOutput.found(lines, locationsForHops(result), List.of(),
-                    traceHovers(result, lines));
+            Map<Integer, QueryDispatcher.ChatHoverDetail> hovers = traceHovers(result, lines);
+            if (!TraceQueryService.isNamedBy(fp, query)) {
+                lines.addFirst(QueryFormatter.traceClosest(query, fp));
+                hovers = shiftedByOne(hovers);
+            }
+            return QueryDispatcher.QueryOutput.found(lines, locationsForHops(result), List.of(), hovers);
         });
+    }
+
+    /** Hover details for the same lines after one line was put in front of them. */
+    private static Map<Integer, QueryDispatcher.ChatHoverDetail> shiftedByOne(
+            Map<Integer, QueryDispatcher.ChatHoverDetail> hovers) {
+        Map<Integer, QueryDispatcher.ChatHoverDetail> shifted = new java.util.HashMap<>();
+        hovers.forEach((line, hover) -> shifted.put(line + 1, hover));
+        return shifted;
     }
 
     private static int traceItemFiltered(CommandContext<CommandSourceStack> ctx) {
@@ -1157,9 +1170,8 @@ public final class ItemGraphCommands {
                     .collect(java.util.stream.Collectors.joining(" "))
                     + " " + filters.window().normalizedPredicate()));
             lines.addAll(QueryFormatter.formatTrace(result));
-            Map<Integer, QueryDispatcher.ChatHoverDetail> hovers = new java.util.HashMap<>();
-            traceHovers(result, lines.subList(1, lines.size())).forEach((line, hover) -> hovers.put(line + 1, hover));
-            return QueryDispatcher.QueryOutput.found(lines, locationsForHops(result), List.of(), hovers);
+            return QueryDispatcher.QueryOutput.found(lines, locationsForHops(result), List.of(),
+                    shiftedByOne(traceHovers(result, lines.subList(1, lines.size()))));
         });
     }
 

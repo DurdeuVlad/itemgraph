@@ -57,6 +57,9 @@ public final class HopperTransferCapture {
     /** A committed change of {@code amount} matching items in one container. */
     public record Delta(BlockPos pos, CanonicalItem item, int amount, boolean inserted) { }
 
+    /** Items that went from one container to another. A side is null when the watcher did not see it. */
+    record Move(BlockPos from, BlockPos to, CanonicalItem item, int amount) { }
+
     private HopperTransferCapture() { }
 
     public static void begin(Level level, BlockPos pos, HopperBlockEntity hopper) {
@@ -104,8 +107,8 @@ public final class HopperTransferCapture {
                 reportFailure("a container changed or unloaded during the transfer");
                 return;
             }
-            for (Delta delta : deltas(capture.before(), after)) {
-                submit(capture.level(), delta, captureName);
+            for (Move move : moves(capture.hopper().getBlockPos(), deltas(capture.before(), after))) {
+                submit(capture.level(), capture.hopper().getBlockPos(), move, captureName);
             }
         } catch (RuntimeException failure) {
             reportFailure("transfer capture failed: " + failure);
@@ -231,25 +234,54 @@ public final class HopperTransferCapture {
         return List.copyOf(result);
     }
 
+    /**
+     * Joins the net changes of one transfer. Within {@code tryMoveItems} everything the target gains comes
+     * out of the hopper, and everything the source above loses goes into it. What these moves do not
+     * explain in the hopper itself, such as a picked up item entity, keeps an unknown other side.
+     */
+    static List<Move> moves(BlockPos hopper, List<Delta> deltas) {
+        List<Move> result = new ArrayList<>();
+        Map<CanonicalItem, Integer> unexplained = new LinkedHashMap<>();
+        for (Delta delta : deltas) {
+            int change = delta.inserted() ? delta.amount() : -delta.amount();
+            if (!delta.pos().equals(hopper)) {
+                result.add(delta.inserted() ? new Move(hopper, delta.pos(), delta.item(), delta.amount())
+                        : new Move(delta.pos(), hopper, delta.item(), delta.amount()));
+            }
+            // A gain elsewhere explains the same loss in the hopper, and the other way round.
+            unexplained.merge(delta.item(), change, Integer::sum);
+        }
+        unexplained.forEach((item, change) -> {
+            if (change != 0) {
+                result.add(change > 0 ? new Move(null, hopper, item, change) : new Move(hopper, null, item, -change));
+            }
+        });
+        return List.copyOf(result);
+    }
+
     private static CanonicalItem canonical(Slots slots, int index) {
         return ItemCanonicalizer.canonicalizeStack(new ItemStack(
                 slots.items()[index].builtInRegistryHolder(), slots.counts()[index], slots.patches()[index]));
     }
 
-    private static void submit(ServerLevel level, Delta delta, String captureName) {
+    private static void submit(ServerLevel level, BlockPos hopper, Move move, String captureName) {
         String dimension = level.dimension().location().toString();
-        BlockPos pos = delta.pos();
-        byte[] raw = ("{\"capture\":\"" + captureName + "\",\"endpoint\":\"unknown\"}")
-                .getBytes(StandardCharsets.UTF_8);
+        // What the hopper pushes out is an insert into its target; what it pulls in is an extract from its source.
+        boolean insert = move.to() != null && (move.from() == null || move.from().equals(hopper));
+        BlockPos pos = insert ? move.to() : move.from();
+        BlockPos other = insert ? move.from() : move.to();
+        BlockPos counterpart = other == null ? pos : other;
+        byte[] raw = ("{\"capture\":\"" + captureName + "\""
+                + (other == null ? ",\"endpoint\":\"unknown\"" : "") + "}").getBytes(StandardCharsets.UTF_8);
         boolean accepted = InternalObservationService.getInstance().submitRoutineTransfer(
                 new InternalObservationService.InternalObservation(
-                        System.currentTimeMillis(), delta.inserted() ? "HOPPER_INSERT" : "HOPPER_EXTRACT",
+                        System.currentTimeMillis(), insert ? "HOPPER_INSERT" : "HOPPER_EXTRACT",
                         ContainerInteractionTracker.UNKNOWN_CALLER_UUID,
                         ContainerInteractionTracker.UNKNOWN_CALLER_NAME,
-                        dimension, pos.getX(), pos.getY(), pos.getZ(),
+                        dimension, counterpart.getX(), counterpart.getY(), counterpart.getZ(),
                         dimension, (double) pos.getX(), (double) pos.getY(), (double) pos.getZ(),
-                        "CONTAINER", delta.item().itemId(), raw,
-                        delta.item(), delta.amount(), null, null));
+                        "CONTAINER", move.item().itemId(), raw,
+                        move.item(), move.amount(), null, null));
         if (!accepted) {
             reportFailure("the capture queue is full");
         }

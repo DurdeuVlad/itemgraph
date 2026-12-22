@@ -477,18 +477,18 @@ public final class TraceQueryService {
             }
         }
 
-        String sql = """
-            SELECT id, item_id, custom_name, fingerprint_hash
-            FROM ig_item_fingerprints
-            WHERE item_id = ? OR item_id LIKE ? OR custom_name = ? OR custom_name LIKE ?
-            ORDER BY id DESC LIMIT 10
-        """;
-        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setString(1, query);
-            pstmt.setString(2, "%" + query + "%");
-            pstmt.setString(3, query);
-            pstmt.setString(4, "%" + query + "%");
-            try (ResultSet rs = pstmt.executeQuery()) {
+        for (Selector selector : List.of(Selector.exact(query), Selector.partial(query))) {
+            // A bare number can mean an id or a name, so both are offered.
+            if (!results.isEmpty() && !query.matches("\\d+")) {
+                break;
+            }
+            try (PreparedStatement pstmt = conn.prepareStatement(
+                    "SELECT f.id, f.item_id, f.custom_name, f.fingerprint_hash FROM ig_item_fingerprints f WHERE "
+                            + selector.sql() + " ORDER BY f.id DESC LIMIT 10")) {
+                for (int i = 0; i < selector.args().size(); i++) {
+                    pstmt.setString(i + 1, selector.args().get(i));
+                }
+                ResultSet rs = pstmt.executeQuery(); // Closed with the statement.
                 while (rs.next()) {
                     long id = rs.getLong("id");
                     if (results.size() < 10) {
@@ -503,6 +503,27 @@ public final class TraceQueryService {
             }
         }
         return new ArrayList<>(results.values());
+    }
+
+    /** Which recorded items a typed name means. */
+    private record Selector(String sql, List<String> args) {
+        /** The full id, the id without its namespace, or the full custom name. */
+        static Selector exact(String query) {
+            return new Selector("(f.item_id = ? OR f.item_id LIKE ? OR LOWER(f.custom_name) = LOWER(?))",
+                    List.of(query, "%:" + query, query));
+        }
+
+        static Selector partial(String query) {
+            return new Selector("(f.item_id LIKE ? OR f.custom_name LIKE ?)",
+                    List.of("%" + query + "%", "%" + query + "%"));
+        }
+    }
+
+    /** False when the item only contains the typed text, so the answer must say which item it is about. */
+    public static boolean isNamedBy(FingerprintRef item, String query) {
+        return query.matches("(id:)?\\d+") || query.equalsIgnoreCase(item.customName())
+                || item.itemId() != null && (item.itemId().equalsIgnoreCase(query)
+                || item.itemId().substring(item.itemId().indexOf(':') + 1).equalsIgnoreCase(query));
     }
 
     /** Resolves item selectors and exact metadata predicates before applying the candidate limit. */
@@ -575,7 +596,8 @@ public final class TraceQueryService {
                 }
             }
         }
-        return List.copyOf(candidates);
+        List<FingerprintRef> named = candidates.stream().filter(item -> isNamedBy(item, query)).toList();
+        return named.isEmpty() ? List.copyOf(candidates) : named;
     }
 
     private List<TraceHop> loadObservedHops(Connection conn, long fingerprintId, int fetch, QueryWindow window)

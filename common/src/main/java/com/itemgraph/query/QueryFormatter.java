@@ -393,20 +393,19 @@ public final class QueryFormatter {
      */
     public static List<String> formatTrace(TraceResult result) {
         List<String> lines = new ArrayList<>();
-        lines.add(PREFIX + t("trace.header", "=== TRACE {0} ===", result.targetDescription()));
-        lines.add("  " + t("trace.window_limit", "window: {0} | limit: {1}{2}", result.window().describe(),
-                result.appliedLimit(), result.limitWasCapped()
-                        ? t("trace.capped_from", " (capped from {0})", result.requestedLimit()) : ""));
-
         if (result.hops().isEmpty()) {
-            lines.add("  " + t("trace.empty", "No movement is recorded for {0} in that window.",
-                    result.fingerprint() != null ? t("trace.this_fingerprint", "this fingerprint") : result.targetDescription()));
+            lines.add(PREFIX + t("trace.empty", "No movement is recorded for {0} in that window.",
+                    result.fingerprint() != null ? shortName(result.fingerprint()) : result.targetDescription()));
             if (result.fingerprint() != null) {
                 lines.add("  " + t("trace.loot_left_out", "Loot nobody is known to have caused (explosions, mob farms) is not part of a trail: /ig lookup action.loot_generation"));
             }
             addCleanupNote(lines);
             return lines;
         }
+        lines.add(PREFIX + t("trace.header", "=== TRACE {0} ===", result.targetDescription()));
+        lines.add("  " + t("trace.window_limit", "window: {0} | limit: {1}{2}", result.window().describe(),
+                result.appliedLimit(), result.limitWasCapped()
+                        ? t("trace.capped_from", " (capped from {0})", result.requestedLimit()) : ""));
 
         boolean showItem = (result.fingerprint() == null);
         for (TraceHop hop : result.hops()) {
@@ -451,6 +450,19 @@ public final class QueryFormatter {
     }
 
     /** Says what a result can no longer cover, so deleted history never reads as "nothing happened". */
+    /** The custom name in quotes, or the id without {@code minecraft:}. */
+    public static String shortName(FingerprintRef item) {
+        if (item.customName() != null && !item.customName().isBlank()) {
+            return "'" + item.customName() + "'";
+        }
+        String id = String.valueOf(item.itemId());
+        return id.startsWith("minecraft:") ? id.substring("minecraft:".length()) : id;
+    }
+
+    public static String traceClosest(String query, FingerprintRef shown) {
+        return PREFIX + t("trace.closest", "Nothing is recorded as '{0}'. Showing {1}.", query, shortName(shown));
+    }
+
     private static void addCleanupNote(List<String> lines) {
         long deletedBefore = com.itemgraph.retention.EvidenceCleanup.deletedBeforeMs();
         if (deletedBefore > 0) {

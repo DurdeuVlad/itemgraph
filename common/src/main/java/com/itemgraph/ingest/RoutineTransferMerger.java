@@ -21,6 +21,7 @@ final class RoutineTransferMerger {
     static final int MAX_STREAMS = 20_000;
 
     private record Key(String action, String level, double x, double y, double z,
+                       double fromX, double fromY, double fromZ,
                        String itemId, String fingerprint, String raw) { }
 
     private static final class Stream {
@@ -46,6 +47,7 @@ final class RoutineTransferMerger {
         }
         Key key = new Key(transfer.actionType(), transfer.targetLevelName(),
                 transfer.targetX(), transfer.targetY(), transfer.targetZ(),
+                transfer.x(), transfer.y(), transfer.z(),
                 transfer.item().itemId(), transfer.item().fingerprintHash(),
                 transfer.rawData() == null ? "" : new String(transfer.rawData(), StandardCharsets.UTF_8));
         Stream stream = streams.get(key);
