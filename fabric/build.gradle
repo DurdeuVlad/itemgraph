@@ -30,6 +30,13 @@ dependencies {
     testImplementation "org.xerial:sqlite-jdbc:${rootProject.sqlite_jdbc_version}"
 }
 
+// tools/test_singleplayer.py passes a fresh directory for its server and client runs.
+def singleplayerCheckDirectory = providers.gradleProperty('itemgraphSingleplayerCheckDirectory').getOrNull()
+def runDirectory = { String name ->
+    singleplayerCheckDirectory == null ? "../run/fabric-${name}"
+            : projectDir.toPath().relativize(new File(singleplayerCheckDirectory, name).toPath()).toString()
+}
+
 loom {
     mods {
         itemgraph {
@@ -40,7 +47,14 @@ loom {
     runs {
         server {
             server()
-            runDir '../run/fabric-server'
+            runDir runDirectory('server')
+        }
+        client {
+            client()
+            runDir runDirectory('client')
+            if (singleplayerCheckDirectory != null) {
+                programArgs '--quickPlaySingleplayer', 'world', '--username', 'Tester'
+            }
         }
     }
 }
@@ -155,7 +169,7 @@ tasks.register('verifyFabricJar') {
             def metadata = new groovy.json.JsonSlurper().parse(archive.getInputStream(archive.getEntry('fabric.mod.json')))
             if (metadata.id != rootProject.mod_id
                     || metadata.version != rootProject.mod_version
-                    || metadata.environment != 'server'
+                    || metadata.environment != '*'
                     || metadata.depends.minecraft != rootProject.fabric_minecraft_version_range
                     || metadata.custom['mc-publish'].loaders != ['fabric']) {
                 throw new GradleException("${artifact.name} has incorrect Fabric release metadata")

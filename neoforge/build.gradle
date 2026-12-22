@@ -6,6 +6,9 @@ def gameTestDirectory = providers.gradleProperty('itemgraphGameTestDirectory')
         .map { project.file(it) }
         .getOrElse(rootProject.file('build/gametest'))
 
+// tools/test_singleplayer.py passes a fresh directory for its server and client runs.
+def singleplayerCheckDirectory = providers.gradleProperty('itemgraphSingleplayerCheckDirectory').getOrNull()
+
 version = rootProject.mod_version
 group = rootProject.mod_group_id
 
@@ -20,11 +23,18 @@ neoForge {
         client {
             client()
             systemProperty 'neoforge.enabledGameTestNamespaces', rootProject.mod_id
+            if (singleplayerCheckDirectory != null) {
+                gameDirectory = new File(singleplayerCheckDirectory, 'client')
+                programArguments.addAll('--quickPlaySingleplayer', 'world', '--username', 'Tester')
+            }
         }
         server {
             server()
             programArgument '--nogui'
             systemProperty 'neoforge.enabledGameTestNamespaces', rootProject.mod_id
+            if (singleplayerCheckDirectory != null) {
+                gameDirectory = new File(singleplayerCheckDirectory, 'server')
+            }
         }
         gameTestServer {
             type = 'gameTestServer'

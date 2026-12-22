@@ -66,7 +66,7 @@ class EventQueryServiceTest extends QueryTestBase {
         assertTrue(service.findObservation(conn, 9999L).isEmpty());
 
         String line = QueryFormatter.eventNotFound(9999L);
-        assertTrue(line.contains("No observation #9999"), line);
+        assertTrue(line.contains("no recorded observation #9999"), line);
     }
 
     @Test

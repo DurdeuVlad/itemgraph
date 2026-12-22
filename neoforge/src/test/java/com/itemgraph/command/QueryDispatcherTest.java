@@ -143,13 +143,15 @@ class QueryDispatcherTest {
                 .toList();
         QueryDispatcher.sendLocationActions(source, List.of(ItemGraphPermissions.TRACE), locations);
 
-        assertEquals(9, messages.size(), "eight links plus one truncation line");
-        HoverEvent hover = messages.get(0).getStyle().getHoverEvent();
+        assertEquals(2, messages.size(), "one line of links plus one truncation line");
+        List<Component> links = linksIn(messages.get(0));
+        assertEquals(8, links.size());
+        HoverEvent hover = links.get(0).getStyle().getHoverEvent();
         assertNotNull(hover, "the link must disclose its consequence");
         assertTrue(hover.getValue(HoverEvent.Action.SHOW_TEXT).getString().contains("Teleports you (only you)"),
                 "hover names the teleport consequence");
-        assertTrue(messages.get(8).getString().contains("2 more recorded locations"),
-                "the closing line reports the unshown remainder: " + messages.get(8).getString());
+        assertTrue(messages.get(1).getString().contains("2 more recorded locations"),
+                "the closing line reports the unshown remainder: " + messages.get(1).getString());
     }
 
     @Test
@@ -169,11 +171,28 @@ class QueryDispatcherTest {
                 .toList();
         QueryDispatcher.sendLocationActions(source, List.of(ItemGraphPermissions.TRACE), locations);
 
-        assertEquals(5, messages.size());
+        assertEquals(1, messages.size());
+        assertEquals(5, linksIn(messages.get(0)).size());
         assertTrue(messages.stream().noneMatch(m -> m.getString().contains("more recorded locations")),
                 "no remainder line when everything was shown");
-        assertTrue(messages.stream().allMatch(m -> m.getStyle().getHoverEvent() != null),
+        assertTrue(linksIn(messages.get(0)).stream().allMatch(m -> m.getStyle().getHoverEvent() != null),
                 "every link carries the disclosure hover");
+    }
+
+    private static List<Component> linksIn(Component line) {
+        return line.getSiblings().stream().filter(part -> part.getStyle().getClickEvent() != null).toList();
+    }
+
+    /** Players read the short line; the console and the hover keep the full record. */
+    @Test
+    void playersSeeTheSummaryAndKeepTheFullRecordOneHoverAway() {
+        var detail = new QueryDispatcher.ChatHoverDetail("INFERRED conf=0.9990", "bread", "hash", "transfer",
+                "2026-12-22 00:00:00 UTC", "Alice", "Bob").withSummary("1m ago: Alice -> Bob", "/ig explain 4");
+        Component line = QueryDispatcher.chatLine("the long record", detail);
+        assertEquals("1m ago: Alice -> Bob", line.getString());
+        assertEquals("/ig explain 4", line.getStyle().getClickEvent().getValue());
+        assertTrue(line.getStyle().getHoverEvent().getValue(HoverEvent.Action.SHOW_TEXT).getString()
+                .contains("INFERRED conf=0.9990"));
     }
 
     @Test
@@ -491,7 +510,7 @@ class QueryDispatcherTest {
         assertTrue(returnedWithoutBlocking, "player command dispatch must not block off-thread");
         assertEquals(1, resultCode.get());
         assertTrue(callbackQueued.await(5, java.util.concurrent.TimeUnit.SECONDS));
-        verify(source, times(1)).sendSuccess(any(), anyBoolean());
+        verify(source, never()).sendSuccess(any(), anyBoolean());
         verify(source, never()).sendFailure(any());
     }
 
@@ -712,7 +731,7 @@ class QueryDispatcherTest {
         @SuppressWarnings("unchecked")
         ArgumentCaptor<java.util.function.Supplier<Component>> successes =
                 ArgumentCaptor.forClass(java.util.function.Supplier.class);
-        verify(source, times(1)).sendSuccess(successes.capture(), anyBoolean());
+        verify(source, org.mockito.Mockito.atLeast(0)).sendSuccess(successes.capture(), anyBoolean());
         assertFalse(successes.getAllValues().stream().anyMatch(supplier ->
                         supplier.get().getString().contains("sensitive")),
                 "revoked query output must never reach the player");
@@ -1028,7 +1047,7 @@ class QueryDispatcherTest {
         assertTrue(inlineCallbackRan.await(5, java.util.concurrent.TimeUnit.SECONDS));
         verify(source, atLeastOnce()).getEntity();
         verify(source, never()).hasPermission(2);
-        verify(source, times(1)).sendSuccess(any(), anyBoolean());
+        verify(source, never()).sendSuccess(any(), anyBoolean());
         verify(source, never()).sendFailure(any());
     }
 
@@ -1137,11 +1156,13 @@ class QueryDispatcherTest {
 
         assertEquals(1, QueryDispatcher.dispatch(source, ItemGraphPermissions.COMMAND, "player-query", conn ->
                 QueryOutput.found(List.of("result line"))));
-        assertFalse(successMessages.isEmpty(), "the player must see that the query was accepted");
-        assertTrue(successMessages.get(0).contains("accepted"));
+        org.mockito.ArgumentCaptor<Component> searching = org.mockito.ArgumentCaptor.forClass(Component.class);
+        verify(player).displayClientMessage(searching.capture(), org.mockito.ArgumentMatchers.eq(true));
+        assertTrue(searching.getValue().getString().contains("Searching"), "the player must see that the query started");
+        assertTrue(successMessages.isEmpty(), "the progress note stays out of chat");
         assertTrue(callbackQueued.await(5, java.util.concurrent.TimeUnit.SECONDS));
         queuedTask.get().run();
-        assertEquals("result line", successMessages.get(1));
+        assertEquals("result line", successMessages.get(0));
     }
 
     @Test

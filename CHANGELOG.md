@@ -2,9 +2,48 @@
 
 All notable changes to ItemGraph will be documented here.
 
-The project follows a simple pre-1.0 development changelog model.
+Versions follow `MAJOR.MINOR.PATCH`. Before 1.0.0, minor versions could change behavior.
 
 ## [Unreleased]
+
+## [1.0.0] - 2026-12-22
+
+The first stable release: it runs on NeoForge and Fabric, on servers and in singleplayer,
+beside large modpacks.
+
+### Added
+
+- **Storage of other mods, chest minecarts, and chest boats:** what a player moves through
+  these screens is now recorded. A transfer counts only as far as the player's own inventory
+  changed in the opposite direction, so filter slots, machines, and pipes add no false
+  records. Backpacks and other storage without a fixed place are not recorded, and neither
+  are items thrown straight from such a screen onto the ground.
+
+- **Singleplayer on Fabric:** the Fabric version now records singleplayer and LAN worlds
+  too, with each world's history in `<world>/itemgraph/`, as NeoForge does since 0.5.0.
+
+- **`/ig near [blocks]`:** shows the latest recorded events around you, within 5 blocks
+  unless you give a number.
+
+### Changed
+
+- **Short chat results:** players now read one short line per step, such as
+  `1m ago: Alice -> ground 0 120 1, 1x`. Hover for the full record and click for the
+  evidence. Lines that are not directly observed say `[inferred, confidence 0.9990]`,
+  `[ambiguous]`, or `[partly unknown]`. The console still prints full records.
+- **Friendlier first commands:** `/ig` now answers the three usual questions (what happened
+  here, where did an item go, what did a player move). Click a help line to put its command
+  into the chat box. `/ig status` gives players a four-line answer; `/ig status full` and the
+  console show every diagnostic counter.
+- `/ig lookup time.1h` and other filters work without a radius: 10 blocks around you, or
+  1,024 when you name a user. A lookup that names no action and no user leaves out chat and
+  commands and says so; use `action.chat` or `action.command` to see them. `/ig export` still needs an explicit radius.
+- All `Go to` links of a result share one chat line and show block positions.
+- **Mob spawns and flowing water are no longer recorded by default.** They move no items but
+  filled lookups and the database: one test pool of water and lava wrote 12,000 records in
+  seven minutes. Set `capture.ambient_events` (Fabric: `ambient_events`) to `true` to record
+  them again. Kills, dropped items, projectiles, and fluids that wash away a block are still
+  recorded.
 
 ## [0.5.0] - 2026-12-22
 

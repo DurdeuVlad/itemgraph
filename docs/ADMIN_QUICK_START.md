@@ -23,7 +23,9 @@ Permission nodes and denial behavior are listed in
 ## 0. Choose the server file and confirm access
 
 ItemGraph targets Minecraft 1.21.1. Install ItemGraph on the server only;
-players do not need the mod on their clients.
+players do not need the mod on their clients. In singleplayer, put it in your own `mods/`
+folder; each world then keeps its own history in `<world>/itemgraph/`. The commands need a world with
+commands allowed, or "Open to LAN" with "Allow Commands: ON".
 
 1. Choose the release file for the server's loader — NeoForge is the primary
    loader and Fabric is also supported. Current file names and compatibility
@@ -54,7 +56,7 @@ command itself. The complete command-to-node table is in
 Run:
 
 ```text
-/ig status
+/ig status full
 /ig audit
 ```
 
@@ -62,7 +64,8 @@ Run:
 database/capture problem, or says that no stop was reported while warning that capture
 coverage is still unproven. It then prints configuration and diagnostic counters,
 followed by stored row counts when the database is connected. The action line does not
-assign a health score.
+assign a health score. Players who run plain `/ig status` get only the action line, the
+totals, and the active database; `/ig status full` and the console print everything.
 
 `/ig audit` runs a read-only database integrity and quantity-conservation
 check. Fix a reported database/queue problem before treating an empty search
@@ -170,6 +173,7 @@ parent inheritance.
 | What happened to this item or item type? | `/ig trace item <item-or-name> [limit] [sinceMinutes]` | A time-ordered item-flow trace. Ambiguous fingerprints are shown as candidates. |
 | What item movement involved this player? | `/ig trace player <playerName> [limit] [sinceMinutes]` | Item movements through player inventory endpoints. Duplicate player nodes are shown as candidates. |
 | What item flow touched this container? | `/ig trace container <x> <y> <z> [limit] [sinceMinutes]` | A trace for container nodes at those coordinates. Use `/ig gui container` when dimension disambiguation or visual paging is useful. |
+| What happened right here? | `/ig near`, or `/ig near 20` for a 20-block radius | Player-only; default 5 blocks, maximum 1,024; everything except chat and commands, newest first. Same permissions as `/ig lookup filters`: `itemgraph.command.lookup` + `itemgraph.audit`. |
 | What blocks, commands, or interactions were recorded nearby? | `/ig lookup near <dimension> <x> <y> <z> <radius> <eventType> [limit] [sinceMinutes]` | Native observed audit events in a bounded cube. |
 | What changed due to an explosion, piston, fluid, fire, Enderman, or falling block? | Use `/ig help lookup world` for event IDs, then run `/ig lookup near <dimension> <x> <y> <z> <radius> <eventType> [limit] [sinceMinutes]`. | World-cause events require `itemgraph.command.lookup` and `itemgraph.audit`. Results distinguish observed block-state changes, no-effect attempts, and incomplete coverage. They do not prove item quantity or a nearby player's action. |
 | What entity kill or accepted projectile spawn was recorded? | `/ig help lookup lifecycle`, then `/ig lookup KILL_ENTITY 50 1440` or `/ig lookup PROJECTILE_SPAWN_ACCEPTED 50 1440` | Both event types require `itemgraph.command.lookup` and `itemgraph.audit` because they expose sensitive coordinates. `THROW_ITEM` and `SHOOT_ITEM` are attempts; an attempt does not prove a projectile spawned or hit. Entity spawn/despawn and projectile impact are not covered. |
@@ -193,7 +197,7 @@ parent inheritance.
 | What flow touched a container I am looking at? | `/ig inspect on`, then right-click a block entity implementing `Container` (for example, a chest or furnace) | The read-only flow browser. Either half of a valid double chest opens the same canonical anchor used by container capture. |
 | Is storage internally consistent? | `/ig audit` | Conservation, positivity, relational-integrity, and allocation-state results. |
 | How do I run a filtered lookup from console? | `/ig lookup near <dimension> <x> <y> <z> <radius> <eventType> ...` | Coordinate-based nearby audit query; `/ig lookup <filters...>` is player-only because its radius uses the issuing player's position. |
-| Which filter syntax can I use today? | `/ig help lookup filters` or `/ig lookup filters action.break_block radius.32 time.24h` | Filters support action, user, include, exclude, relative time, and radius. Absolute `after`/`before`/`between` windows and enchantment/trim/component predicates are not implemented. Filter lookup is player-only because radius uses your position; console admins use `/ig lookup near` with explicit coordinates. |
+| Which filter syntax can I use today? | `/ig help lookup filters` or `/ig lookup filters action.break_block radius.32 time.24h` | Filters support action, user, include, exclude, relative time, and radius. Absolute `after`/`before`/`between` UTC windows and item details such as `name`, `enchantment`, `trim`, and `component` also work: `/ig help lookup metadata`. Filter lookup is player-only because radius uses your position; console admins use `/ig lookup near` with explicit coordinates. |
 
 ### Help topics, journeys, and paging
 
@@ -253,6 +257,14 @@ Automated inventory coverage is loader-specific:
 - **Fabric** observes before/after net deltas around successful vanilla hopper
   transfers, also with an unknown remote endpoint. The Fabric Transfer API
   adapter for modded inventories is not implemented.
+
+### Storage from other mods
+
+Items that a player moves by hand are recorded for vanilla containers, for blocks of other mods
+that open a storage screen, and for chest minecarts and chest boats. For storage that does not
+use the vanilla container class, ItemGraph records only what the player's own inventory confirms.
+It cannot see items moved while two players change the same such storage in opposite directions,
+items thrown from its screen onto the ground, or the contents of backpacks.
 
 The planned `DISPENSER_EFFECT` taxonomy entry does not prove that a dispenser
 launched an item. Do not assume a backpack, pipe, or arbitrary modded
@@ -319,11 +331,16 @@ double chest, either half opens the canonical anchor used when its contents
 are recorded. Run `/ig inspect off` when finished; the mode also clears on
 logout and server stop.
 
+Trace and lookup results show one short line per step, for example
+`1m ago: Alice -> ground 0 120 1, 1x`. Lines without a tag were directly observed; the
+others say `[inferred, confidence 0.9990]`, `[ambiguous]`, or `[partly unknown]`. Click a
+line to open its evidence.
+
 For `/ig event`, `/ig explain`, `/ig trace`, and paged history results, hover
-a chat row for evidence class, safe item identity, canonical fingerprint hash
+a chat row for the full record, evidence class, safe item identity, canonical fingerprint hash
 when available, event kind, UTC time, and recorded endpoints.
 
-Click `[Go to ...]` only when you want to move your own player to a recorded
+Click a position after `Go to:` only when you want to move your own player to a recorded
 spatial endpoint — the link's hover says exactly that. It expires after two
 minutes, works once, and requires the same query permissions when clicked. At
 most eight links render per result; a closing line reports any recorded
@@ -378,7 +395,7 @@ query. It does not establish that nothing happened. Check the capture start time
 type, permissions, dimension, and target first. World/environment causes — explosions,
 pistons and other moving blocks, fluids, fire, Enderman block movement, and falling
 blocks — are captured on
-both loaders on the current development branch but not yet in a released JAR. Current
+both loaders. Current
 known limits include arbitrary modded entity-caused placement (no shared authoritative
 result API exists in the pinned loaders), entity/projectile lifecycle and impact outcomes,
 item-entity merge/removal, zero-net container sessions where items are taken and returned
@@ -457,7 +474,7 @@ listed boundary; `Planned` means there is no user-facing implementation to use y
 | Runtime, database, queues, and worker status | `/ig status` | Shipped | `itemgraph.command`; starts with a safe next step for a reported stop or warns that no stop still does not prove capture coverage, then labeled diagnostic counters; no calibrated health score; database-only counts can be unavailable; read-only. |
 | Database invariants and quantity audit | `/ig audit` | Shipped | `itemgraph.command` + `itemgraph.audit`; async, read-only. |
 | Native audit-event lookup | `/ig lookup <eventType>`, `near`, `player`, `page` | Shipped | `itemgraph.command` + `itemgraph.command.lookup`; `SENSITIVE_LOCATION` taxonomy rows—including block/container/entity interactions and world causes—plus private message/command rows require `itemgraph.audit`; async, max 100 rows/page. |
-| World and environment causes | `/ig help lookup world`; `/ig lookup near ... <eventType>` | In review (#55; no released JAR yet) | Requires `itemgraph.command.lookup` + `itemgraph.audit`; captures explosion, piston, fluid, fire, Enderman, and falling-block state changes, no-effect attempts, and unresolved coverage; no player or item-quantity inference. See [world-event capture](WORLD_EVENT_CAPTURE.md). |
+| World and environment causes | `/ig help lookup world`; `/ig lookup near ... <eventType>` | Shipped | Requires `itemgraph.command.lookup` + `itemgraph.audit`; captures explosion, piston, fluid, fire, Enderman, and falling-block state changes, no-effect attempts, and unresolved coverage; no player or item-quantity inference. See [world-event capture](WORLD_EVENT_CAPTURE.md). |
 | Native audit events for one stored player name | `/ig lookup player <playerName> <eventType> [limit] [sinceMinutes]` | Shipped | `itemgraph.command` + `itemgraph.command.lookup`; protected event types also require `itemgraph.audit`; exact stored-name match. |
 | Admin item-command outcomes | `/ig help lookup admin`; `/ig lookup ADMIN_ITEM_COMMAND_EFFECT 50 1440` | Shipped | `itemgraph.command` + `itemgraph.command.lookup` + `itemgraph.audit`; the help topic names attempt/failure/unresolved alternatives. Records do not expose command arguments or selector values; item flow must be queried separately. |
 | Creative inventory/block outcomes | `/ig lookup near <dimension> <x> <y> <z> 32 CREATIVE_SLOT_EFFECT 50 1440`; quantity: `/ig lookup filters action.creative_item_create radius.32 time.24h` | Shipped | Audit lookup requires `itemgraph.command.lookup` + `itemgraph.audit`; quantity filters are player-only. Outcome records do not by themselves prove a quantity change. |
@@ -465,7 +482,7 @@ listed boundary; `Planned` means there is no user-facing implementation to use y
 | Craft, smelt, and anvil transformations | `/ig help lookup transformations`; `/ig lookup filters action.craft radius.32 time.24h` | Partial | `itemgraph.command` + `itemgraph.command.lookup` + `itemgraph.audit`; player-only radius filter. Repeat with `action.smelt`, `action.anvil_rename`, or `action.anvil_repair`. Craft/smelt are output-only unresolved evidence with no lineage edge; matching fingerprints do not prove one physical item. Other stations are tracked by #57. |
 | Broken-container slot-removal observations | `/ig lookup near <dimension> <x> <y> <z> 16 CONTAINER_BREAK_COMPLETED`; then `/ig trace container <x> <y> <z> 50 1440` | Partial | Lookup: `itemgraph.command.lookup` + `itemgraph.audit`; trace: `itemgraph.trace` + `itemgraph.audit`. Also query `CONTAINER_BREAK_UNRESOLVED`. Slot removals can identify source container but destination/recipient stays `UNKNOWN`. |
 | Continue the issuing player's saved lookup | `/ig page <page> [session]` | Shipped | `itemgraph.command` + `itemgraph.command.page` + the originating lookup permission; protected sessions retain `itemgraph.audit`; private 30-minute session. |
-| Unified action/user/item/time/radius lookup | `/ig lookup action... radius...` or `/ig lookup filters ...` | Shipped | `itemgraph.command` + `itemgraph.command.lookup`; player-only because radius is centered on the issuing player; `SENSITIVE_LOCATION` evidence requires `itemgraph.audit`; max 12 filters. Time is relative (`time.1h`); absolute `after`/`before`/`between` and component predicates are not implemented. Console admins can use `/ig lookup near` with explicit dimension and coordinates. |
+| Unified action/user/item/time/radius lookup | `/ig lookup action... radius...` or `/ig lookup filters ...` | Shipped | `itemgraph.command` + `itemgraph.command.lookup`; player-only because radius is centered on the issuing player; `SENSITIVE_LOCATION` evidence requires `itemgraph.audit`; max 12 filters. Time is relative (`time.1h`) or absolute UTC (`after`/`before`/`between`); item detail filters need `itemgraph.metadata`. Console admins can use `/ig lookup near` with explicit dimension and coordinates. |
 | Imported legacy-row provenance lookup | `/ig lookup provenance ...` | Shipped | `itemgraph.command` + `itemgraph.command.lookup`; imported `chats`/`commands` sources also require `itemgraph.audit`. |
 | Raw item-observation details | `/ig event <observationId>` or `/ig event event:<uuid>` | Shipped | `itemgraph.command` + `itemgraph.event` + `itemgraph.audit`; numeric IDs open observations; UUIDs open related observation, transformation, or unresolved evidence; read-only. |
 | Inference explanation and evidence links | `/ig explain <edgeId>` | Shipped | `itemgraph.command` + `itemgraph.explain` + `itemgraph.audit`; confidence is deterministic. |

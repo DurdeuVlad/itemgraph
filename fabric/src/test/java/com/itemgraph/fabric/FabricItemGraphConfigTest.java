@@ -76,6 +76,7 @@ class FabricItemGraphConfigTest {
         assertEquals(20, loaded.operationalSettings().queueFrequencyTicks());
         assertEquals(100, loaded.operationalSettings().maxBatchSize());
         assertEquals(60, loaded.operationalSettings().mergeAutomationSeconds());
+        assertEquals(false, loaded.operationalSettings().ambientEvents());
         assertEquals(30_000, loaded.operationalSettings().databaseHeartbeatIntervalMs());
         assertTrue(loaded.operationalSettings().captureEnabled());
         assertFalse(loaded.griefLoggerIntegrationEnabled());

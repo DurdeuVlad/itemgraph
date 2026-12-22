@@ -1,6 +1,7 @@
 package com.itemgraph.gametest;
 
 import com.itemgraph.gametest.ExplosionWorldEventConformanceFixture;
+import com.itemgraph.gametest.StoredEvidenceWait;
 import com.itemgraph.gametest.WorldEventReplayReportFixture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -23,9 +24,11 @@ public final class WorldEventGameTests {
             BlockPos unchanged = ExplosionWorldEventConformanceFixture.triggerNoBlockEffectExplosion(helper);
             BlockPos partialCoverageCenter = ExplosionWorldEventConformanceFixture.triggerPartialCoverage(helper);
             helper.runAfterDelay(100, () -> {
-                ExplosionWorldEventConformanceFixture.assertConfirmedChange(helper, changed);
-                ExplosionWorldEventConformanceFixture.assertNoConfirmedChange(helper, unchanged);
-                ExplosionWorldEventConformanceFixture.assertPartialCoverage(helper, partialCoverageCenter);
+                StoredEvidenceWait.awaitStored(() -> {
+                    ExplosionWorldEventConformanceFixture.assertConfirmedChange(helper, changed);
+                    ExplosionWorldEventConformanceFixture.assertNoConfirmedChange(helper, unchanged);
+                    ExplosionWorldEventConformanceFixture.assertPartialCoverage(helper, partialCoverageCenter);
+                });
                 long cutoffWatermark = WorldEventReplayReportFixture.watermark();
                 if (!WorldEventReplayReportFixture.writeIfRequested(
                         helper, "neoforge", "explosion", watermark, cutoffWatermark)) {
@@ -47,9 +50,11 @@ public final class WorldEventGameTests {
             PistonWorldEventConformanceFixture.Scenario exceptional =
                     PistonWorldEventConformanceFixture.triggerExceptionalPiston(helper);
             helper.runAfterDelay(100, () -> {
-                PistonWorldEventConformanceFixture.assertSuccessfulMove(helper, moved);
-                PistonWorldEventConformanceFixture.assertBlockedAttempt(helper, blocked);
-                PistonWorldEventConformanceFixture.assertExceptionalAttempt(helper, exceptional);
+                StoredEvidenceWait.awaitStored(() -> {
+                    PistonWorldEventConformanceFixture.assertSuccessfulMove(helper, moved);
+                    PistonWorldEventConformanceFixture.assertBlockedAttempt(helper, blocked);
+                    PistonWorldEventConformanceFixture.assertExceptionalAttempt(helper, exceptional);
+                });
                 long cutoffWatermark = WorldEventReplayReportFixture.watermark();
                 if (!WorldEventReplayReportFixture.writeIfRequested(
                         helper, "neoforge", "piston", watermark, cutoffWatermark)) {
@@ -67,7 +72,9 @@ public final class WorldEventGameTests {
             var scenario = EnvironmentalWorldEventConformanceFixture.trigger(helper);
             helper.runAfterDelay(400, () -> {
                 try {
-                    EnvironmentalWorldEventConformanceFixture.assertPersisted(helper, scenario);
+                    StoredEvidenceWait.awaitStored(() -> {
+                        EnvironmentalWorldEventConformanceFixture.assertPersisted(helper, scenario);
+                    });
                     long cutoffWatermark = WorldEventReplayReportFixture.watermark();
                     if (!WorldEventReplayReportFixture.writeIfRequested(
                             helper, "neoforge", "environment", watermark, cutoffWatermark)) {

@@ -8,6 +8,7 @@ import com.itemgraph.listener.ContainerInteractionTracker.InventoryTotals;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.Container;
 import net.minecraft.world.CompoundContainer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.PlayerEnderChestContainer;
@@ -61,9 +62,9 @@ public class ContainerSessionListener {
         if (level.isClientSide() || event.isCanceled()) {
             return;
         }
-        // Only remember clicks on blocks that actually hold an inventory; this
-        // merely biases double-chest resolution, never creates a watch by itself.
-        if (level.getBlockEntity(event.getPos()) instanceof Container) {
+        // Resolves double chests and storage blocks of other mods; a click alone
+        // never creates a watch.
+        if (level.getBlockEntity(event.getPos()) != null) {
             pendingClicks.put(event.getEntity().getUUID(),
                     new PendingClick(level.dimension().location().toString(),
                             event.getPos().immutable(), level.getGameTime()));
@@ -89,6 +90,9 @@ public class ContainerSessionListener {
                 player.getUUID(), player.getX(), player.getY(), player.getZ());
         EnderChestInteractionTracker.getInstance().closeSession(
                 player.getUUID(), player.getX(), player.getY(), player.getZ());
+        if (player instanceof ServerPlayer serverPlayer) {
+            MenuTransferTracker.close(serverPlayer);
+        }
     }
 
     @SubscribeEvent
@@ -100,6 +104,9 @@ public class ContainerSessionListener {
         EnderChestInteractionTracker.getInstance().closeSession(
                 event.getEntity().getUUID(),
                 event.getEntity().getX(), event.getEntity().getY(), event.getEntity().getZ());
+        if (event.getEntity() instanceof ServerPlayer serverPlayer) {
+            MenuTransferTracker.close(serverPlayer);
+        }
     }
 
     private void resolve(Player player, AbstractContainerMenu menu) {
@@ -152,23 +159,24 @@ public class ContainerSessionListener {
 
         // Double chest (or any merged container): no block entity in the slot view —
         // recover the clicked chest position recorded this tick.
-        if (merged == null || click == null
-                || !click.levelId().equals(levelId)
-                || player.level().getGameTime() - click.gameTime() > 1) {
-            return;
-        }
-        if (!(player.level().getBlockEntity(click.pos()) instanceof Container)) {
+        BlockPos clicked = click != null && click.levelId().equals(levelId)
+                && player.level().getGameTime() - click.gameTime() <= 1 ? click.pos() : null;
+        if (merged == null || clicked == null
+                || !(player.level().getBlockEntity(clicked) instanceof Container)) {
+            if (player instanceof ServerPlayer serverPlayer) {
+                MenuTransferTracker.open(serverPlayer, menu, clicked);
+            }
             return;
         }
 
         CompoundContainer observed = merged;
-        BlockPos canonical = BlockInspectionTargets.canonicalPosition(player.level(), click.pos());
+        BlockPos canonical = BlockInspectionTargets.canonicalPosition(player.level(), clicked);
 
         ContainerInteractionTracker.getInstance().openSession(
                 player.getUUID(), player.getGameProfile().getName(),
                 key(levelId, canonical),
                 () -> snapshotTotals(observed),
-                aliases(levelId, click.pos(), canonical, player.level()));
+                aliases(levelId, clicked, canonical, player.level()));
     }
 
     private static ContainerKey key(String levelId, BlockPos pos) {

@@ -80,6 +80,7 @@ Everything below this heading and above "Not yet implemented" is live.
 /ig lookup page <page> <eventType> [limit] [sinceMinutes]
 /ig lookup action.<value> [user.<value>] [include.<value>] [exclude.<value>] [time.<value>] radius.<value>
 /ig lookup filters <name.value> ... (maximum 12 filters)
+/ig near [blocks]                            # same as /ig lookup filters radius.<blocks>; default 5
 /ig lookup provenance <sourceSha256> <table> <sourceKey> [limit]
 /ig page <page> [session]
 ```
@@ -197,8 +198,12 @@ shows those immutable rows with the replacement break ID and reason.
 
 ### Unified filtered lookup
 
-`/ig lookup filters` resolves the required radius around the issuing player's current
-dimension and position, then dispatches one read-only query on the bounded query worker.
+In chat, a lookup that names neither an action nor a user leaves out `CHAT_MESSAGE`,
+`COMMAND_ATTEMPT`, and `COMMAND_EXECUTED`, and its header says so. Otherwise the lookup
+commands would push the events at that spot off the first page. Exports never leave them out.
+
+`/ig lookup filters` resolves the radius around the issuing player's current
+dimension and position (when none is typed: 10 blocks, or 1,024 with a user filter), then dispatches one read-only query on the bounded query worker.
 `UnifiedEvidenceQueryService` reads `ig_audit_events`, `ig_observations`, and
 `ig_item_transformations` with parameterized predicates, fetching at most
 `offset + limit` rows from each source. It merges rows by timestamp descending with a
@@ -262,12 +267,15 @@ thread. The vanilla menu path follows the NeoForge 1.21.1 [`ChestMenu`](https://
 
 ### Structured chat details and location actions
 
-The visible `QueryFormatter` lines for `/ig event`, `/ig explain`, `/ig trace`, and paged
-history lookups remain unchanged. Player chat rows may carry a bounded hover payload with
+The console and the log always print the full `QueryFormatter` lines. In player chat,
+`/ig trace` and history lookups show one `ChatSummary` line per row instead; the full line
+moves into the hover, and a click runs `/ig event <id>` or `/ig explain <id>` for that row.
+Every row that is not `OBSERVED` names its class in the short line, inferred rows with their
+confidence. `/ig event` and `/ig explain` keep their full lines. Player chat rows may carry a bounded hover payload with
 evidence class, safe item identity, canonical fingerprint hash when present, event kind,
 exact UTC timestamp, and recorded endpoints. Raw NBT and component serialization are never
-included. Console output stays plain text. Recorded spatial endpoints may add a `[Go to ...]`
-action that works only for the requesting player through a short-lived, one-use token; the
+included. Console output stays plain text. Recorded spatial endpoints may add a `Go to:`
+link that works only for the requesting player through a short-lived, one-use token; the
 token stores the exact permission nodes for the originating query and checks them again on
 click. The link's hover discloses that it teleports only the clicker. At most eight links
 are rendered; when more distinct locations were recorded a closing line reports how many
@@ -275,9 +283,9 @@ were not shown. The target dimension must currently be loaded, and all target co
 must be finite.
 
 **Chat density is a deliberate trade-off (recorded limit).** Each result row is its own
-chat message, so a `limit=100` lookup produces ~101 lines plus up to eight `[Go to ...]`
-link lines and the `[Previous]/[Next]` action row. There is no compact mode: per-row
-hovers carry evidence identity and must not be stripped to save lines. If flooding
+chat message, so a `limit=100` lookup produces ~101 short lines plus one line of up to eight
+`Go to:` links and the `[Previous]/[Next]` action row. Per-row hovers carry evidence
+identity and must not be stripped to save lines. If flooding
 becomes a complaint, the designated remedy is a summary mode (count + top N + a
 "page for more" prompt), not thinner rows.
 
@@ -290,7 +298,7 @@ the originating query with a tighter `limit` or narrower filters.
 ### Not-found handling
 
 A missing id is reported as a command **failure** with a plain message
-(`No observation #42 exists in ig_observations.`), never an empty success and never a
+(`There is no recorded observation #42. Trace and lookup results show the numbers.`), never an empty success and never a
 stack trace. For `/ig trace item` this matters most: an unknown fingerprint id and a real
 item with no recorded movement are different findings, and conflating them would let a
 typo read as "nothing ever happened to it".
@@ -434,9 +442,9 @@ background worker and returns immediately; `/ig status` reports its result when 
 Support:
 
 - `since` — implemented as positional `sinceMinutes` on `/ig trace item`, `/ig trace player`, `/ig trace container`, and all `/ig gui` commands
-- `after` — not implemented
-- `before` — not implemented
-- `between` — not implemented
+- `time.<n><unit>` — relative window in `/ig lookup` filters
+- `after`, `before`, and `between` — absolute UTC windows in the filters of `/ig lookup`,
+  `/ig trace item-filtered`, `/ig gui item-filtered`, and `/ig export`
 
 Avoid unbounded searches by default.
 

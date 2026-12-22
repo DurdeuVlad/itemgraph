@@ -46,6 +46,11 @@ public abstract class ServerPlayerMixin {
         FabricContainerSessionListener.onMenuClosing((ServerPlayer) (Object) this);
     }
 
+    @Inject(method = "doCloseContainer", at = @At("RETURN"))
+    private void itemgraph$closedContainerMenu(CallbackInfo callback) {
+        FabricContainerSessionListener.onMenuClosed((ServerPlayer) (Object) this);
+    }
+
     @Inject(method = "die", at = @At("HEAD"))
     private void itemgraph$beginPlayerDeathCapture(DamageSource source, CallbackInfo callback) {
         FabricNativeAuditEventListener.beginPlayerDeathCapture((ServerPlayer) (Object) this);

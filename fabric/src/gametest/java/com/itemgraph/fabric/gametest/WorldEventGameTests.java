@@ -2,6 +2,7 @@ package com.itemgraph.fabric.gametest;
 
 import com.itemgraph.gametest.ExplosionWorldEventConformanceFixture;
 import com.itemgraph.gametest.PistonWorldEventConformanceFixture;
+import com.itemgraph.gametest.StoredEvidenceWait;
 import com.itemgraph.gametest.WorldEventReplayReportFixture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -19,9 +20,11 @@ public final class WorldEventGameTests implements FabricGameTest {
             BlockPos unchanged = ExplosionWorldEventConformanceFixture.triggerNoBlockEffectExplosion(helper);
             BlockPos partialCoverageCenter = ExplosionWorldEventConformanceFixture.triggerPartialCoverage(helper);
             helper.runAfterDelay(100, () -> {
-                ExplosionWorldEventConformanceFixture.assertConfirmedChange(helper, changed);
-                ExplosionWorldEventConformanceFixture.assertNoConfirmedChange(helper, unchanged);
-                ExplosionWorldEventConformanceFixture.assertPartialCoverage(helper, partialCoverageCenter);
+                StoredEvidenceWait.awaitStored(() -> {
+                    ExplosionWorldEventConformanceFixture.assertConfirmedChange(helper, changed);
+                    ExplosionWorldEventConformanceFixture.assertNoConfirmedChange(helper, unchanged);
+                    ExplosionWorldEventConformanceFixture.assertPartialCoverage(helper, partialCoverageCenter);
+                });
                 long cutoffWatermark = WorldEventReplayReportFixture.watermark();
                 if (!WorldEventReplayReportFixture.writeIfRequested(
                         helper, "fabric", "explosion", watermark, cutoffWatermark)) {
@@ -43,9 +46,11 @@ public final class WorldEventGameTests implements FabricGameTest {
             PistonWorldEventConformanceFixture.Scenario exceptional =
                     PistonWorldEventConformanceFixture.triggerExceptionalPiston(helper);
             helper.runAfterDelay(100, () -> {
-                PistonWorldEventConformanceFixture.assertSuccessfulMove(helper, moved);
-                PistonWorldEventConformanceFixture.assertBlockedAttempt(helper, blocked);
-                PistonWorldEventConformanceFixture.assertExceptionalAttempt(helper, exceptional);
+                StoredEvidenceWait.awaitStored(() -> {
+                    PistonWorldEventConformanceFixture.assertSuccessfulMove(helper, moved);
+                    PistonWorldEventConformanceFixture.assertBlockedAttempt(helper, blocked);
+                    PistonWorldEventConformanceFixture.assertExceptionalAttempt(helper, exceptional);
+                });
                 long cutoffWatermark = WorldEventReplayReportFixture.watermark();
                 if (!WorldEventReplayReportFixture.writeIfRequested(
                         helper, "fabric", "piston", watermark, cutoffWatermark)) {
@@ -63,7 +68,9 @@ public final class WorldEventGameTests implements FabricGameTest {
             var scenario = com.itemgraph.gametest.EnvironmentalWorldEventConformanceFixture.trigger(helper);
             helper.runAfterDelay(400, () -> {
                 try {
-                    com.itemgraph.gametest.EnvironmentalWorldEventConformanceFixture.assertPersisted(helper, scenario);
+                    StoredEvidenceWait.awaitStored(() -> {
+                        com.itemgraph.gametest.EnvironmentalWorldEventConformanceFixture.assertPersisted(helper, scenario);
+                    });
                     long cutoffWatermark = WorldEventReplayReportFixture.watermark();
                     if (!WorldEventReplayReportFixture.writeIfRequested(
                             helper, "fabric", "environment", watermark, cutoffWatermark)) {

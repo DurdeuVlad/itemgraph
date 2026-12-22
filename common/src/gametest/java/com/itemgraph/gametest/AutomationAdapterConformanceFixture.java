@@ -95,12 +95,14 @@ public final class AutomationAdapterConformanceFixture {
                     helper.fail("native adapter evidence readback timed out");
                     return;
                 }
+                StoredEvidenceWait.realTimeTick();
                 pollReadback(helper, endpointKeys, replayStartedAt, readback, tick + 1);
                 return;
             }
             try {
                 List<Row> rows = readback.join();
                 if (rows.size() < 2 && tick < 160) {
+                    StoredEvidenceWait.realTimeTick();
                     helper.runAtTickTime(1,
                             () -> pollPersistence(helper, endpointKeys, replayStartedAt, tick + 1));
                     return;

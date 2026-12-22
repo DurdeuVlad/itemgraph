@@ -190,6 +190,7 @@ public final class UnifiedEvidenceQueryService {
         }
         List<Object> args = new ArrayList<>();
         appendActionFilter(sql, args, "UPPER(g.action_type)", filters.eventTypes(), true);
+        appendChatAndCommandExclusion(sql, args, "UPPER(g.action_type)", filters);
         appendEvidenceClassFilter(sql, args,
                 "CASE WHEN s.source_sha256 IS NOT NULL THEN 'UNRESOLVED' ELSE COALESCE(g.evidence_class, 'OBSERVED') END",
                 filters.evidenceClasses());
@@ -279,6 +280,7 @@ public final class UnifiedEvidenceQueryService {
         }
         List<Object> args = new ArrayList<>();
         appendActionFilter(sql, args, "UPPER(event_type)", filters.eventTypes(), false);
+        appendChatAndCommandExclusion(sql, args, "UPPER(event_type)", filters);
         appendEvidenceClassFilter(sql, args,
                 "CASE WHEN s.superseding_event_id IS NOT NULL THEN 'UNRESOLVED' ELSE "
                         + taxonomyEvidenceClassSql(EventTaxonomy.Surface.AUDIT_EVENT, "event_type") + " END",
@@ -679,6 +681,13 @@ public final class UnifiedEvidenceQueryService {
             }
         }
         sql.append(")");
+    }
+
+    private static void appendChatAndCommandExclusion(StringBuilder sql, List<Object> args, String expression,
+                                                      AuditLookupFilters filters) {
+        if (!filters.withoutChatAndCommands()) return;
+        sql.append(" AND ").append(expression).append(" NOT IN (?, ?, ?)");
+        args.addAll(AuditLookupFilters.CHAT_AND_COMMANDS);
     }
 
     private static void appendItemIdPredicates(StringBuilder sql, List<Object> args,

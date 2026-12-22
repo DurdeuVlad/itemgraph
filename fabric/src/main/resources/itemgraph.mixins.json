@@ -4,7 +4,7 @@
   "package": "com.itemgraph.fabric.mixin",
   "compatibilityLevel": "JAVA_21",
   "refmap": "itemgraph-refmap.json",
-  "server": [
+  "mixins": [
     "ArmorStandInteractionMixin",
     "EntityInteractionMixin",
     "UseEntityCallbackInvokerMixin",

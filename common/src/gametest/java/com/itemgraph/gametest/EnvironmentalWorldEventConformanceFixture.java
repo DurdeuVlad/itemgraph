@@ -59,6 +59,8 @@ public final class EnvironmentalWorldEventConformanceFixture {
             level.setBlock(fluidTarget.north(), Blocks.STONE.defaultBlockState(), 3);
             level.setBlock(fluidTarget.south(), Blocks.STONE.defaultBlockState(), 3);
             level.setBlock(fluidTarget.east(), Blocks.STONE.defaultBlockState(), 3);
+            // Fluids are recorded by default only when they wash a block away; thin snow drops nothing.
+            level.setBlock(fluidTarget, Blocks.SNOW.defaultBlockState(), 3);
             level.setBlock(fluidSource, Blocks.WATER.defaultBlockState(), 3);
 
             boolean fireTickWasEnabled = level.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK);

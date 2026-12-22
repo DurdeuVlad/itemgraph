@@ -54,6 +54,7 @@ initialization logs also identify the selected backend.
 | Network database keepalive | `operations.database_heartbeat_interval_ms` | `database_heartbeat_interval_ms` | integer / `30000` | `[1000,3600000]` milliseconds; best-effort validation of the shared MySQL/MariaDB connection on the ItemGraph worker; SQLite does not send heartbeats | Restart |
 | Native capture | `capture.enabled` | `capture_enabled` | boolean / `true` | `true` or `false`; false suppresses new ItemGraph-native records and does not change the separately configured GriefLogger migration bridge | Restart |
 | Merge automation transfers | `capture.merge_automation_seconds` | `merge_automation_seconds` | integer / `60` | `[0,3600]` seconds. The first hopper or capability transfer of an item is stored at once; identical repeats within this window become one row with the exact total quantity, transfer count, and start and end time. `0` stores every transfer as its own row | Restart |
+| Ambient events | `capture.ambient_events` | `ambient_events` | boolean / `false` | `true` also records every mob spawn and despawn (`ENTITY_SPAWN`, `ENTITY_DESPAWN`) and fluids flowing into air or another fluid. They move no items and can add hundreds of thousands of records per day. Kills, item entities, projectiles, and fluids that wash away a block are always recorded | Restart |
 | Raw evidence retention | `retention.raw_evidence` | `raw_evidence_retention` | string / `indefinite` | `indefinite` keeps everything. A number of days in `[7,36500]`, for example `"90"`, deletes older evidence once a day, for good | Restart |
 
 `general.language` selects server-rendered ItemGraph message resources. The
@@ -68,16 +69,16 @@ only in the pinned GriefLogger 26.2 source research, not in ItemGraph's shipped
 locale set. The exact GriefLogger 1.2.10-1.21.1 release fixture has no locale
 inventory, so no exact-release locale compatibility claim is made.
 
-Localization coverage is deliberately partial (recorded scope). All 217 catalog
+Localization coverage is deliberately partial (recorded scope). All 298 catalog
 keys are present and validated in each of `en_us`, `nl_nl`, and `zh_tw`, but the
 nine `source.<sha256>` hover/action-label keys (Evidence, Item, Canonical metadata
-fingerprint, Event, UTC time, Origin, Destination, Previous, Next) are the only
-translated `sourceText` phrases: the 36 `/ig help` topic bodies, the five-line
-command overview, and the permission recipes resolve to their English source
+fingerprint, Event, UTC time, Origin, Destination, Previous, Next) and the five-line
+command overview are the only translated `sourceText` phrases: the 36 `/ig help`
+topic bodies and the permission recipes resolve to their English source
 strings under `nl_nl`/`zh_tw`. This is intentional — fallback stays readable
 English and clients need no assets. `ItemGraphLanguage.sourceFallbackInventory`
 returns the exact untranslated phrase set if coverage is ever extended; the
-overview plus the `journeys` and `permissions` topics are the natural first
+`journeys` and `permissions` topics are the natural first
 candidates.
 
 ### Deleting old evidence

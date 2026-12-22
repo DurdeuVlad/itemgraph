@@ -80,6 +80,8 @@ public final class ItemGraphCommands {
     private static final AuditService AUDIT_SERVICE = new AuditService();
     /** Published GriefLogger lookup pages default to ten rows; native extensions use twenty. */
     private static final int GRIEFLOGGER_DEFAULT_LIMIT = 10;
+    /** {@code /ig near} without a number looks at the player's direct surroundings. */
+    private static final int NEAR_RADIUS = 5;
     private static final int MAX_PAGE_SESSIONS_PER_PLAYER = 8;
     private static final Map<UUID, Map<UUID, AuditPageSession>> AUDIT_PAGE_SESSIONS = new ConcurrentHashMap<>();
     private static final long PAGE_SESSION_TTL_MS = 30L * 60L * 1_000L;
@@ -159,7 +161,14 @@ public final class ItemGraphCommands {
                                 .then(Commands.argument("topic", StringArgumentType.greedyString())
                                         .suggests(ItemGraphCommands::suggestHelpTopics)
                                         .executes(ItemGraphCommands::helpTopic)))
-                        .then(Commands.literal("status").executes(ItemGraphCommands::status))
+                        .then(Commands.literal("status").executes(ctx -> status(ctx, false))
+                                .then(Commands.literal("full").executes(ctx -> status(ctx, true))))
+                        .then(Commands.literal("near")
+                                .requires(source -> ItemGraphPermissions.canUse(source, ItemGraphPermissions.LOOKUP))
+                                .executes(ctx -> lookupAuditFilters(ctx, "radius." + NEAR_RADIUS))
+                                .then(Commands.argument("blocks", IntegerArgumentType.integer(1, 1_024))
+                                        .executes(ctx -> lookupAuditFilters(ctx,
+                                                "radius." + IntegerArgumentType.getInteger(ctx, "blocks")))))
                         .then(Commands.literal("audit").requires(source -> ItemGraphPermissions.canUse(source, ItemGraphPermissions.AUDIT))
                                 .executes(ItemGraphCommands::audit))
                         .then(buildExportCommand())
@@ -342,8 +351,9 @@ public final class ItemGraphCommands {
         return Map.copyOf(hovers);
     }
 
-    private static Map<Integer, QueryDispatcher.ChatHoverDetail> traceHovers(TraceResult result) {
+    private static Map<Integer, QueryDispatcher.ChatHoverDetail> traceHovers(TraceResult result, List<String> lines) {
         Map<Integer, QueryDispatcher.ChatHoverDetail> hovers = new java.util.HashMap<>();
+        long nowMs = System.currentTimeMillis();
         for (int i = 0; i < result.hops().size(); i++) {
             var hop = result.hops().get(i);
             String evidenceClass = hop.evidenceClass() == EventTaxonomy.EvidenceClass.UNRESOLVED ? "UNRESOLVED"
@@ -354,7 +364,18 @@ public final class ItemGraphCommands {
                         : hop.kind() == com.itemgraph.query.TraceHop.Kind.OBSERVED ? "OBSERVED"
                         : "INFERRED conf=" + QueryFormatter.formatConfidence(hop.confidence());
             hovers.put(i + 2, chatHover(evidenceClass, hop.item(), hop.detail(), hop.timestampMs(),
-                    hop.origin(), hop.destination()));
+                    hop.origin(), hop.destination()).withSummary(
+                    ChatSummary.of(hop, result.fingerprint() == null, nowMs), ChatSummary.commandFor(hop)));
+        }
+        if (!result.hops().isEmpty()) {
+            hovers.put(0, QueryDispatcher.ChatHoverDetail.headline(ChatSummary.traceHeader(result)));
+            hovers.put(1, QueryDispatcher.ChatHoverDetail.headline(null)); // The window and limit the player just typed.
+            int note = lines.indexOf(QueryFormatter.sessionNote());
+            if (note >= 0) hovers.put(note, QueryDispatcher.ChatHoverDetail.headline(null));
+            // Every line already carries its own tag, so the totals add nothing in chat.
+            hovers.put(lines.indexOf(QueryFormatter.traceCounts(result)), QueryDispatcher.ChatHoverDetail.headline(null));
+            hovers.put(lines.indexOf(QueryFormatter.traceLegend(result)),
+                    QueryDispatcher.ChatHoverDetail.headline(ChatSummary.legend()));
         }
         return Map.copyOf(hovers);
     }
@@ -665,7 +686,7 @@ public final class ItemGraphCommands {
     private static int help(CommandContext<CommandSourceStack> ctx) {
         CommandSourceStack source = ctx.getSource();
         CommandHelp.overviewLines().forEach(line ->
-                source.sendSuccess(() -> Component.literal(ItemGraphLanguage.sourceText(line)), false));
+                source.sendSuccess(() -> helpLine(line), false));
         return 1;
     }
 
@@ -763,8 +784,20 @@ public final class ItemGraphCommands {
                     topic, closest)));
             return 0;
         }
-        lines.forEach(line -> source.sendSuccess(() -> Component.literal(ItemGraphLanguage.sourceText(line)), false));
+        lines.forEach(line -> source.sendSuccess(() -> helpLine(line), false));
         return 1;
+    }
+
+    private static final java.util.regex.Pattern HELP_COMMAND = java.util.regex.Pattern.compile("/ig(?: [a-z][a-z-]*)+ ?");
+
+    /** A click puts the first command of the line into the chat box, ready to complete. */
+    static Component helpLine(String line) {
+        var component = Component.literal(ItemGraphLanguage.sourceText(line));
+        var command = HELP_COMMAND.matcher(line);
+        if (!command.find()) return component;
+        String suggestion = command.group();
+        return component.withStyle(style -> style.withClickEvent(new net.minecraft.network.chat.ClickEvent(
+                net.minecraft.network.chat.ClickEvent.Action.SUGGEST_COMMAND, suggestion)));
     }
 
     private static CompletableFuture<Suggestions> suggestHelpTopics(
@@ -1050,7 +1083,7 @@ public final class ItemGraphCommands {
             TraceResult result = TRACE_QUERIES.trace(conn, fp.id(), limit, window);
             List<String> lines = QueryFormatter.formatTrace(result);
             return QueryDispatcher.QueryOutput.found(lines, locationsForHops(result), List.of(),
-                    traceHovers(result));
+                    traceHovers(result, lines));
         });
     }
 
@@ -1098,7 +1131,7 @@ public final class ItemGraphCommands {
                     + " " + filters.window().normalizedPredicate()));
             lines.addAll(QueryFormatter.formatTrace(result));
             Map<Integer, QueryDispatcher.ChatHoverDetail> hovers = new java.util.HashMap<>();
-            traceHovers(result).forEach((line, hover) -> hovers.put(line + 1, hover));
+            traceHovers(result, lines.subList(1, lines.size())).forEach((line, hover) -> hovers.put(line + 1, hover));
             return QueryDispatcher.QueryOutput.found(lines, locationsForHops(result), List.of(), hovers);
         });
     }
@@ -1125,7 +1158,7 @@ public final class ItemGraphCommands {
             }
             List<String> lines = QueryFormatter.formatTrace(result);
             return QueryDispatcher.QueryOutput.found(lines, locationsForHops(result), List.of(),
-                    traceHovers(result));
+                    traceHovers(result, lines));
         });
     }
 
@@ -1153,7 +1186,7 @@ public final class ItemGraphCommands {
             }
             List<String> lines = QueryFormatter.formatTrace(result);
             return QueryDispatcher.QueryOutput.found(lines, locationsForHops(result), List.of(),
-                    traceHovers(result));
+                    traceHovers(result, lines));
         });
     }
 
@@ -1333,7 +1366,8 @@ public final class ItemGraphCommands {
         }
         AuditLookupFilters filters;
         try {
-            filters = AuditLookupFilters.parse(expression, System.currentTimeMillis());
+            filters = AuditLookupFilters.parse(AuditLookupFilters.withDefaultRadius(expression), System.currentTimeMillis())
+                    .forLookingAround();
         } catch (IllegalArgumentException e) {
             source.sendFailure(Component.literal(ItemGraphLanguage.text("lookup.invalid_filter",
                     "[ItemGraph] Invalid lookup filter: {0}", e.getMessage())));
@@ -1503,13 +1537,15 @@ public final class ItemGraphCommands {
                         session.centerX(), session.centerY(), session.centerZ(), clampedLimit, offset);
                 lines = QueryFormatter.formatUnifiedEvidence(evidence, filter);
                 returnedRows = evidence.size();
-                addUnifiedPresentation(evidence, locationPermissions, locations, hovers);
+                addUnifiedPresentation(ChatSummary.lookupHeader(session.radius(), session.filters() != null
+                        && session.filters().withoutChatAndCommands()), evidence, locationPermissions, locations, hovers);
             } else if (session.exactPositions() != null && !session.exactPositions().isEmpty()) {
                 List<UnifiedEvidenceDetail> evidence = UNIFIED_EVIDENCE_QUERIES.findExact(
                         conn, session.levelId(), session.exactPositions(), clampedLimit, offset);
                 lines = QueryFormatter.formatUnifiedEvidence(evidence, filter);
                 returnedRows = evidence.size();
-                addUnifiedPresentation(evidence, locationPermissions, locations, hovers);
+                addUnifiedPresentation(ChatSummary.lookupHeader(session.radius(), session.filters() != null
+                        && session.filters().withoutChatAndCommands()), evidence, locationPermissions, locations, hovers);
             } else {
                 List<AuditEventDetail> events = AUDIT_EVENT_QUERIES.find(
                                 conn, session.eventType(), session.playerName(),
@@ -1517,7 +1553,7 @@ public final class ItemGraphCommands {
                                 session.centerZ(), session.radius(), clampedLimit, offset);
                 lines = QueryFormatter.formatAuditEvents(events, filter);
                 returnedRows = events.size();
-                addAuditPresentation(events, locationPermissions, locations, hovers);
+                addAuditPresentation(ChatSummary.lookupHeader(session.radius(), false), events, locationPermissions, locations, hovers);
             }
             boolean hasNextPage = standaloneCommand
                     && canCheckNextAuditPage(effectivePage, clampedLimit, offset, returnedRows)
@@ -1527,23 +1563,28 @@ public final class ItemGraphCommands {
         });
     }
 
-    private static void addAuditPresentation(List<AuditEventDetail> events, List<String> permissions,
+    private static void addAuditPresentation(String header, List<AuditEventDetail> events, List<String> permissions,
                                              List<QueryDispatcher.LocationAction> locations,
                                              Map<Integer, QueryDispatcher.ChatHoverDetail> hovers) {
+        if (!events.isEmpty()) hovers.put(0, QueryDispatcher.ChatHoverDetail.headline(header));
+        long nowMs = System.currentTimeMillis();
         for (int i = 0; i < events.size(); i++) {
             AuditEventDetail event = events.get(i);
             String location = event.levelName() == null ? "dimension not recorded"
                     : event.levelName() + " " + coordinateSummary(event.x(), event.y(), event.z());
-            hovers.put(i + 1, new QueryDispatcher.ChatHoverDetail("OBSERVED",
+            hovers.put(i + 1, new QueryDispatcher.ChatHoverDetail(QueryFormatter.evidenceClass(event),
                     "audit event #" + event.id(), "not recorded", event.eventType(),
-                    QueryFormatter.formatTime(event.timestampMs()), location, "destination not recorded"));
+                    QueryFormatter.formatTime(event.timestampMs()), location, "destination not recorded")
+                    .withSummary(ChatSummary.of(event, QueryFormatter.evidenceClass(event), nowMs), null));
             addLocation(event.levelName(), event.x(), event.y(), event.z(), permissions, locations);
         }
     }
 
-    private static void addUnifiedPresentation(List<UnifiedEvidenceDetail> evidence, List<String> permissions,
+    private static void addUnifiedPresentation(String header, List<UnifiedEvidenceDetail> evidence, List<String> permissions,
                                                List<QueryDispatcher.LocationAction> locations,
                                                Map<Integer, QueryDispatcher.ChatHoverDetail> hovers) {
+        if (!evidence.isEmpty()) hovers.put(0, QueryDispatcher.ChatHoverDetail.headline(header));
+        long nowMs = System.currentTimeMillis();
         for (int i = 0; i < evidence.size(); i++) {
             UnifiedEvidenceDetail row = evidence.get(i);
             String location = row.levelName() == null ? "dimension not recorded"
@@ -1551,7 +1592,8 @@ public final class ItemGraphCommands {
                     : row.levelName() + " " + coordinateSummary(row.x(), row.y(), row.z());
             hovers.put(i + 1, new QueryDispatcher.ChatHoverDetail(row.evidenceClass(),
                     row.source() + " " + row.evidenceId(), "not recorded", row.actionType(),
-                    QueryFormatter.formatTime(row.timestampMs()), location, "destination not recorded"));
+                    QueryFormatter.formatTime(row.timestampMs()), location, "destination not recorded")
+                    .withSummary(ChatSummary.of(row, nowMs), ChatSummary.commandFor(row.evidenceId())));
             if (row.x() != null && row.y() != null && row.z() != null) {
                 addLocation(row.levelName(), row.x(), row.y(), row.z(), permissions, locations);
             }
@@ -1814,8 +1856,10 @@ public final class ItemGraphCommands {
                 ctx.getSource().getEntity() instanceof ServerPlayer);
     }
 
-    private static int status(CommandContext<CommandSourceStack> ctx) {
+    /** Players get a short answer unless they ask for the full diagnostics; the console always gets all. */
+    private static int status(CommandContext<CommandSourceStack> ctx, boolean fullRequested) {
         CommandSourceStack source = ctx.getSource();
+        boolean full = fullRequested || !(source.getEntity() instanceof ServerPlayer);
         String modVersion = runtimeInformation.modVersion();
         var sourceAdapter = IngestionService.getInstance().getAdapter();
         String glStatus = !sourceAdapter.isIntegrationEnabled()
@@ -1839,7 +1883,7 @@ public final class ItemGraphCommands {
         source.sendSuccess(() -> Component.literal(statusActionLine(internalObs.getCaptureState(), dbConnected,
                 internalObs.getTotalDropped(), lastResult != null && !lastResult.success(),
                 lastCorrelation != null && !lastCorrelation.success())), false);
-        source.sendSuccess(() -> Component.literal(ItemGraphLanguage.text("status.summary",
+        if (full) source.sendSuccess(() -> Component.literal(ItemGraphLanguage.text("status.summary",
                 "[ItemGraph] version={0} griefLogger={1} db={2} backend={3} schemaVersion={4} maxPageSize={5} databaseConnectionTimeoutMs={6} useIndexes={7}",
                 modVersion, glStatus, ItemGraphLanguage.text(dbConnected ? "status.connected" : "status.disconnected",
                         dbConnected ? "connected" : "NOT CONNECTED"), backend, db.getCurrentSchemaVersion(),
@@ -1847,7 +1891,7 @@ public final class ItemGraphCommands {
                         ? ItemGraphLanguage.text("status.not_configured", "not configured") : dbSettings.connectionTimeoutMs(),
                 dbSettings == null ? ItemGraphLanguage.text("status.not_configured", "not configured") : dbSettings.useIndexes())), false);
 
-        runtimeStatusLines(ingestion, lastResult, lastCorrelation, internalObs, entityTracker,
+        if (full) runtimeStatusLines(ingestion, lastResult, lastCorrelation, internalObs, entityTracker,
                 capabilityQueueRejections).forEach(line -> source.sendSuccess(() -> Component.literal(line), false));
         if (!dbConnected) {
             source.sendFailure(Component.literal(ItemGraphLanguage.text("status.db_stats_unavailable",
@@ -1904,7 +1948,13 @@ public final class ItemGraphCommands {
                     : ItemGraphLanguage.text("status.retention_days", "[ItemGraph] retention: records older than {0} days are deleted daily.", retentionDays))
                     + (deletedBefore == 0 ? "" : " " + ItemGraphLanguage.text("cleanup.note",
                             "Records before {0} were deleted by a cleanup.", QueryFormatter.formatTime(deletedBefore))));
-            return QueryDispatcher.QueryOutput.found(statusLines);
+            if (full) return QueryDispatcher.QueryOutput.found(statusLines);
+            return QueryDispatcher.QueryOutput.found(List.of(
+                    ItemGraphLanguage.text("status.short_counts",
+                            "[ItemGraph] {0}: {1} item movements, {2} other events, and {3} inferred links recorded.",
+                            modVersion, totalObservations, totalAuditEvents, activeEdges),
+                    statusLines.getLast(),
+                    ItemGraphLanguage.text("status.short_more", "[ItemGraph] All diagnostics: /ig status full")));
         });
     }
 

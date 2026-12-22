@@ -32,11 +32,11 @@ public final class CommandHelp {
 
     static List<String> overviewLines() {
         return List.of(
-                "[ItemGraph] Trace: /ig trace item <query>; commands: /ig help commands.",
-                "[ItemGraph] Nearby: /ig help lookup near; tasks: /ig help journeys.",
-                "[ItemGraph] Inspect: /ig inspect on (click blocks/containers).",
-                "[ItemGraph] Evidence: /ig event <id>; inferred edge: /ig explain <id>.",
-                "[ItemGraph] Required: itemgraph.command; permissions: /ig help permissions.");
+                "[ItemGraph] What happened here? /ig near, or /ig inspect on and click a block.",
+                "[ItemGraph] Where did an item go? /ig trace item <name>",
+                "[ItemGraph] What did a player move? /ig trace player <name>",
+                "[ItemGraph] Why? Recorded: /ig event <id>; inferred edge: /ig explain <id>.",
+                "[ItemGraph] More: /ig help commands; tasks: /ig help journeys.");
     }
 
     /** Registers every static help sentence so catalog keys can be validated before database startup. */
@@ -123,7 +123,7 @@ public final class CommandHelp {
                 "[ItemGraph] BROWSE: /ig gui item stone; /ig help gui; /ig gui container.",
                 "[ItemGraph] PLAYER? /ig trace player <playerName>; /ig help trace player.",
                 "[ItemGraph] CHEST? /ig trace container; /ig help trace container.",
-                "[ItemGraph] NEARBY? /ig lookup near; /ig help lookup; /ig inspect.",
+                "[ItemGraph] NEARBY? /ig near; /ig lookup near; /ig help lookup; /ig inspect.",
                 "[ItemGraph] WHY LINKED? /ig event <observationId>; /ig explain <edgeId>.",
                 "[ItemGraph] REPORT? /ig export; /ig help export. PAGES: /ig page <page>.",
                 "[ItemGraph] OPS: /ig status; /ig audit; /ig purge; /ig ingest history or now.",
@@ -208,10 +208,10 @@ public final class CommandHelp {
                 "[ItemGraph] Admin quick start: https://github.com/DurdeuVlad/itemgraph/blob/main/docs/ADMIN_QUICK_START.md",
                 "[ItemGraph] Example: read it before granting permissions or your first capture check."));
         topics.put("status", List.of(
-                "[ItemGraph] Syntax: /ig status",
+                "[ItemGraph] Syntax: /ig status, or /ig status full for the DIAGNOSTIC counters.",
                 "[ItemGraph] ACTION reports DB/capture state and a safe next step when known.",
                 "[ItemGraph] No reported stop still does not prove event coverage.",
-                "[ItemGraph] DIAGNOSTIC counters follow; they do not form a health score.",
+                "[ItemGraph] DIAGNOSTIC counters do not form a health score.",
                 "[ItemGraph] RUNNING means the worker started, not database health or capture success. Check captureState, database, dropped, lastCycle, and lastPass.",
                 "[ItemGraph] Status shows facts, not calibrated health thresholds. See the admin quick start for units, reset windows, and recovery next steps.",
                 "[ItemGraph] Example: /ig status"));
@@ -333,7 +333,7 @@ public final class CommandHelp {
                 "[ItemGraph] Start: /ig lookup <filters...>; grant itemgraph.command.lookup.",
                 "[ItemGraph] Filters: action, user, include, exclude, time, radius, state.",
                 "[ItemGraph] Alias: /ig lookup filters. More: /ig help lookup metadata.",
-                "[ItemGraph] Player-only: radius uses your position/dimension; max 1024.",
+                "[ItemGraph] Player-only: radius uses your position; default 10, with user 1024.",
                 "[ItemGraph] From console: /ig lookup near; syntax: /ig help lookup near.",
                 "[ItemGraph] Include/exclude are exclusive; values may be comma-separated.",
                 "[ItemGraph] Results: 10 default, 100 max; source and evidence IDs included.",

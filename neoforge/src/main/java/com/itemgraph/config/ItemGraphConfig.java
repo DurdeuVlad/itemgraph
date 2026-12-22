@@ -32,6 +32,7 @@ public class ItemGraphConfig {
     public static final ModConfigSpec.ConfigValue<Integer> DATABASE_HEARTBEAT_INTERVAL_MS;
     public static final ModConfigSpec.ConfigValue<Boolean> CAPTURE_ENABLED;
     public static final ModConfigSpec.ConfigValue<Integer> MERGE_AUTOMATION_SECONDS;
+    public static final ModConfigSpec.ConfigValue<Boolean> AMBIENT_EVENTS;
 
     /**
      * Fallback used when the NeoForge config spec is not loaded (unit tests, or a
@@ -114,6 +115,10 @@ public class ItemGraphConfig {
                 "0 stores every single transfer, which can grow the database by gigabytes per day"),
                 "merge_automation_seconds", "capture.merge_automation_seconds",
                 ItemGraphOperationalSettings.DEFAULT_MERGE_AUTOMATION_SECONDS, 0, 3_600);
+        AMBIENT_EVENTS = defineBoolean(BUILDER.comment(
+                "Also record every mob spawn and despawn, and fluids flowing into empty space. These move no",
+                "items and can add hundreds of thousands of records per day; restart after changing"),
+                "ambient_events", "capture.ambient_events", false);
         BUILDER.pop();
 
         BUILDER.push("storage");
@@ -272,6 +277,6 @@ public class ItemGraphConfig {
         return new ItemGraphOperationalSettings(MAX_PAGE_SIZE.get(), SERVER_SIDE_ONLY.get(),
                 QUEUE_POLL_INTERVAL_MS.get(), QUEUE_FREQUENCY_TICKS.get(), MAX_BATCH_SIZE.get(),
                 DATABASE_HEARTBEAT_INTERVAL_MS.get(), CAPTURE_ENABLED.get(),
-                RAW_EVIDENCE_RETENTION.get(), MERGE_AUTOMATION_SECONDS.get());
+                RAW_EVIDENCE_RETENTION.get(), MERGE_AUTOMATION_SECONDS.get(), AMBIENT_EVENTS.get());
     }
 }

@@ -193,9 +193,7 @@ public final class FabricNativeAuditEventListener {
         if (inspectionResult != null) {
             return inspectionResult;
         }
-        if (BlockInspectionTargets.isInspectableRightClickTarget(level, pos)) {
-            FabricContainerSessionListener.rememberClick(player, level, pos);
-        }
+        FabricContainerSessionListener.rememberClick(player, level, pos);
         recordBlockInteractionAttempt(player, level, pos, hand);
         return InteractionResult.PASS;
     }
@@ -340,6 +338,7 @@ public final class FabricNativeAuditEventListener {
         clearDisconnectState(playerId);
         submit("PLAYER_QUIT", player, player.level(), player.blockPosition(), null, null);
         FabricContainerSessionListener.onMenuClosing(player);
+        FabricContainerSessionListener.onMenuClosed(player);
     }
 
     static void clearDisconnectState(UUID playerId) {

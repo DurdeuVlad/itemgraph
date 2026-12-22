@@ -278,8 +278,9 @@ include staff-private evidence and additionally requires `itemgraph.audit` befor
 query and before a page-continuation probe. Grant `itemgraph.audit` only to inspectors who
 should see protected chat, command, administrative-item, and creative-inventory evidence.
 
-Rich `/ig event`, `/ig explain`, `/ig trace`, and history lookup chat rows keep their
-stable formatted text visible and attach a bounded hover summary containing evidence class,
+Rich `/ig event`, `/ig explain`, `/ig trace`, and history lookup chat rows attach a bounded
+hover containing the stable formatted text (visible in chat for `event` and `explain`, replaced
+there by a short summary for `trace` and lookups), evidence class,
 safe item identity, canonical fingerprint hash when present, event kind, exact UTC time, and
 recorded endpoints. Hover text never includes raw NBT or component serialization. A result
 location link uses a short-lived one-use token bound to the requesting player and the exact

@@ -42,7 +42,9 @@ An empty query result means no matching stored row exists. It does not prove
 nothing happened; the [coverage limits](docs/FEATURE_PARITY_INVENTORY.md) list
 event families that are not yet captured.
 
-ItemGraph records vanilla hopper, dispenser, and dropper movement on both loaders.
+ItemGraph records vanilla hopper, dispenser, and dropper movement on both loaders, and
+what a player moves through a storage screen: vanilla containers, chest minecarts and
+boats, and blocks or entities of other mods that use a standard storage screen.
 Other mods can opt into exact transfer evidence through the Fabric Transfer API or
 NeoForge `IItemHandler` adapter documented in [the Java API guide](docs/API.md).
 Portable inventories must provide a stable opaque inventory ID. Arbitrary third-party
@@ -57,9 +59,8 @@ NeoForge is the primary loader and Fabric is also supported.
 - `itemgraph-<version>-fabric.jar`
 
 Place the jar in the server's `mods/` folder and restart. ItemGraph targets
-Minecraft **1.21.1** on dedicated servers. The NeoForge version also works in singleplayer
-and LAN worlds, where each world keeps its own history. The Fabric version does nothing in
-singleplayer.
+Minecraft **1.21.1** on dedicated servers. Both versions also work in singleplayer and LAN
+worlds, where each world keeps its own history.
 
 ItemGraph **replaces** GriefLogger and can also run beside it. The SQLite
 driver is embedded at `META-INF/iglibs/` and loaded in a private classloader,
@@ -130,7 +131,7 @@ forensic review and are excluded from current graph queries.
 ## Verify ItemGraph is working
 
 ```text
-/ig status
+/ig status full
 /ig audit
 ```
 
@@ -158,7 +159,8 @@ Run `/ig help permissions` for the exact access nodes; the full contract is in
 ```text
 /ig help [topic]
 /ig help permissions
-/ig status
+/ig near [blocks]
+/ig status [full]
 /ig audit
 /ig export <filename> <filters>
 /ig export full <filename> <filters>
@@ -308,7 +310,7 @@ The complete boundary and authorization rules are in [Preview integration API](d
 - **Alias:** `/ig`
 - **Platforms:** Fabric, NeoForge
 - **Target Minecraft version:** 1.21.1
-- **Primary deployment model:** dedicated server; singleplayer works on NeoForge
+- **Primary deployment model:** dedicated server; singleplayer and LAN worlds also work
 - **Preview integration API:** `com.itemgraph.api` `PREVIEW_3` in the main JAR
 - **Changelog:** [`CHANGELOG.md`](CHANGELOG.md)
 - **Tagline:** *Trace item movement through time.*

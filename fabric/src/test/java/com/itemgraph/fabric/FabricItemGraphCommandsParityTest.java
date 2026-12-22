@@ -453,7 +453,6 @@ class FabricItemGraphCommandsParityTest {
     void malformedLookupFiltersReturnExactFailuresOnBothRootsAndFormsOnFabric() throws Exception {
         CommandDispatcher<CommandSourceStack> dispatcher = dispatcher();
         List<InvalidLookup> invalidLookups = List.of(
-                new InvalidLookup("action.break_block", "radius filter is required"),
                 new InvalidLookup("radius.", "invalid filter 'radius.'; use name.value"),
                 new InvalidLookup("radius.0", "radius must be a positive number"),
                 new InvalidLookup("who.Alex radius.10", "unknown filter 'who'"),

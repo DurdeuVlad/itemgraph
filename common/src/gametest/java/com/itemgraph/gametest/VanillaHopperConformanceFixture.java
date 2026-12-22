@@ -100,6 +100,7 @@ public final class VanillaHopperConformanceFixture {
                     + "persistedActions=" + persistedActions(priorId));
             return;
         }
+        StoredEvidenceWait.realTimeTick();
         awaitRows(helper, priorId, sourcePos, hopperPos, tick + 1, pending);
     }
 
