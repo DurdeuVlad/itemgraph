@@ -43,6 +43,8 @@ beside large modpacks.
   newest steps, and the chest-style menu starts at the newest page.
 - A `[limit]` you type now works up to 100 rows. The old default of `query.max_page_size`
   silently cut it to 10; change that setting in a config written by an earlier version.
+- Answers also arrive when the game rule `sendCommandFeedback` is off. Players then got only the
+  `Go to` links.
 - All `Go to` links of a result share one chat line and show block positions.
 - **Mob spawns and flowing water are no longer recorded by default.** They move no items but
   filled lookups and the database: one test pool of water and lava wrote 12,000 records in

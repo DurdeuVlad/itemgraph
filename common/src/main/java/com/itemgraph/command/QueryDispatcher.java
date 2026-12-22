@@ -305,8 +305,8 @@ public final class QueryDispatcher {
         }
 
         if (server != null && Thread.currentThread() == serverThread && source.getEntity() == null) {
-            source.sendSuccess(() -> Component.literal(
-                    ItemGraphLanguage.text("query.accepted_log", "[ItemGraph] Query accepted; completed results will be written to the server log.")), false);
+            CommandReplies.send(source, () -> Component.literal(
+                    ItemGraphLanguage.text("query.accepted_log", "[ItemGraph] Query accepted; completed results will be written to the server log.")));
             future.whenComplete((output, throwable) -> {
                 cancelTimeout(playerTimeout);
                 deliver(source, server, serverThread, requiredPermissions, label, output, throwable, cancellation);
@@ -734,7 +734,7 @@ public final class QueryDispatcher {
                             .withUnderlined(true)
                             .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, action.command()))));
         }
-        source.sendSuccess(() -> controls, false);
+        CommandReplies.send(source, () -> controls);
     }
 
     private static void sendFormattedLines(CommandSourceStack source, QueryOutput output) {
@@ -745,12 +745,12 @@ public final class QueryDispatcher {
                 if (detail.summary() != null) {
                     Component headline = Component.literal(detail.summary()).withStyle(style -> style.withHoverEvent(
                             new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(line.trim()))));
-                    source.sendSuccess(() -> headline, false);
+                    CommandReplies.send(source, () -> headline);
                 }
                 continue;
             }
-            source.sendSuccess(() -> source.getEntity() == null || detail == null
-                    ? Component.literal(line) : chatLine(line, detail), false);
+            CommandReplies.send(source, () -> source.getEntity() == null || detail == null
+                    ? Component.literal(line) : chatLine(line, detail));
         }
     }
 

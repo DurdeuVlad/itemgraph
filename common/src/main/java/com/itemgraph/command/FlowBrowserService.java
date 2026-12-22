@@ -176,7 +176,7 @@ public final class FlowBrowserService {
             return 0;
         }
         BrowserSession session = new BrowserSession(target, window);
-        source.sendSuccess(() -> Component.literal(ItemGraphLanguage.text("flow.browser.loading", "[ItemGraph] Loading read-only flow browser...")), false);
+        CommandReplies.send(source, () -> Component.literal(ItemGraphLanguage.text("flow.browser.loading", "[ItemGraph] Loading read-only flow browser...")));
         return loadPage(source, session, null, TracePage.Direction.FORWARD, 0);
     }
 

@@ -125,8 +125,8 @@ final class IncidentExportJobs {
             }
             job.cancelled.set(true);
         }
-        source.sendSuccess(() -> message("export.cancel_requested",
-                "[ItemGraph] Cancellation requested for export job {0}.", job.id), false);
+        CommandReplies.send(source, () -> message("export.cancel_requested",
+                "[ItemGraph] Cancellation requested for export job {0}.", job.id));
         return true;
     }
 
@@ -226,8 +226,8 @@ final class IncidentExportJobs {
     private static void reportProgress(Job job, int completedRecords) {
         enqueueIfAuthorized(job.server::execute,
                 () -> !job.cancelled.get() && canDeliverJobMessage(job),
-                () -> job.source.sendSuccess(() -> message("export.progress",
-                        "[ItemGraph] Export job {0} processed {1} records.", job.id, completedRecords), false));
+                () -> CommandReplies.send(job.source, () -> message("export.progress",
+                        "[ItemGraph] Export job {0} processed {1} records.", job.id, completedRecords)));
     }
 
     private static void completeExport(Job job, IncidentBundleService.ExportResult result, Throwable failure) {
@@ -235,10 +235,10 @@ final class IncidentExportJobs {
             if (failure != null) {
                 reportFailure(job, "Export failed", failure);
             } else {
-                job.source.sendSuccess(() -> message("export.complete",
+                CommandReplies.send(job.source, () -> message("export.complete",
                         "[ItemGraph] Export job {0} wrote {1} observed records and {2} linked inferred edges to {3}; final SHA-256 {4}.",
                         job.id, result.evidenceCount(), result.inferredEdgeCount(), result.filename(),
-                        result.finalHash()), false);
+                        result.finalHash()));
             }
         });
     }
@@ -249,9 +249,9 @@ final class IncidentExportJobs {
             if (failure != null) {
                 reportFailure(job, "Verification failed", failure);
             } else if (result.valid()) {
-                job.source.sendSuccess(() -> message("export.verified",
+                CommandReplies.send(job.source, () -> message("export.verified",
                         "[ItemGraph] Bundle verified: {0} records; final SHA-256 {1}.",
-                        result.recordCount(), result.finalHash()), false);
+                        result.recordCount(), result.finalHash()));
             } else {
                 job.source.sendFailure(message("export.verification_failed",
                         "[ItemGraph] Bundle verification failed: {0}", result.message()));
@@ -266,8 +266,8 @@ final class IncidentExportJobs {
             cause = cause.getCause();
         }
         if (job.cancelled.get()) {
-            job.source.sendSuccess(() -> message("export.cancelled",
-                    "[ItemGraph] Export job {0} cancelled.", job.id), false);
+            CommandReplies.send(job.source, () -> message("export.cancelled",
+                    "[ItemGraph] Export job {0} cancelled.", job.id));
         } else {
             LOGGER.warn("{} for incident job {}: {}", prefix, job.id, cause.toString());
             job.source.sendFailure(message("export.job_failed",
