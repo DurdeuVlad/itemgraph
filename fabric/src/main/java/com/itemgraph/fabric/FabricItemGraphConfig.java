@@ -51,6 +51,7 @@ record FabricItemGraphConfig(DatabaseSettings databaseSettings, Path griefLogger
             properties.setProperty("capture_enabled", "true");
             properties.setProperty("merge_automation_seconds",
                     Integer.toString(ItemGraphOperationalSettings.DEFAULT_MERGE_AUTOMATION_SECONDS));
+            properties.setProperty("ambient_events", "false");
             properties.setProperty("raw_evidence_retention", "indefinite");
             try (OutputStream output = Files.newOutputStream(configFile)) {
                 properties.store(output, "ItemGraph server configuration");
@@ -87,7 +88,8 @@ record FabricItemGraphConfig(DatabaseSettings databaseSettings, Path griefLogger
                     parseBoolean(properties, "capture_enabled", true, configFile),
                     properties.getProperty("raw_evidence_retention", "indefinite"),
                     parseBoundedInt(properties, "merge_automation_seconds",
-                            ItemGraphOperationalSettings.DEFAULT_MERGE_AUTOMATION_SECONDS, 0, 3_600, configFile));
+                            ItemGraphOperationalSettings.DEFAULT_MERGE_AUTOMATION_SECONDS, 0, 3_600, configFile),
+                    parseBoolean(properties, "ambient_events", false, configFile));
         } catch (IllegalArgumentException e) {
             throw new IOException("Invalid ItemGraph operations settings in " + configFile + ": " + e.getMessage(), e);
         }
@@ -181,6 +183,7 @@ record FabricItemGraphConfig(DatabaseSettings databaseSettings, Path griefLogger
             case "server_side_only" -> "operations.server_side_only";
             case "capture_enabled" -> "capture.enabled";
             case "merge_automation_seconds" -> "capture.merge_automation_seconds";
+            case "ambient_events" -> "capture.ambient_events";
             default -> propertyKey;
         };
     }

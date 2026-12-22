@@ -777,11 +777,18 @@ public final class QueryDispatcher {
         return sanitized.length() <= maxLength ? sanitized : sanitized.substring(0, maxLength - 3) + "...";
     }
 
+    private static String blockLabel(LocationAction location) {
+        return (long) Math.floor(location.x()) + " " + (long) Math.floor(location.y())
+                + " " + (long) Math.floor(location.z());
+    }
+
     static void sendLocationActions(CommandSourceStack source, List<String> permissionNodes,
                                     List<LocationAction> locations) {
         if (!(source.getEntity() instanceof ServerPlayer player) || locations.isEmpty()) return;
         long now = System.currentTimeMillis();
-        List<LocationAction> distinct = locations.stream().distinct().toList();
+        java.util.Set<String> blocks = new java.util.HashSet<>();
+        List<LocationAction> distinct = locations.stream()
+                .filter(location -> blocks.add(location.dimension() + " " + blockLabel(location))).toList();
         int shown = 0;
         MutableComponent links = Component.literal(ItemGraphLanguage.text("navigation.links", "[ItemGraph] Go to:"));
         for (LocationAction location : distinct.stream().limit(MAX_LOCATION_LINKS).toList()) {
@@ -792,7 +799,7 @@ public final class QueryDispatcher {
             shown++;
             String coordinates = formatCoordinate(location.x()) + " " + formatCoordinate(location.y())
                     + " " + formatCoordinate(location.z());
-            links.append(" ").append(Component.literal("[" + coordinates + "]").withStyle(style -> style
+            links.append(" ").append(Component.literal("[" + blockLabel(location) + "]").withStyle(style -> style
                     .withColor(ChatFormatting.AQUA).withUnderlined(true)
                     .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/ig goto " + token))
                     .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(

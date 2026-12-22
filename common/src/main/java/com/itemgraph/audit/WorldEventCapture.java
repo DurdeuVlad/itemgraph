@@ -9,6 +9,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.level.block.piston.PistonStructureResolver;
@@ -629,9 +630,18 @@ public final class WorldEventCapture {
         }
     }
 
+    /** True when a fluid flows into air or another fluid, so no block or item is lost. */
+    private static boolean replacesNothing(BlockState before) {
+        return before != null && (before.isAir() || before.getBlock() instanceof LiquidBlock);
+    }
+
     /** Captures one fluid target around FlowingFluid.spreadTo. */
     public static void recordFluidSpread(LevelAccessor level, BlockPos pos, BlockState before,
                                          Direction direction, FluidState fluidState, boolean callbackThrew) {
+        if (!callbackThrew && replacesNothing(before)
+                && !InternalObservationService.getInstance().recordsAmbientEvents()) {
+            return;
+        }
         String causeEventId = UUID.randomUUID().toString();
         Map<String, String> metadata = new TreeMap<>();
         metadata.put("cause_event_id", causeEventId);

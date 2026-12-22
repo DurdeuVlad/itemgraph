@@ -13,7 +13,8 @@ public record ItemGraphOperationalSettings(
         int databaseHeartbeatIntervalMs,
         boolean captureEnabled,
         String rawEvidenceRetention,
-        int mergeAutomationSeconds) {
+        int mergeAutomationSeconds,
+        boolean ambientEvents) {
 
     public static final int DEFAULT_MAX_PAGE_SIZE = 10;
     public static final int DEFAULT_QUEUE_POLL_INTERVAL_MS = 250;
@@ -71,7 +72,7 @@ public record ItemGraphOperationalSettings(
                                         String rawEvidenceRetention) {
         this(maxPageSize, serverSideOnly, queuePollIntervalMs, queueFrequencyTicks, maxBatchSize,
                 databaseHeartbeatIntervalMs, captureEnabled, rawEvidenceRetention,
-                DEFAULT_MERGE_AUTOMATION_SECONDS);
+                DEFAULT_MERGE_AUTOMATION_SECONDS, false);
     }
 
     /** Compatibility constructor for callers which use the published default cadence. */
@@ -89,6 +90,7 @@ public record ItemGraphOperationalSettings(
                 queuePollIntervalMs, queueFrequencyTicks, maxBatchSize,
                 databaseHeartbeatIntervalMs, captureEnabled);
         InternalObservationService.getInstance().configureTransferMerging(mergeAutomationSeconds);
+        InternalObservationService.getInstance().configureAmbientEvents(ambientEvents);
         com.itemgraph.ingest.IngestionService.getInstance().configureRetention(retentionDays());
         QueryLimits.configureMaxPageSize(maxPageSize);
     }

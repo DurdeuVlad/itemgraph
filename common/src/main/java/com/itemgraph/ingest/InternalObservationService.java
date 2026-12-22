@@ -391,6 +391,7 @@ public class InternalObservationService {
         return ingestEventUuid == null ? UUID.randomUUID().toString() : UUID.fromString(ingestEventUuid).toString();
     }
 
+    private volatile boolean ambientEvents;
     private final RoutineTransferMerger routineTransfers = new RoutineTransferMerger();
     private int ticksSinceMergeSweep;
     private final BlockingQueue<InternalObservation> queue = new LinkedBlockingQueue<>(RECOVERY_QUEUE_CAPACITY);
@@ -482,6 +483,18 @@ public class InternalObservationService {
     /** Merges repeated automated transfers over this many seconds; 0 stores every transfer. */
     public void configureTransferMerging(int windowSeconds) {
         routineTransfers.configure(windowSeconds);
+    }
+
+    /**
+     * Ambient events are mob spawns and despawns, and fluids flowing into empty space. They move
+     * no items but outnumber everything else, so they are only recorded on request.
+     */
+    public void configureAmbientEvents(boolean enabled) {
+        ambientEvents = enabled;
+    }
+
+    public boolean recordsAmbientEvents() {
+        return ambientEvents;
     }
 
     /** Retains source compatibility while using the production default flush cadence. */

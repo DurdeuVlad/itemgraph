@@ -63,6 +63,10 @@ public final class EntityLifecycleCapture {
                               String subjectId, String subjectUuid, Integer quantity,
                               String cause, String actorUuid, String actorName,
                               Map<String, String> metadata) {
+        if ((eventType.equals("ENTITY_SPAWN") || eventType.equals("ENTITY_DESPAWN"))
+                && !InternalObservationService.getInstance().recordsAmbientEvents()) {
+            return;
+        }
         Map<String, String> safeMetadata = new TreeMap<>(metadata == null ? Map.of() : metadata);
         try {
             boolean accepted = InternalObservationService.getInstance().submitAuditEvent(

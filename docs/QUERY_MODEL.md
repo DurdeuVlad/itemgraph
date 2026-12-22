@@ -437,9 +437,9 @@ background worker and returns immediately; `/ig status` reports its result when 
 Support:
 
 - `since` — implemented as positional `sinceMinutes` on `/ig trace item`, `/ig trace player`, `/ig trace container`, and all `/ig gui` commands
-- `after` — not implemented
-- `before` — not implemented
-- `between` — not implemented
+- `time.<n><unit>` — relative window in `/ig lookup` filters
+- `after`, `before`, and `between` — absolute UTC windows in the filters of `/ig lookup`,
+  `/ig trace item-filtered`, `/ig gui item-filtered`, and `/ig export`
 
 Avoid unbounded searches by default.
 

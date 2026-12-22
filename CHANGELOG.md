@@ -17,7 +17,12 @@ The project follows a simple pre-1.0 development changelog model.
   `1m ago: Alice -> ground 0 120 1, 1x`. Hover for the full record and click for the
   evidence. Lines that are not directly observed say `[inferred, confidence 0.9990]`,
   `[ambiguous]`, or `[partly unknown]`. The console still prints full records.
-- All `Go to` links of a result share one chat line.
+- All `Go to` links of a result share one chat line and show block positions.
+- **Mob spawns and flowing water are no longer recorded by default.** They move no items but
+  filled lookups and the database: one test pool of water and lava wrote 12,000 records in
+  seven minutes. Set `capture.ambient_events` (Fabric: `ambient_events`) to `true` to record
+  them again. Kills, dropped items, projectiles, and fluids that wash away a block are still
+  recorded.
 
 ## [0.5.0] - 2026-12-22
 
