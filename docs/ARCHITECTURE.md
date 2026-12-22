@@ -751,8 +751,9 @@ were not stored.
   the vanilla path mutates `Container` directly. Both loaders share
   `HopperTransferCapture`: it copies slot references of the hopper, the container it faces, and
   the container above it (at most 512 slots), and reads item metadata only for slots that
-  changed after a confirmed move, so an idle hopper costs almost nothing. Only net quantity
-  changes are reported, with an UNKNOWN caller and endpoint. `RoutineTransferMerger` then
+  changed after a confirmed move, so an idle hopper costs almost nothing. Net changes
+  of one transfer are joined into moves between two containers; a change nothing explains keeps an
+  UNKNOWN endpoint, and the caller is always UNKNOWN. `RoutineTransferMerger` then
   folds identical repeats within `merge_automation_seconds` into one row. Narrow `DispenserBlock` and `DropperBlock`
   wrappers bind their `dispenseFrom` calls to `DefaultDispenseItemBehavior.spawnItem` and record
   only an accepted `ItemEntity` after `Level.addFreshEntity` succeeds. That observed

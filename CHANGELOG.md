@@ -6,6 +6,19 @@ Versions follow `MAJOR.MINOR.PATCH`. Before 1.0.0, minor versions could change b
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-22
+
+### Fixed
+
+- Hopper moves show both containers in one line, such as `container 5 64 5 -> container 5 63 5`.
+  They used to be two separate lines with an unknown side each, which also took twice the storage.
+  Older records stay as they are.
+- `/ig trace item stone` and `/ig gui item stone` open stone, not cobblestone or a list with every
+  item that contains "stone". When only a partial match is recorded, the answer says which item it shows.
+- `/ig gui` without an argument opens the container you look at, or the item in your hand.
+- Menu titles name the item, player or container and fit the window.
+- An empty trail is one readable line without internal ids.
+
 ## [1.0.1] - 2026-12-22
 
 ### Fixed

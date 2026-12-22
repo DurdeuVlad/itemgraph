@@ -232,13 +232,18 @@ dropped and is not attributed to a player; `/ig status` reports `dropped` and
 `capabilityQueueRejections` counters.
 
 `HOPPER_INSERT` and `HOPPER_EXTRACT` are bounded net deltas around a successful vanilla
-`HopperBlockEntity.tryMoveItems` call. They identify the changed container and leave the
-remote endpoint unknown; they do not claim a player or a specific modded machine. Both loader
+`HopperBlockEntity.tryMoveItems` call. Everything the target gains
+in that call comes out of the hopper, and everything the container above loses goes into it, so one
+record names both containers: `HOPPER_EXTRACT` runs from the container above to the hopper,
+`HOPPER_INSERT` from the hopper to its target. A change of the hopper that these moves do not explain
+(a picked up item entity, a target that is not a vanilla container) keeps an UNKNOWN other side.
+Records from before 1.0.2 hold one row per changed container, each with an UNKNOWN other side. The
+rows do not claim a player or a specific modded machine. Both loader
 hooks snapshot only the hopper, the container it faces, and the container above it, never
 open an ungenerated loot chest, and cap the snapshot at 512 total container slots.
 
-The first transfer of an item is stored at once. Identical repeats (same action, container,
-and fingerprint) within `merge_automation_seconds` are stored as one interval row:
+The first transfer of an item is stored at once. Identical repeats (same action, both
+containers, and fingerprint) within `merge_automation_seconds` are stored as one interval row:
 the amount is the exact sum, and the raw data carries `"capture":"merged_transfers"` and the
 number of transfers. No quantity is estimated. A clean stop writes open windows; a server
 crash can lose at most the current window. `DISPENSER_DROP` and `DROPPER_DROP` are

@@ -118,6 +118,24 @@ class TraceQueryServiceTest extends QueryTestBase {
 
     /** Thousands of blocks broken by explosions must not push a chest move out of the trail. */
     @Test
+    void anExactNameWinsOverItemsThatOnlyContainIt() throws Exception {
+        long cobblestone = insertFingerprint("minecraft:cobblestone", "hash-cobble");
+        assertEquals(List.of(cobblestone), ids("stone"), "nothing better is recorded yet");
+        assertFalse(TraceQueryService.isNamedBy(service.resolveFingerprints(conn, "stone").getFirst(), "stone"));
+
+        long stone = insertFingerprint("minecraft:stone", "hash-stone");
+        insertFingerprint("minecraft:stone_bricks", "hash-bricks");
+        assertEquals(List.of(stone), ids("stone"));
+        assertEquals(List.of(stone), ids("minecraft:stone"));
+        assertTrue(TraceQueryService.isNamedBy(service.resolveFingerprints(conn, "stone").getFirst(), "stone"));
+        assertEquals(3, ids("ston").size(), "part of a name still finds everything");
+    }
+
+    private List<Long> ids(String query) throws Exception {
+        return service.resolveFingerprints(conn, query).stream().map(FingerprintRef::id).toList();
+    }
+
+    @Test
     void lootNobodyIsKnownToHaveCausedStaysOutOfTrails() throws Exception {
         long player = insertPlayerNode("AlphaA");
         long ground = insertGroundNode(20, 64, 20);
@@ -495,10 +513,10 @@ class TraceQueryServiceTest extends QueryTestBase {
             insertObservation(timestamp + i, player, ground, diamond, "DROP_ITEM", 1);
         }
 
-        TracePage first = service.traceItemPage(conn, "minecraft:diamond", 45,
+        TracePage first = service.traceItemPage(conn, "diamond", 45,
                 QueryWindow.unbounded(), null);
-        long laterMatch = insertFingerprint("minecraft:diamond_sword", "hash-sword");
-        TracePage reResolved = service.traceItemPage(conn, "minecraft:diamond", 45,
+        long laterMatch = insertFingerprint("othermod:diamond", "hash-other");
+        TracePage reResolved = service.traceItemPage(conn, "diamond", 45,
                 QueryWindow.unbounded(), first.nextCursor());
         TracePage pinned = service.traceFingerprintPage(conn, diamond, 45,
                 QueryWindow.unbounded(), first.nextCursor(), TracePage.Direction.FORWARD);
@@ -538,13 +556,13 @@ class TraceQueryServiceTest extends QueryTestBase {
     @Test
     void itemPageSurfacesAmbiguousFingerprintCandidatesInsteadOfChoosingOne() throws Exception {
         long diamond = insertFingerprint("minecraft:diamond", "hash-diamond");
-        long sword = insertFingerprint("minecraft:diamond_sword", "hash-sword");
+        long other = insertFingerprint("othermod:diamond", "hash-other");
 
-        TracePage page = service.traceItemPage(conn, "minecraft:diamond", 45,
+        TracePage page = service.traceItemPage(conn, "diamond", 45,
                 QueryWindow.unbounded(), null);
 
         assertEquals(TracePage.Resolution.AMBIGUOUS, page.resolution());
-        assertEquals(List.of(sword, diamond), page.candidates().stream().map(FingerprintRef::id).toList());
+        assertEquals(List.of(other, diamond), page.candidates().stream().map(FingerprintRef::id).toList());
         assertTrue(page.hops().isEmpty());
     }
 

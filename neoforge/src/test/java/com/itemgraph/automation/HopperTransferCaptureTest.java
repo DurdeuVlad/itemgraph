@@ -1,6 +1,7 @@
 package com.itemgraph.automation;
 
 import com.itemgraph.automation.HopperTransferCapture.Delta;
+import com.itemgraph.automation.HopperTransferCapture.Move;
 import com.itemgraph.automation.HopperTransferCapture.Slots;
 import com.itemgraph.canon.ItemCanonicalizer;
 import net.minecraft.SharedConstants;
@@ -82,6 +83,23 @@ class HopperTransferCaptureTest {
         assertEquals(2, deltas.size());
         assertTrue(deltas.contains(new Delta(HOPPER, dirt, 1, false)));
         assertTrue(deltas.contains(new Delta(TARGET, dirt, 1, true)));
+    }
+
+    @Test
+    void aHopperMoveNamesBothContainersAndNeverCountsAnItemTwice() {
+        BlockPos above = HOPPER.above();
+        var dirt = ItemCanonicalizer.canonicalizeStack(dirt(1));
+        // Pushed one dirt out and pulled one in: the hopper itself did not change.
+        assertEquals(List.of(new Move(HOPPER, TARGET, dirt, 1), new Move(above, HOPPER, dirt, 1)),
+                HopperTransferCapture.moves(HOPPER, List.of(
+                        new Delta(TARGET, dirt, 1, true), new Delta(above, dirt, 1, false))));
+        // Picked up a dropped stack of four while pushing one out.
+        assertEquals(List.of(new Move(HOPPER, TARGET, dirt, 1), new Move(null, HOPPER, dirt, 4)),
+                HopperTransferCapture.moves(HOPPER, List.of(
+                        new Delta(HOPPER, dirt, 3, true), new Delta(TARGET, dirt, 1, true))));
+        // The target is not a container the watcher can read.
+        assertEquals(List.of(new Move(HOPPER, null, dirt, 1)),
+                HopperTransferCapture.moves(HOPPER, List.of(new Delta(HOPPER, dirt, 1, false))));
     }
 
     @Test

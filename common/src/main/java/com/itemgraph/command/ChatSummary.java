@@ -122,7 +122,7 @@ final class ChatSummary {
                 String.valueOf(seconds % 86_400 / 3_600));
     }
 
-    private static String place(NodeRef node) {
+    static String place(NodeRef node) {
         if (node == null || node.nodeType() == null || "UNKNOWN".equals(node.nodeType())) {
             return text("chat.unknown_place", "unknown");
         }
@@ -136,7 +136,7 @@ final class ChatSummary {
                 : kind + " " + block(node.x()) + " " + block(node.y()) + " " + block(node.z());
     }
 
-    private static String item(FingerprintRef item) {
+    static String item(FingerprintRef item) {
         if (item == null || item.itemId() == null) return text("chat.unknown_place", "unknown");
         return clean(item.customName() == null || item.customName().isBlank()
                 ? shortId(item.itemId()) : "'" + item.customName() + "'");

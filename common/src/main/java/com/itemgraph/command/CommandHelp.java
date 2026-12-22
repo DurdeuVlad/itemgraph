@@ -416,6 +416,7 @@ public final class CommandHelp {
                 "[ItemGraph] limit: default 10, maximum 100. sinceMinutes: positive minutes; omitted means all history.",
                 "[ItemGraph] The query is read-only and asynchronous. Example: /ig trace container -39 112 -8 20 120"));
         topics.put("gui", List.of(
+                "[ItemGraph] /ig gui alone opens the chest you look at, or the item in your hand.",
                 "[ItemGraph] Syntax: /ig gui item <query> [sinceMinutes]",
                 "[ItemGraph] Syntax: /ig gui player <playerName> [sinceMinutes]",
                 "[ItemGraph] Syntax: /ig gui container <dimension> <x> <y> <z> [sinceMinutes]",
