@@ -8,6 +8,11 @@ allprojects {
 
     repositories {
         mavenLocal()
+        // Google's mirror of Maven Central, which limits the shared addresses of CI runners.
+        maven {
+            name = 'MavenCentralMirror'
+            url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+        }
         mavenCentral()
     }
 }
