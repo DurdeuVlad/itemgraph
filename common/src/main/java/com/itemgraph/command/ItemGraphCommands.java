@@ -686,7 +686,7 @@ public final class ItemGraphCommands {
     private static int help(CommandContext<CommandSourceStack> ctx) {
         CommandSourceStack source = ctx.getSource();
         CommandHelp.overviewLines().forEach(line ->
-                source.sendSuccess(() -> helpLine(line), false));
+                CommandReplies.send(source, () -> helpLine(line)));
         return 1;
     }
 
@@ -726,8 +726,8 @@ public final class ItemGraphCommands {
                 .resolve("itemgraph").resolve("exports");
         try {
             String jobId = IncidentExportJobs.submitExport(source, filename, filters, profile, exportDirectory);
-            source.sendSuccess(() -> Component.literal(ItemGraphLanguage.text("export.accepted",
-                    "[ItemGraph] Incident export job {0} accepted. It will write {1} to the world's itemgraph/exports folder.", jobId, filename)), false);
+            CommandReplies.send(source, () -> Component.literal(ItemGraphLanguage.text("export.accepted",
+                    "[ItemGraph] Incident export job {0} accepted. It will write {1} to the world's itemgraph/exports folder.", jobId, filename)));
             return 1;
         } catch (java.util.concurrent.RejectedExecutionException rejected) {
             source.sendFailure(Component.literal(ItemGraphLanguage.text("export.rejected",
@@ -754,8 +754,8 @@ public final class ItemGraphCommands {
                 .resolve("itemgraph").resolve("exports");
         try {
             String jobId = IncidentExportJobs.submitVerification(source, filename, exportDirectory);
-            source.sendSuccess(() -> Component.literal(ItemGraphLanguage.text("export.verify_accepted",
-                    "[ItemGraph] Incident bundle verification job {0} accepted for {1}.", jobId, filename)), false);
+            CommandReplies.send(source, () -> Component.literal(ItemGraphLanguage.text("export.verify_accepted",
+                    "[ItemGraph] Incident bundle verification job {0} accepted for {1}.", jobId, filename)));
             return 1;
         } catch (java.util.concurrent.RejectedExecutionException rejected) {
             source.sendFailure(Component.literal(ItemGraphLanguage.text("export.rejected",
@@ -784,7 +784,7 @@ public final class ItemGraphCommands {
                     topic, closest)));
             return 0;
         }
-        lines.forEach(line -> source.sendSuccess(() -> helpLine(line), false));
+        lines.forEach(line -> CommandReplies.send(source, () -> helpLine(line)));
         return 1;
     }
 
@@ -1248,9 +1248,9 @@ public final class ItemGraphCommands {
             return 0;
         }
         boolean enabled = InspectionService.getInstance().toggle(player.getUUID());
-        ctx.getSource().sendSuccess(() -> Component.literal(enabled
+        CommandReplies.send(ctx.getSource(), () -> Component.literal(enabled
                 ? ItemGraphLanguage.text("inspect.enabled_full", "[ItemGraph] Inspection enabled. Left-click blocks or right-click blocks and containers to view read-only history; use /ig inspect off to disable.")
-                : ItemGraphLanguage.text("inspect.disabled", "[ItemGraph] Inspection disabled.")), false);
+                : ItemGraphLanguage.text("inspect.disabled", "[ItemGraph] Inspection disabled.")));
         return 1;
     }
 
@@ -1261,13 +1261,13 @@ public final class ItemGraphCommands {
             return 0;
         }
         boolean changed = InspectionService.getInstance().setEnabled(player.getUUID(), enabled);
-        ctx.getSource().sendSuccess(() -> Component.literal(enabled
+        CommandReplies.send(ctx.getSource(), () -> Component.literal(enabled
                 ? changed
                         ? ItemGraphLanguage.text("inspect.enabled", "[ItemGraph] Inspection enabled. Left-click blocks or right-click blocks and containers to view read-only history; use /ig inspect off to disable.")
                         : ItemGraphLanguage.text("inspect.already_enabled", "[ItemGraph] Inspection is already enabled.")
                 : changed
                         ? ItemGraphLanguage.text("inspect.disabled", "[ItemGraph] Inspection disabled.")
-                        : ItemGraphLanguage.text("inspect.already_disabled", "[ItemGraph] Inspection is already disabled.")), false);
+                        : ItemGraphLanguage.text("inspect.already_disabled", "[ItemGraph] Inspection is already disabled.")));
         return 1;
     }
 
@@ -1278,9 +1278,9 @@ public final class ItemGraphCommands {
             return 0;
         }
         boolean enabled = InspectionService.getInstance().isEnabled(player.getUUID());
-        ctx.getSource().sendSuccess(() -> Component.literal(ItemGraphLanguage.text("inspect.status",
+        CommandReplies.send(ctx.getSource(), () -> Component.literal(ItemGraphLanguage.text("inspect.status",
                 "[ItemGraph] Inspection is {0}.", ItemGraphLanguage.text(enabled ? "inspect.enabled_word" : "inspect.disabled_word",
-                        enabled ? "enabled" : "disabled"))), false);
+                        enabled ? "enabled" : "disabled"))));
         return 1;
     }
 
@@ -1880,19 +1880,19 @@ public final class ItemGraphCommands {
         InternalObservationService internalObs = InternalObservationService.getInstance();
         ItemEntityTracker entityTracker = ItemEntityTracker.getInstance();
         long capabilityQueueRejections = ContainerInteractionTracker.getInstance().getTotalCapabilityQueueRejections();
-        source.sendSuccess(() -> Component.literal(statusActionLine(internalObs.getCaptureState(), dbConnected,
+        CommandReplies.send(source, () -> Component.literal(statusActionLine(internalObs.getCaptureState(), dbConnected,
                 internalObs.getTotalDropped(), lastResult != null && !lastResult.success(),
-                lastCorrelation != null && !lastCorrelation.success())), false);
-        if (full) source.sendSuccess(() -> Component.literal(ItemGraphLanguage.text("status.summary",
+                lastCorrelation != null && !lastCorrelation.success())));
+        if (full) CommandReplies.send(source, () -> Component.literal(ItemGraphLanguage.text("status.summary",
                 "[ItemGraph] version={0} griefLogger={1} db={2} backend={3} schemaVersion={4} maxPageSize={5} databaseConnectionTimeoutMs={6} useIndexes={7}",
                 modVersion, glStatus, ItemGraphLanguage.text(dbConnected ? "status.connected" : "status.disconnected",
                         dbConnected ? "connected" : "NOT CONNECTED"), backend, db.getCurrentSchemaVersion(),
                 QueryLimits.getConfiguredMaxPageSize(), dbSettings == null
                         ? ItemGraphLanguage.text("status.not_configured", "not configured") : dbSettings.connectionTimeoutMs(),
-                dbSettings == null ? ItemGraphLanguage.text("status.not_configured", "not configured") : dbSettings.useIndexes())), false);
+                dbSettings == null ? ItemGraphLanguage.text("status.not_configured", "not configured") : dbSettings.useIndexes())));
 
         if (full) runtimeStatusLines(ingestion, lastResult, lastCorrelation, internalObs, entityTracker,
-                capabilityQueueRejections).forEach(line -> source.sendSuccess(() -> Component.literal(line), false));
+                capabilityQueueRejections).forEach(line -> CommandReplies.send(source, () -> Component.literal(line)));
         if (!dbConnected) {
             source.sendFailure(Component.literal(ItemGraphLanguage.text("status.db_stats_unavailable",
                     "[ItemGraph] Database statistics unavailable; inspect the server log for connection details.")));
@@ -2083,8 +2083,8 @@ public final class ItemGraphCommands {
                     "[ItemGraph] Manual ingestion was not queued: the worker is stopped or a manual cycle is already queued.")));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal(ItemGraphLanguage.text("ingest.manual_queued",
-                "[ItemGraph] Manual ingestion and correlation queued on the background worker; check /ig status for the result.")), false);
+        CommandReplies.send(source, () -> Component.literal(ItemGraphLanguage.text("ingest.manual_queued",
+                "[ItemGraph] Manual ingestion and correlation queued on the background worker; check /ig status for the result.")));
         return 1;
     }
 
@@ -2145,8 +2145,8 @@ public final class ItemGraphCommands {
                     "[ItemGraph] Historical GriefLogger import was not queued: the worker is stopped or an import is already queued.")));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal(ItemGraphLanguage.text("ingest.history_queued",
-                "[ItemGraph] Read-only historical GriefLogger import queued on the background worker; check /ig status for completion.")), false);
+        CommandReplies.send(source, () -> Component.literal(ItemGraphLanguage.text("ingest.history_queued",
+                "[ItemGraph] Read-only historical GriefLogger import queued on the background worker; check /ig status for completion.")));
         return 1;
     }
 }
