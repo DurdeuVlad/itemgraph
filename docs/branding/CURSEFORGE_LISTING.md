@@ -21,9 +21,10 @@ Editing this draft does not publish or authorize changes to the external CurseFo
 
 - **Project Name**: `ItemGraph`
 - **Primary Tagline / Short Description**:
-  > *A server-side forensic moderation mod for Minecraft 1.21.1. NeoForge is the primary loader; Fabric is also supported. Reconstruct item movement through time from recorded evidence.*
+  > *Follow any item on your server: chest to player, player to ground, and into the next chest. Shows who had it, when, and how sure that is. Server-side only.*
 - **Primary Category**: `Server Utility`
 - **Secondary Categories**: `Utility & QoL`, `Management & Hosting`
+- **Loaders**: NeoForge (primary) and Fabric (supported)
 - **Environment**:
   - **Server**: Required
   - **Client**: Unsupported / Optional (Server-Side only)
@@ -64,108 +65,65 @@ CurseForge projects with 3–5 clean screenshots convert substantially higher. T
 ```markdown
 ![ItemGraph Banner](https://raw.githubusercontent.com/DurdeuVlad/itemgraph/main/docs/branding/curseforge_banner.png)
 
-# ItemGraph
+**Who took my diamonds, and where are they now?** ItemGraph records how items move on your server and shows you the trail: chest to player, player to ground, ground to the next player, and into the next chest.
 
-**Trace item movement through time.**
+Block loggers tell you that somebody opened a chest. ItemGraph follows the item after that.
 
-ItemGraph is a server-side Minecraft moderation and forensic analysis mod for **Minecraft 1.21.1**. NeoForge is the primary loader; Fabric is also supported. Players do not need ItemGraph installed on their clients.
+- **Server-side only.** Players join with an unmodified client. It also works in singleplayer and LAN worlds.
+- **NeoForge and Fabric 1.21.1.** No other mod is required.
+- **Modpacks: free to include.** Tested beside 192 other mods.
 
-ItemGraph is a standalone server-side evidence and reconstruction mod. It records supported native server events and reconstructs plausible item movement across players, ground drops, and containers, with each inference linked to its supporting observations.
+## See it work
 
-**ItemGraph adds that missing reconstruction layer.**
+Type `/ig trace item bread` and read the trail:
 
-Instead of assigning artificial, invasive UUIDs to every Minecraft item, ItemGraph models item history as a **directed temporal multigraph** using canonical component fingerprints and an explicit quantity-allocation ledger.
+~~~text
+[ItemGraph] Trail of bread, oldest first:
+3m ago: container 2 120 0 -> Alice, 12x
+2m ago: Alice -> ground 0 120 1, 12x
+2m ago: Alice -> Bob, 12x [inferred, confidence 0.9990]
+2m ago: ground 0 120 1 -> Bob, 12x
+1m ago: Bob -> container 8 120 4, 12x
+~~~
 
-> **Evidence first. Inference second. Confidence explicit. Every conclusion traceable.**
+Hover a line for the exact time and item, or click it for the evidence behind it.
 
----
+## Four commands to start with
 
-### 🛡️ Core Architectural Principles
+| Question | Command |
+| --- | --- |
+| What happened here? | `/ig near`, or `/ig inspect on` and click a block |
+| Where did an item go? | `/ig trace item` and its name |
+| What did a player move? | `/ig trace player` and their name |
+| Is everything recording? | `/ig status` |
 
-1. **No Synthetic Per-Item UUIDs**: Works with vanilla and modded items without altering item NBT or bloating world save files.
-2. **Strict Quantity Conservation**: The engine never manufactures quantity ($\sum \text{allocated} \le \text{evidenced capacity}$). Stack splits (1-to-many) and merges (many-to-1) are tracked through an explicit allocation ledger.
-3. **Explicit Provenance**: Chat and logs strictly distinguish `[OBSERVED]` raw evidence from `[INFERRED conf=...]` transfers.
-4. **Read-Only Integration**: GriefLogger's SQLite database is strictly read-only (`PRAGMA query_only = ON`). ItemGraph owns its own isolated SQLite storage (`run/itemgraph/itemgraph.db`).
-5. **Bounded Background Work**: Historical scans and invariant audits run on background workers. Capture uses bounded queues and exposes queue health; no absolute zero-lag guarantee is made.
+`/ig help journeys` walks you through a full investigation. `/ig gui` shows the same trails in a chest-style menu.
 
----
+## What it records
 
-### ✨ Key Features
+- Chests, barrels, shulker boxes, ender chests, chest minecarts, chest boats, and storage screens of other mods
+- Drops, pickups, and deaths, and what hoppers, droppers, and dispensers move
+- Broken and placed blocks, explosions, pistons, fire, Endermen, and falling blocks
+- Crafting, smelting, anvils, trades, enchanting, brewing, and smithing
+- Kills, chat, commands, joins, and staff use of `/give`, `/clear`, and creative mode
 
-- **Ground Bridge Reconstruction**: Reconstructs player-to-player transfers across ground tosses and pickups within configurable correlation windows.
-- **Authoritative Entity Continuity**: Where a drop and pickup share an observed Minecraft `ItemEntity` UUID, ItemGraph uses that continuity as a deterministic inference factor; its score is not a probability.
-- **Transformation Tracking**: Automatically links item identity shifts across **Anvil repairs & renames**, **Crafting tables**, and **Smelting furnaces**.
-- **Armor Stand & Container Integration**: Records the server's completed armor-stand interaction result without claiming an item transfer; supports standard chest, barrel, and hopper inventories.
-- **Vanilla Flow Browser (`/ig gui`)**: Opens a six-row chest GUI for item, player, or container timelines on a vanilla client; menu interactions are display-only and cannot move items.
-- **Container Inspector (`/ig inspect`)**: Lets a moderator right-click supported containers to inspect the exact dimension/position without opening or mutating the normal inventory.
-- **Block interaction audit**: Records the same main-hand attempts on GriefLogger's supported vanilla functional blocks. These are attempt records; ItemGraph does not label a pre-use callback as a completed interaction.
-- **Moderator Help (`/ig help`)**: Lists command routes and provides topic syntax, evidence semantics, limits, and examples; `/ig help permissions` explains access nodes.
-- **Preview Integration API**: Trusted NeoForge mods can register an evidence source, submit direct observations, and query bounded flows through `com.itemgraph.api` `PREVIEW_3`.
-- **Live Invariant Auditor (`/ig audit`)**: Self-diagnosing auditor verifies database health, quantity conservation, and relational integrity on demand.
+## It tells you what it knows and what it guesses
 
----
+Every line that was not seen directly says so: `inferred`, `ambiguous`, or `partly unknown`. `/ig explain` shows why two events were linked. ItemGraph never invents items: if ten went in, it will not tell you twenty came out.
 
-### 📜 Commands & Examples
+## Made to run for years
 
-**Permissions:** Every command checks `itemgraph.command` plus its exact command-specific nodes. Each unset node falls back to vanilla permission level 2; an explicit permission-provider denial overrides operator status. For example, `/ig gui` also requires `itemgraph.gui` and `itemgraph.audit`. Read [`/ig help permissions`](https://github.com/DurdeuVlad/itemgraph/blob/main/docs/SECURITY_AND_PERMISSIONS.md) for the full command matrix before granting moderator access.
+- All searches run in the background, off the server tick.
+- History is kept until you say otherwise. Set `retention.raw_evidence` to a number of days, or run `/ig purge`.
+- SQLite works out of the box. MySQL and MariaDB are supported.
+- Separate permissions for LuckPerms and other permission mods: `itemgraph.command` for the basics, and nodes such as `itemgraph.gui` for each tool. Operators have access unless an explicit permission-provider denial says otherwise. `/ig help permissions` explains access nodes.
+- Moving from GriefLogger? ItemGraph imports its history and never changes the original.
 
-#### `/ig trace item <query> [limit] [sinceMinutes]`
-Reconstructs the complete lifecycle of an item by numeric fingerprint ID, item registry ID (e.g. `minecraft:netherite_boots` or `diamond_sword`), or custom name.
-```text
-[OBSERVED] CONTAINER 10,64,10 -> Alice : 1x at 2026-09-17 12:00:00 UTC (observation#14 REMOVE_ITEM)
-[OBSERVED] Alice -> GROUND 15,64,15 : 1x at 2026-09-17 12:00:05 UTC (observation#15 DROP_ITEM)
-[INFERRED conf=0.9990] Alice -> Bob : 1x at 2026-09-17 12:00:05 UTC (edge#8 inferred transfer spanning 3s)
-[OBSERVED] GROUND 15,64,15 -> Bob : 1x at 2026-09-17 12:00:08 UTC (observation#16 PICKUP_ITEM)
-[OBSERVED] Bob -> Bob : 1x at 2026-09-17 12:00:30 UTC (transformation#1 [TRANSFORMATION ANVIL_RENAME <- minecraft:netherite_boots] (Renamed on Anvil))
-```
+## Good to know
 
-#### `/ig explain <edgeId>`
-Explains *why* ItemGraph inferred a transfer, detailing mathematical factor scores, candidate counts, spatial delta, and exact evidence citations.
-```text
-Inferred Edge #8: amount=1, conf=0.9990
-Explanation: Ground bridge (exact transfer): Alice dropped 1x minecraft:netherite_boots at GROUND 15,64,15 (obs#15); Bob picked up 1x there 3s later (obs#16). Matched on exact item fingerprint, same ground block, within 300s window. Authoritative Minecraft ItemEntity UUID match establishes direct entity continuity on the ground.
-```
+- Backpacks and other storage without a fixed place in the world are not recorded.
+- ItemGraph shows what happened. It does not roll the world back.
+- English, Dutch, and Traditional Chinese.
 
-The confidence score is deterministic evidence weighting, not a calibrated probability.
-Use `/ig explain <edgeId>` to inspect the factors and supporting observation IDs.
-
-#### `/ig trace player <playerName> [limit] [sinceMinutes]`
-Reconstructs all item ingress, egress, container interactions, and ground exchanges involving a specific player.
-
-#### `/ig trace container <x> <y> <z> [limit] [sinceMinutes]`
-Shows all item additions and removals for a container at block coordinates `(x, y, z)` in the command sender's dimension.
-
-#### `/ig gui item|player|container ...`
-Opens the read-only vanilla flow browser for a target, with ambiguity pickers, paged timelines, and evidence/detail views.
-
-#### `/ig inspect [on|off|status]`
-Toggles moderator container-inspection mode; while enabled, clicking a supported container opens its ItemGraph timeline without opening or mutating the normal container inventory.
-
-#### `/ig help [topic]`
-Shows the complete moderator command reference or one command topic.
-
-#### `/ig audit`
-Runs an asynchronous invariant check across the database:
-```text
-[ItemGraph] === DATABASE INVARIANT AUDIT ===
-  Status: HEALTHY (ALL INVARIANTS SATISFIED)
-  Observations: 23 | Inferred edges: 10
-  Allocations: 20 | Transformations: 1
-  Conservation violations: 0
-  Non-positive quantities: 0
-  Orphaned allocations: 0
-```
-
-#### `/ig status`
-Displays live operational health, background ingestion checkpoints, correlation metrics, internal queue throughput, and entity tracking counters.
-
----
-
-### 📦 Installation & Requirements
-
-- **Platform**: **Minecraft 1.21.1**, NeoForge primary (tested on `21.1.248+`); Fabric build also supported
-- **Java**: Java 21+
-- **Environment**: **Server-Side Only**. Players do not need ItemGraph installed on their clients to join.
-- **Required**: Minecraft 1.21.1, the matching loader, and Java 21+.
-- **Standalone operation**: ItemGraph records its supported native observations without GriefLogger. Installing GriefLogger does not enable or change ItemGraph's behavior. Operators can explicitly enable the read-only GriefLogger migration bridge with the loader config setting `general.grieflogger_integration_enabled` (NeoForge) or `grieflogger_integration_enabled` (Fabric).
+[Admin quick start](https://github.com/DurdeuVlad/itemgraph/blob/main/docs/ADMIN_QUICK_START.md) | [Configuration](https://github.com/DurdeuVlad/itemgraph/blob/main/docs/CONFIGURATION.md) | [Report a problem](https://github.com/DurdeuVlad/itemgraph/issues)
 ```

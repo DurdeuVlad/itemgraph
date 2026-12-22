@@ -317,7 +317,7 @@ public final class QueryFormatter {
     }
 
     public static String eventNotFound(long observationId) {
-        return PREFIX + t("error.observation_not_found", "No observation #{0} exists in ig_observations.", observationId);
+        return PREFIX + t("error.observation_not_found", "There is no recorded observation #{0}. Trace and lookup results show the numbers.", observationId);
     }
 
     public static String eventUuidNotFound(String eventUuid) {
@@ -380,7 +380,7 @@ public final class QueryFormatter {
     }
 
     public static String explainNotFound(long edgeId) {
-        return PREFIX + t("error.edge_not_found", "No inferred edge #{0} exists in ig_inferred_edges.", edgeId);
+        return PREFIX + t("error.edge_not_found", "There is no inferred edge #{0}. Click an inferred line of a trace to open its explanation.", edgeId);
     }
 
     // ------------------------------------------------------------------
@@ -489,7 +489,7 @@ public final class QueryFormatter {
     }
 
     public static String traceNoSuchFingerprint(long fingerprintId) {
-        return PREFIX + t("error.fingerprint_id_not_found", "No item fingerprint #{0} exists in ig_item_fingerprints.", fingerprintId);
+        return PREFIX + t("error.fingerprint_id_not_found", "There is no recorded item with number #{0}.", fingerprintId);
     }
 
     public static String traceNoSuchFingerprint(String query) {

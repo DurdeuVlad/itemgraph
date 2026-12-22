@@ -298,7 +298,7 @@ the originating query with a tighter `limit` or narrower filters.
 ### Not-found handling
 
 A missing id is reported as a command **failure** with a plain message
-(`No observation #42 exists in ig_observations.`), never an empty success and never a
+(`There is no recorded observation #42. Trace and lookup results show the numbers.`), never an empty success and never a
 stack trace. For `/ig trace item` this matters most: an unknown fingerprint id and a real
 item with no recorded movement are different findings, and conflating them would let a
 typo read as "nothing ever happened to it".

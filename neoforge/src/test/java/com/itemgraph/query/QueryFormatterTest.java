@@ -154,7 +154,7 @@ class QueryFormatterTest {
     @Test
     void testEventNotFound() {
         String msg = QueryFormatter.eventNotFound(105L);
-        assertEquals("[ItemGraph] No observation #105 exists in ig_observations.", msg);
+        assertEquals("[ItemGraph] There is no recorded observation #105. Trace and lookup results show the numbers.", msg);
     }
 
     @Test
@@ -199,7 +199,7 @@ class QueryFormatterTest {
     @Test
     void testExplainNotFound() {
         String msg = QueryFormatter.explainNotFound(404L);
-        assertEquals("[ItemGraph] No inferred edge #404 exists in ig_inferred_edges.", msg);
+        assertEquals("[ItemGraph] There is no inferred edge #404. Click an inferred line of a trace to open its explanation.", msg);
     }
 
     @Test
@@ -323,7 +323,7 @@ class QueryFormatterTest {
     @Test
     void testMiscellaneousQueries() {
         assertEquals("[ItemGraph] Query failed: connection error", QueryFormatter.queryFailed("connection error"));
-        assertEquals("[ItemGraph] No item fingerprint #99 exists in ig_item_fingerprints.", QueryFormatter.traceNoSuchFingerprint(99L));
+        assertEquals("[ItemGraph] There is no recorded item with number #99.", QueryFormatter.traceNoSuchFingerprint(99L));
         assertEquals("[ItemGraph] No recorded item matches 'sword'. Check the spelling, or use an item id such as minecraft:bread.", QueryFormatter.traceNoSuchFingerprint("sword"));
         assertEquals("[ItemGraph] No recorded history found for player Alice.", QueryFormatter.traceNoSuchTarget("player Alice"));
 
