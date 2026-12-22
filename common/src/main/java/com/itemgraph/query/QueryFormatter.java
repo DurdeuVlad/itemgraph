@@ -84,6 +84,14 @@ public final class QueryFormatter {
         return String.format(Locale.ROOT, "%.4f", confidence);
     }
 
+    public static String evidenceClass(AuditEventDetail event) {
+        return event.supersedingEventId() != null
+                ? EventTaxonomy.EvidenceClass.UNRESOLVED.name()
+                : EventTaxonomy.find(event.eventType(), EventTaxonomy.Surface.AUDIT_EVENT)
+                .map(definition -> definition.evidenceClass().name())
+                .orElse(EventTaxonomy.UNCLASSIFIED_EVIDENCE);
+    }
+
     /** Formats native non-quantity audit evidence for {@code /ig lookup}. */
     public static List<String> formatAuditEvents(List<AuditEventDetail> events, String filterDescription) {
         List<String> lines = new ArrayList<>();
@@ -94,11 +102,7 @@ public final class QueryFormatter {
             return lines;
         }
         for (AuditEventDetail event : events) {
-            String evidenceClass = event.supersedingEventId() != null
-                    ? EventTaxonomy.EvidenceClass.UNRESOLVED.name()
-                    : EventTaxonomy.find(event.eventType(), EventTaxonomy.Surface.AUDIT_EVENT)
-                    .map(definition -> definition.evidenceClass().name())
-                    .orElse(EventTaxonomy.UNCLASSIFIED_EVIDENCE);
+            String evidenceClass = evidenceClass(event);
             String actor = auditActor(event);
             String subject = event.subjectId() == null ? "" : " subject=" + event.subjectId();
             String detail = event.detail() == null ? "" : " detail=" + escapeDetail(event.detail());
@@ -408,7 +412,7 @@ public final class QueryFormatter {
         if (result.hops().stream().anyMatch(hop -> hop.kind() == TraceHop.Kind.OBSERVED
                 && hop.endMs() > hop.timestampMs()
                 && hop.detail().contains("session net delta"))) {
-            lines.add("  " + t("trace.session_delta_note", "Session net container deltas are interval measurements; intra-session order is unknown, and zero-net activity is not represented."));
+            lines.add(sessionNote());
         }
 
         lines.add("  " + t("trace.counts", "{0} observed, {1} inferred, {2} ambiguous, {3} unresolved result(s).",
@@ -417,13 +421,23 @@ public final class QueryFormatter {
             lines.add("  " + t("trace.truncated", "TRUNCATED at {0} hops - more movement matched. Narrow the window or raise the limit (max {1}).",
                     result.appliedLimit(), QueryLimits.MAX_LIMIT));
         }
+        lines.add(traceLegend(result));
+        addCleanupNote(lines);
+        return lines;
+    }
+
+    /** Explains what container session rows can and cannot show. */
+    public static String sessionNote() {
+        return "  " + t("trace.session_delta_note", "Session net container deltas are interval measurements; intra-session order is unknown, and zero-net activity is not represented.");
+    }
+
+    /** Explains the evidence labels and which command opens each kind of ID. */
+    public static String traceLegend(TraceResult result) {
         String transformationDetails = result.fingerprint() == null
                 ? t("trace.transformation_reference", "transformation# IDs refer to ig_item_transformations.")
                 : t("trace.transformation_reference_item", "transformation# IDs refer to ig_item_transformations; open /ig gui item \"id:{0}\" and select the row for details.",
                         result.fingerprint().id());
-        lines.add("  " + t("trace.legend", "[OBSERVED] = raw observation or recorded transformation. Use /ig event <id> only for observation# IDs; {0} [INFERRED] = reconstructed, see the evidence with /ig explain <id>.", transformationDetails));
-        addCleanupNote(lines);
-        return lines;
+        return "  " + t("trace.legend", "[OBSERVED] = raw observation or recorded transformation. Use /ig event <id> only for observation# IDs; {0} [INFERRED] = reconstructed, see the evidence with /ig explain <id>.", transformationDetails);
     }
 
     /** Says what a result can no longer cover, so deleted history never reads as "nothing happened". */

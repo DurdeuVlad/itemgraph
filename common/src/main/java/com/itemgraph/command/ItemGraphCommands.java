@@ -342,8 +342,9 @@ public final class ItemGraphCommands {
         return Map.copyOf(hovers);
     }
 
-    private static Map<Integer, QueryDispatcher.ChatHoverDetail> traceHovers(TraceResult result) {
+    private static Map<Integer, QueryDispatcher.ChatHoverDetail> traceHovers(TraceResult result, List<String> lines) {
         Map<Integer, QueryDispatcher.ChatHoverDetail> hovers = new java.util.HashMap<>();
+        long nowMs = System.currentTimeMillis();
         for (int i = 0; i < result.hops().size(); i++) {
             var hop = result.hops().get(i);
             String evidenceClass = hop.evidenceClass() == EventTaxonomy.EvidenceClass.UNRESOLVED ? "UNRESOLVED"
@@ -354,7 +355,15 @@ public final class ItemGraphCommands {
                         : hop.kind() == com.itemgraph.query.TraceHop.Kind.OBSERVED ? "OBSERVED"
                         : "INFERRED conf=" + QueryFormatter.formatConfidence(hop.confidence());
             hovers.put(i + 2, chatHover(evidenceClass, hop.item(), hop.detail(), hop.timestampMs(),
-                    hop.origin(), hop.destination()));
+                    hop.origin(), hop.destination()).withSummary(
+                    ChatSummary.of(hop, result.fingerprint() == null, nowMs), ChatSummary.commandFor(hop)));
+        }
+        if (!result.hops().isEmpty()) {
+            hovers.put(0, QueryDispatcher.ChatHoverDetail.headline(ChatSummary.traceHeader(result)));
+            int note = lines.indexOf(QueryFormatter.sessionNote());
+            if (note >= 0) hovers.put(note, QueryDispatcher.ChatHoverDetail.headline(null));
+            hovers.put(lines.indexOf(QueryFormatter.traceLegend(result)),
+                    QueryDispatcher.ChatHoverDetail.headline(ChatSummary.legend()));
         }
         return Map.copyOf(hovers);
     }
@@ -1050,7 +1059,7 @@ public final class ItemGraphCommands {
             TraceResult result = TRACE_QUERIES.trace(conn, fp.id(), limit, window);
             List<String> lines = QueryFormatter.formatTrace(result);
             return QueryDispatcher.QueryOutput.found(lines, locationsForHops(result), List.of(),
-                    traceHovers(result));
+                    traceHovers(result, lines));
         });
     }
 
@@ -1098,7 +1107,7 @@ public final class ItemGraphCommands {
                     + " " + filters.window().normalizedPredicate()));
             lines.addAll(QueryFormatter.formatTrace(result));
             Map<Integer, QueryDispatcher.ChatHoverDetail> hovers = new java.util.HashMap<>();
-            traceHovers(result).forEach((line, hover) -> hovers.put(line + 1, hover));
+            traceHovers(result, lines.subList(1, lines.size())).forEach((line, hover) -> hovers.put(line + 1, hover));
             return QueryDispatcher.QueryOutput.found(lines, locationsForHops(result), List.of(), hovers);
         });
     }
@@ -1125,7 +1134,7 @@ public final class ItemGraphCommands {
             }
             List<String> lines = QueryFormatter.formatTrace(result);
             return QueryDispatcher.QueryOutput.found(lines, locationsForHops(result), List.of(),
-                    traceHovers(result));
+                    traceHovers(result, lines));
         });
     }
 
@@ -1153,7 +1162,7 @@ public final class ItemGraphCommands {
             }
             List<String> lines = QueryFormatter.formatTrace(result);
             return QueryDispatcher.QueryOutput.found(lines, locationsForHops(result), List.of(),
-                    traceHovers(result));
+                    traceHovers(result, lines));
         });
     }
 
@@ -1530,13 +1539,16 @@ public final class ItemGraphCommands {
     private static void addAuditPresentation(List<AuditEventDetail> events, List<String> permissions,
                                              List<QueryDispatcher.LocationAction> locations,
                                              Map<Integer, QueryDispatcher.ChatHoverDetail> hovers) {
+        if (!events.isEmpty()) hovers.put(0, QueryDispatcher.ChatHoverDetail.headline(ChatSummary.lookupHeader()));
+        long nowMs = System.currentTimeMillis();
         for (int i = 0; i < events.size(); i++) {
             AuditEventDetail event = events.get(i);
             String location = event.levelName() == null ? "dimension not recorded"
                     : event.levelName() + " " + coordinateSummary(event.x(), event.y(), event.z());
-            hovers.put(i + 1, new QueryDispatcher.ChatHoverDetail("OBSERVED",
+            hovers.put(i + 1, new QueryDispatcher.ChatHoverDetail(QueryFormatter.evidenceClass(event),
                     "audit event #" + event.id(), "not recorded", event.eventType(),
-                    QueryFormatter.formatTime(event.timestampMs()), location, "destination not recorded"));
+                    QueryFormatter.formatTime(event.timestampMs()), location, "destination not recorded")
+                    .withSummary(ChatSummary.of(event, QueryFormatter.evidenceClass(event), nowMs), null));
             addLocation(event.levelName(), event.x(), event.y(), event.z(), permissions, locations);
         }
     }
@@ -1544,6 +1556,8 @@ public final class ItemGraphCommands {
     private static void addUnifiedPresentation(List<UnifiedEvidenceDetail> evidence, List<String> permissions,
                                                List<QueryDispatcher.LocationAction> locations,
                                                Map<Integer, QueryDispatcher.ChatHoverDetail> hovers) {
+        if (!evidence.isEmpty()) hovers.put(0, QueryDispatcher.ChatHoverDetail.headline(ChatSummary.lookupHeader()));
+        long nowMs = System.currentTimeMillis();
         for (int i = 0; i < evidence.size(); i++) {
             UnifiedEvidenceDetail row = evidence.get(i);
             String location = row.levelName() == null ? "dimension not recorded"
@@ -1551,7 +1565,8 @@ public final class ItemGraphCommands {
                     : row.levelName() + " " + coordinateSummary(row.x(), row.y(), row.z());
             hovers.put(i + 1, new QueryDispatcher.ChatHoverDetail(row.evidenceClass(),
                     row.source() + " " + row.evidenceId(), "not recorded", row.actionType(),
-                    QueryFormatter.formatTime(row.timestampMs()), location, "destination not recorded"));
+                    QueryFormatter.formatTime(row.timestampMs()), location, "destination not recorded")
+                    .withSummary(ChatSummary.of(row, nowMs), ChatSummary.commandFor(row.evidenceId())));
             if (row.x() != null && row.y() != null && row.z() != null) {
                 addLocation(row.levelName(), row.x(), row.y(), row.z(), permissions, locations);
             }

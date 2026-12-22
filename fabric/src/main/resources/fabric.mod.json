@@ -12,7 +12,7 @@
   },
   "icon": "itemgraph_icon.png",
   "license": ["${mod_license}"],
-  "environment": "server",
+  "environment": "*",
   "entrypoints": {
     "main": ["com.itemgraph.fabric.ItemGraphFabric"]
   },

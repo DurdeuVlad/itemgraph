@@ -143,13 +143,15 @@ class QueryDispatcherTest {
                 .toList();
         QueryDispatcher.sendLocationActions(source, List.of(ItemGraphPermissions.TRACE), locations);
 
-        assertEquals(9, messages.size(), "eight links plus one truncation line");
-        HoverEvent hover = messages.get(0).getStyle().getHoverEvent();
+        assertEquals(2, messages.size(), "one line of links plus one truncation line");
+        List<Component> links = linksIn(messages.get(0));
+        assertEquals(8, links.size());
+        HoverEvent hover = links.get(0).getStyle().getHoverEvent();
         assertNotNull(hover, "the link must disclose its consequence");
         assertTrue(hover.getValue(HoverEvent.Action.SHOW_TEXT).getString().contains("Teleports you (only you)"),
                 "hover names the teleport consequence");
-        assertTrue(messages.get(8).getString().contains("2 more recorded locations"),
-                "the closing line reports the unshown remainder: " + messages.get(8).getString());
+        assertTrue(messages.get(1).getString().contains("2 more recorded locations"),
+                "the closing line reports the unshown remainder: " + messages.get(1).getString());
     }
 
     @Test
@@ -169,11 +171,28 @@ class QueryDispatcherTest {
                 .toList();
         QueryDispatcher.sendLocationActions(source, List.of(ItemGraphPermissions.TRACE), locations);
 
-        assertEquals(5, messages.size());
+        assertEquals(1, messages.size());
+        assertEquals(5, linksIn(messages.get(0)).size());
         assertTrue(messages.stream().noneMatch(m -> m.getString().contains("more recorded locations")),
                 "no remainder line when everything was shown");
-        assertTrue(messages.stream().allMatch(m -> m.getStyle().getHoverEvent() != null),
+        assertTrue(linksIn(messages.get(0)).stream().allMatch(m -> m.getStyle().getHoverEvent() != null),
                 "every link carries the disclosure hover");
+    }
+
+    private static List<Component> linksIn(Component line) {
+        return line.getSiblings().stream().filter(part -> part.getStyle().getClickEvent() != null).toList();
+    }
+
+    /** Players read the short line; the console and the hover keep the full record. */
+    @Test
+    void playersSeeTheSummaryAndKeepTheFullRecordOneHoverAway() {
+        var detail = new QueryDispatcher.ChatHoverDetail("INFERRED conf=0.9990", "bread", "hash", "transfer",
+                "2026-12-22 00:00:00 UTC", "Alice", "Bob").withSummary("1m ago: Alice -> Bob", "/ig explain 4");
+        Component line = QueryDispatcher.chatLine("the long record", detail);
+        assertEquals("1m ago: Alice -> Bob", line.getString());
+        assertEquals("/ig explain 4", line.getStyle().getClickEvent().getValue());
+        assertTrue(line.getStyle().getHoverEvent().getValue(HoverEvent.Action.SHOW_TEXT).getString()
+                .contains("INFERRED conf=0.9990"));
     }
 
     @Test

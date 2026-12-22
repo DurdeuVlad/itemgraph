@@ -262,12 +262,15 @@ thread. The vanilla menu path follows the NeoForge 1.21.1 [`ChestMenu`](https://
 
 ### Structured chat details and location actions
 
-The visible `QueryFormatter` lines for `/ig event`, `/ig explain`, `/ig trace`, and paged
-history lookups remain unchanged. Player chat rows may carry a bounded hover payload with
+The console and the log always print the full `QueryFormatter` lines. In player chat,
+`/ig trace` and history lookups show one `ChatSummary` line per row instead; the full line
+moves into the hover, and a click runs `/ig event <id>` or `/ig explain <id>` for that row.
+Every row that is not `OBSERVED` names its class in the short line, inferred rows with their
+confidence. `/ig event` and `/ig explain` keep their full lines. Player chat rows may carry a bounded hover payload with
 evidence class, safe item identity, canonical fingerprint hash when present, event kind,
 exact UTC timestamp, and recorded endpoints. Raw NBT and component serialization are never
-included. Console output stays plain text. Recorded spatial endpoints may add a `[Go to ...]`
-action that works only for the requesting player through a short-lived, one-use token; the
+included. Console output stays plain text. Recorded spatial endpoints may add a `Go to:`
+link that works only for the requesting player through a short-lived, one-use token; the
 token stores the exact permission nodes for the originating query and checks them again on
 click. The link's hover discloses that it teleports only the clicker. At most eight links
 are rendered; when more distinct locations were recorded a closing line reports how many
@@ -275,9 +278,9 @@ were not shown. The target dimension must currently be loaded, and all target co
 must be finite.
 
 **Chat density is a deliberate trade-off (recorded limit).** Each result row is its own
-chat message, so a `limit=100` lookup produces ~101 lines plus up to eight `[Go to ...]`
-link lines and the `[Previous]/[Next]` action row. There is no compact mode: per-row
-hovers carry evidence identity and must not be stripped to save lines. If flooding
+chat message, so a `limit=100` lookup produces ~101 short lines plus one line of up to eight
+`Go to:` links and the `[Previous]/[Next]` action row. Per-row hovers carry evidence
+identity and must not be stripped to save lines. If flooding
 becomes a complaint, the designated remedy is a summary mode (count + top N + a
 "page for more" prompt), not thinner rows.
 

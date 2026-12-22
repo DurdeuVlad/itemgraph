@@ -6,6 +6,19 @@ The project follows a simple pre-1.0 development changelog model.
 
 ## [Unreleased]
 
+### Added
+
+- **Singleplayer on Fabric:** the Fabric version now records singleplayer and LAN worlds
+  too, with each world's history in `<world>/itemgraph/`, as NeoForge does since 0.5.0.
+
+### Changed
+
+- **Short chat results:** players now read one short line per step, such as
+  `1m ago: Alice -> ground 0 120 1, 1x`. Hover for the full record and click for the
+  evidence. Lines that are not directly observed say `[inferred, confidence 0.9990]`,
+  `[ambiguous]`, or `[partly unknown]`. The console still prints full records.
+- All `Go to` links of a result share one chat line.
+
 ## [0.5.0] - 2026-12-22
 
 ### Added

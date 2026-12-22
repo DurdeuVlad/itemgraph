@@ -173,7 +173,27 @@ public final class QueryDispatcher {
                                  long expiresAtMs) {}
 
     public record ChatHoverDetail(String evidenceClass, String itemIdentity, String metadataFingerprint,
-                                  String eventKind, String utcTime, String origin, String destination) {}
+                                  String eventKind, String utcTime, String origin, String destination,
+                                  String summary, String command) {
+        public ChatHoverDetail(String evidenceClass, String itemIdentity, String metadataFingerprint,
+                               String eventKind, String utcTime, String origin, String destination) {
+            this(evidenceClass, itemIdentity, metadataFingerprint, eventKind, utcTime, origin, destination, null, null);
+        }
+
+        /**
+         * Short text that players see in place of a full line that describes the whole result;
+         * the full line moves to the hover. Null hides the line from players.
+         */
+        static ChatHoverDetail headline(String summary) {
+            return new ChatHoverDetail(null, null, null, null, null, null, null, summary, null);
+        }
+
+        /** Players see {@code summary} in chat; a click runs {@code command} when there is one. */
+        ChatHoverDetail withSummary(String summary, String command) {
+            return new ChatHoverDetail(evidenceClass, itemIdentity, metadataFingerprint, eventKind, utcTime,
+                    origin, destination, summary, command);
+        }
+    }
 
     public record QueryOutput(boolean found, List<String> lines, List<QueryAction> actions,
                               List<LocationAction> locations, Map<Integer, ChatHoverDetail> hovers) {
@@ -720,21 +740,35 @@ public final class QueryDispatcher {
         for (int i = 0; i < output.lines().size(); i++) {
             String line = output.lines().get(i);
             ChatHoverDetail detail = output.hovers().get(i);
+            if (source.getEntity() != null && detail != null && detail.evidenceClass() == null) {
+                if (detail.summary() != null) {
+                    Component headline = Component.literal(detail.summary()).withStyle(style -> style.withHoverEvent(
+                            new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(line.trim()))));
+                    source.sendSuccess(() -> headline, false);
+                }
+                continue;
+            }
             source.sendSuccess(() -> source.getEntity() == null || detail == null
                     ? Component.literal(line) : chatLine(line, detail), false);
         }
     }
 
     static Component chatLine(String line, ChatHoverDetail detail) {
-        Component hover = Component.literal(ItemGraphLanguage.sourceText("Evidence") + ": " + safeHoverField(detail.evidenceClass(), 48)
+        MutableComponent hover = Component.literal(ItemGraphLanguage.sourceText("Evidence") + ": " + safeHoverField(detail.evidenceClass(), 48)
                 + "\n" + ItemGraphLanguage.sourceText("Item") + ": " + safeHoverField(detail.itemIdentity(), 96)
                 + "\n" + ItemGraphLanguage.sourceText("Canonical metadata fingerprint") + ": " + safeHoverField(detail.metadataFingerprint(), 80)
                 + "\n" + ItemGraphLanguage.sourceText("Event") + ": " + safeHoverField(detail.eventKind(), 64)
                 + "\n" + ItemGraphLanguage.sourceText("UTC time") + ": " + safeHoverField(detail.utcTime(), 32)
                 + "\n" + ItemGraphLanguage.sourceText("Origin") + ": " + safeHoverField(detail.origin(), 96)
                 + "\n" + ItemGraphLanguage.sourceText("Destination") + ": " + safeHoverField(detail.destination(), 96));
-        return Component.literal(line).withStyle(style -> style.withHoverEvent(
-                new HoverEvent(HoverEvent.Action.SHOW_TEXT, hover)));
+        if (detail.command() != null) {
+            hover.append("\n" + ItemGraphLanguage.text("chat.click", "Click to see the evidence."));
+        }
+        return Component.literal(detail.summary() == null ? line : detail.summary()).withStyle(style -> {
+            style = style.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, hover));
+            return detail.command() == null ? style
+                    : style.withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, detail.command()));
+        });
     }
 
     private static String safeHoverField(String value, int maxLength) {
@@ -749,22 +783,24 @@ public final class QueryDispatcher {
         long now = System.currentTimeMillis();
         List<LocationAction> distinct = locations.stream().distinct().toList();
         int shown = 0;
+        MutableComponent links = Component.literal(ItemGraphLanguage.text("navigation.links", "[ItemGraph] Go to:"));
         for (LocationAction location : distinct.stream().limit(MAX_LOCATION_LINKS).toList()) {
             List<String> actionPermissions = location.permissionNodes().isEmpty()
                     ? permissionNodes : location.permissionNodes();
             UUID token = issueLocationGrant(player.getUUID(), actionPermissions, location, now);
             if (token == null) break;
             shown++;
-            String label = "[" + ItemGraphLanguage.text("navigation.go_to", "Go to {0} {1} {2} {3}",
-                    location.dimension(), formatCoordinate(location.x()), formatCoordinate(location.y()),
-                    formatCoordinate(location.z())) + "]";
-            player.sendSystemMessage(Component.literal(label).withStyle(style -> style
+            String coordinates = formatCoordinate(location.x()) + " " + formatCoordinate(location.y())
+                    + " " + formatCoordinate(location.z());
+            links.append(" ").append(Component.literal("[" + coordinates + "]").withStyle(style -> style
                     .withColor(ChatFormatting.AQUA).withUnderlined(true)
                     .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/ig goto " + token))
                     .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(
-                            ItemGraphLanguage.text("navigation.go_to_hover",
+                            location.dimension() + " " + coordinates + "\n"
+                                    + ItemGraphLanguage.text("navigation.go_to_hover",
                                     "Teleports you (only you) to this recorded location."))))));
         }
+        if (shown > 0) player.sendSystemMessage(links);
         if (shown < distinct.size()) {
             player.sendSystemMessage(Component.literal(ItemGraphLanguage.text("navigation.more_locations",
                     "[ItemGraph] ...and {0} more recorded locations could not be shown; narrow the query to reach them.",

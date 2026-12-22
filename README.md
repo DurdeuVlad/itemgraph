@@ -57,9 +57,8 @@ NeoForge is the primary loader and Fabric is also supported.
 - `itemgraph-<version>-fabric.jar`
 
 Place the jar in the server's `mods/` folder and restart. ItemGraph targets
-Minecraft **1.21.1** on dedicated servers. The NeoForge version also works in singleplayer
-and LAN worlds, where each world keeps its own history. The Fabric version does nothing in
-singleplayer.
+Minecraft **1.21.1** on dedicated servers. Both versions also work in singleplayer and LAN
+worlds, where each world keeps its own history.
 
 ItemGraph **replaces** GriefLogger and can also run beside it. The SQLite
 driver is embedded at `META-INF/iglibs/` and loaded in a private classloader,
@@ -308,7 +307,7 @@ The complete boundary and authorization rules are in [Preview integration API](d
 - **Alias:** `/ig`
 - **Platforms:** Fabric, NeoForge
 - **Target Minecraft version:** 1.21.1
-- **Primary deployment model:** dedicated server; singleplayer works on NeoForge
+- **Primary deployment model:** dedicated server; singleplayer and LAN worlds also work
 - **Preview integration API:** `com.itemgraph.api` `PREVIEW_3` in the main JAR
 - **Changelog:** [`CHANGELOG.md`](CHANGELOG.md)
 - **Tagline:** *Trace item movement through time.*

@@ -23,7 +23,8 @@ Permission nodes and denial behavior are listed in
 ## 0. Choose the server file and confirm access
 
 ItemGraph targets Minecraft 1.21.1. Install ItemGraph on the server only;
-players do not need the mod on their clients.
+players do not need the mod on their clients. In singleplayer, put it in your own `mods/`
+folder; each world then keeps its own history in `<world>/itemgraph/`.
 
 1. Choose the release file for the server's loader — NeoForge is the primary
    loader and Fabric is also supported. Current file names and compatibility
@@ -319,11 +320,16 @@ double chest, either half opens the canonical anchor used when its contents
 are recorded. Run `/ig inspect off` when finished; the mode also clears on
 logout and server stop.
 
+Trace and lookup results show one short line per step, for example
+`1m ago: Alice -> ground 0 120 1, 1x`. Lines without a tag were directly observed; the
+others say `[inferred, confidence 0.9990]`, `[ambiguous]`, or `[partly unknown]`. Click a
+line to open its evidence.
+
 For `/ig event`, `/ig explain`, `/ig trace`, and paged history results, hover
-a chat row for evidence class, safe item identity, canonical fingerprint hash
+a chat row for the full record, evidence class, safe item identity, canonical fingerprint hash
 when available, event kind, UTC time, and recorded endpoints.
 
-Click `[Go to ...]` only when you want to move your own player to a recorded
+Click a position after `Go to:` only when you want to move your own player to a recorded
 spatial endpoint — the link's hover says exactly that. It expires after two
 minutes, works once, and requires the same query permissions when clicked. At
 most eight links render per result; a closing line reports any recorded
