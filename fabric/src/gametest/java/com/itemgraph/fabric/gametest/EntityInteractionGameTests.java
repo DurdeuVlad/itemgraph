@@ -44,7 +44,7 @@ import java.util.Map;
 
 /** Fabric server GameTest exercises the same server packet and ledger boundary as NeoForge. */
 public final class EntityInteractionGameTests implements FabricGameTest {
-    @GameTest(template = "fabric-gametest-api-v1:empty", timeoutTicks = 100)
+    @GameTest(template = "fabric-gametest-api-v1:empty", timeoutTicks = 6_000)
     public void serverInteractPacketPersistsEntityAttemptAndArmorStandOutcome(GameTestHelper helper) {
         long replayAuditWatermark = BucketPickupConformanceFixture.auditWatermark();
         long replayTransformationWatermark = ItemGraphReplayReportFixture.transformationWatermark();

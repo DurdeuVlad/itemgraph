@@ -134,6 +134,7 @@ public final class VanillaDispenserConformanceFixture {
             helper.fail("vanilla dispenser evidence did not become durable within 80 GameTest ticks");
             return;
         }
+        StoredEvidenceWait.realTimeTick();
         awaitDurableObservation(helper, priorId, action, source, entityUuid, tick + 1, pending);
     }
 

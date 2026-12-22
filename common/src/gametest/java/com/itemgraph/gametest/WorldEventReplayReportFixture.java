@@ -55,26 +55,6 @@ public final class WorldEventReplayReportFixture {
 
     private WorldEventReplayReportFixture() { }
 
-    /**
-     * Repeats a check of stored records until it passes, for at most ten seconds. GameTest servers
-     * run hundreds of ticks per second, while records are saved in real time, so a tick delay does
-     * not mean that they are stored.
-     */
-    public static void awaitStored(Runnable check) {
-        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
-        while (true) {
-            try {
-                check.run();
-                return;
-            } catch (net.minecraft.gametest.framework.GameTestAssertException notStoredYet) {
-                if (System.nanoTime() >= deadline) throw notStoredYet;
-            }
-            // Keeps the flush cadence going while this test holds the server thread.
-            com.itemgraph.ingest.InternalObservationService.getInstance().onServerTick();
-            java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L);
-        }
-    }
-
     public static long watermark() {
         if (!reportOutputEnabled()) {
             return 0L;
