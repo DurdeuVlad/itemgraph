@@ -65,6 +65,16 @@ public final class MenuTransferTracker {
     public static void open(ServerPlayer player, AbstractContainerMenu menu, BlockPos clickedStorage) {
         SESSIONS.remove(player.getUUID());
         if (menu instanceof EnchantmentMenu) return; // Hands its items back on close.
+        try {
+            start(player, menu, clickedStorage);
+        } catch (RuntimeException failure) {
+            // A screen of another mod must never fail to open because its contents could not be read.
+            LOGGER.warn("ItemGraph could not read the storage screen {}: {}",
+                    menu.getClass().getName(), failure.toString());
+        }
+    }
+
+    private static void start(ServerPlayer player, AbstractContainerMenu menu, BlockPos clickedStorage) {
         BlockPos pos = clickedStorage;
         String storage = "block";
         Entity entity = storageEntity(player, menu);
