@@ -18,7 +18,8 @@ import java.util.Map;
  */
 @Mixin(LootDataManager.class)
 public abstract class LootDataManagerMixin implements LootTableIds {
-    @Unique private Map<LootTable, ResourceLocation> itemgraph$ids;
+    // Volatile because chunk workers generate chest loot too.
+    @Unique private volatile Map<LootTable, ResourceLocation> itemgraph$ids;
 
     @Override
     public ResourceLocation itemgraph$idOf(LootTable table) {

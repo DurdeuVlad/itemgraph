@@ -65,7 +65,7 @@ Support status legend — where each state appears in this document:
 | `quantity` | `NONE`, `SIGNED_DELTA`, `INPUT_OUTPUT`, or `UNKNOWN`. `UNKNOWN` never authorizes a quantity change. |
 | `actor` | Whether the actor is a player, entity, world, or unknown. Unknown is not replaced by the nearest player. |
 | `privacy` | Redaction policy category. `SENSITIVE_LOCATION` includes locations that can disclose private bases or storage. |
-| `fabric`, `neoForge` | Independent capture/query states and a reason code for historical-only, planned, or unsupported coverage. |
+| `fabric`, `forge` | Independent capture/query states and a reason code for historical-only, planned, or unsupported coverage. |
 | `ownerIssue` | The issue responsible for implementation and acceptance evidence. |
 | `aliases` | Stable lookup spellings mapped to one canonical identifier. |
 
