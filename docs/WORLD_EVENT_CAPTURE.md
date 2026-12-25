@@ -39,6 +39,12 @@ the source is a player, `player_uuid` and `player_name` hold that player, on the
 unresolved summary row too, and player searches find the rows. Redstone-lit TNT,
 beds, and creepers have no player source, so both columns stay empty.
 
+The loot of the destroyed blocks (`LOOT_GENERATION`) names the same player and
+carries `generated_by=explosion`. The game rolls it inside
+`finalizeExplosion`, and its loot context holds only the TNT entity, so
+`ExplosionCause` keeps the player for the duration of that call. Traces leave
+this loot out, because one blast can drop hundreds of stacks.
+
 Both event types are audit-only and have `quantity=NONE`. The hook never creates
 an actor from nearby players, never creates item observations, never traverses
 inventories, and never performs database work. Rows are submitted to the
