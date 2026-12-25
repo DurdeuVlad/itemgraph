@@ -14,6 +14,9 @@ authors="${mod_authors}"
 # (true, linear filtering) would smear it.
 logoFile="itemgraph_icon.png"
 logoBlur=false
+# Server owners install this; players do not need it. Without this line Forge marks the
+# server as incompatible in the server list of every player who joins without the mod.
+displayTest="IGNORE_ALL_VERSION"
 description='''${mod_description}'''
 
 [[dependencies.${mod_id}]]

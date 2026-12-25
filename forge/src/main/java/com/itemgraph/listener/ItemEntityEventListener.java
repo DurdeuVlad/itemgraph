@@ -473,6 +473,18 @@ public class ItemEntityEventListener {
         pendingDrops.put(itemEntity.getUUID(), pending);
     }
 
+    /**
+     * Confirms that the level accepted a dropped item. The end-of-tick check alone is too late:
+     * an item dropped onto a matching pile can merge into it and be removed within the same tick.
+     */
+    public static void onItemEntityAdded(ItemEntity itemEntity) {
+        ItemEntityEventListener listener = activeListener;
+        PendingDrop pending = listener == null ? null : listener.pendingDrops.get(itemEntity.getUUID());
+        if (pending != null && pending.entity == itemEntity) {
+            pending.observedAdded = true;
+        }
+    }
+
     private void resolvePendingDrops(long nowMs) {
         Iterator<Map.Entry<UUID, PendingDrop>> it = pendingDrops.entrySet().iterator();
         while (it.hasNext()) {

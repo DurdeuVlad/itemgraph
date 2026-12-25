@@ -241,6 +241,26 @@ class ItemEntityEventListenerTest {
     }
 
     @Test
+    void dropMergedIntoAPileWithinTheSameTickIsStillADrop() {
+        Player player = createMockPlayer(UUID.randomUUID());
+        ItemEntity entity = createMockItemEntity(UUID.randomUUID(), new ItemStack(Items.DIAMOND, 5), 15, 64, -20);
+        when(entity.isAddedToWorld()).thenReturn(false);
+        when(entity.isRemoved()).thenReturn(true);
+        ItemTossEvent event = mock(ItemTossEvent.class);
+        when(event.getPlayer()).thenReturn(player);
+        when(event.getEntity()).thenReturn(entity);
+
+        listener.onItemToss(event);
+        ItemEntityEventListener.onItemEntityAdded(entity);
+        listener.onServerTick(serverTickEnd());
+
+        InternalObservationService.InternalObservation observation = pendingObservations().poll();
+        assertNotNull(observation);
+        assertEquals("DROP_ITEM", observation.actionType());
+        assertEquals("GROUND", observation.targetType());
+    }
+
+    @Test
     void testItemTossIgnoredWhenPlayerNull() {
         ItemTossEvent event = mock(ItemTossEvent.class);
         when(event.getPlayer()).thenReturn(null);
