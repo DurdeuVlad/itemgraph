@@ -1,5 +1,6 @@
 package com.itemgraph.fabric.mixin;
 
+import com.itemgraph.audit.ShiftClickedResult;
 import com.itemgraph.fabric.FabricNativeAuditEventListener;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -17,7 +18,8 @@ public abstract class AnvilMenuMixin {
     private void itemgraph$recordAnvil(Player player, ItemStack output, CallbackInfo callback) {
         if (player instanceof ServerPlayer serverPlayer) {
             FabricNativeAuditEventListener.onAnvilResult(serverPlayer,
-                    ((ItemCombinerMenuAccessor) (Object) this).itemgraph$getInputSlots(), output);
+                    ((ItemCombinerMenuAccessor) (Object) this).itemgraph$getInputSlots(),
+                    ShiftClickedResult.taken(player, output));
         }
     }
 }

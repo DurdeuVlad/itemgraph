@@ -40,7 +40,7 @@ public final class MenuTransferTracker {
     private record Session(ServerPlayer player, AbstractContainerMenu menu, String levelId, BlockPos pos,
                            String storage, long startMs, Map<StackKey, Long> stored, Map<StackKey, Long> carried) {}
 
-    /** One item with its components, without its count. */
+    /** One item with its tag, without its count. */
     private record StackKey(ItemStack one) {
         static StackKey of(ItemStack stack) {
             return new StackKey(stack.copyWithCount(1));
@@ -48,12 +48,12 @@ public final class MenuTransferTracker {
 
         @Override
         public boolean equals(Object other) {
-            return other instanceof StackKey key && ItemStack.isSameItemSameComponents(one, key.one);
+            return other instanceof StackKey key && ItemStack.isSameItemSameTags(one, key.one);
         }
 
         @Override
         public int hashCode() {
-            return ItemStack.hashItemAndComponents(one);
+            return java.util.Objects.hash(one.getItem(), one.getTag());
         }
     }
 

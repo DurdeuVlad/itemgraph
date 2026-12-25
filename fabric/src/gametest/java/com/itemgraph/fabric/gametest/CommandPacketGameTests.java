@@ -1,21 +1,21 @@
 package com.itemgraph.fabric.gametest;
 
+import com.itemgraph.gametest.GameTestValues;
 import com.itemgraph.command.InspectionService;
 import com.itemgraph.gametest.CommandPacketConformanceFixture;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.ServerOpListEntry;
 
 /** Fabric server packet coverage for the published command roots. */
 public final class CommandPacketGameTests implements FabricGameTest {
-    @GameTest(template = "fabric-gametest-api-v1:empty",
+    @GameTest(template = "itemgraph:empty",
             batch = "zz_itemgraph_command_packets", timeoutTicks = 4000)
     @SuppressWarnings("removal")
     public void inspectCommandsExecuteFromClientPacketsAndPersistAttempts(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = GameTestValues.mockServerPlayerInLevel(helper);
         CommandPacketConformanceFixture.run(helper, player, complete -> {
             var ops = player.getServer().getPlayerList().getOps();
             ops.add(new ServerOpListEntry(player.getGameProfile(), 4, false));
@@ -27,15 +27,15 @@ public final class CommandPacketGameTests implements FabricGameTest {
                 helper.assertTrue(player.createCommandSourceStack().hasPermission(2),
                         "mock client must have permission level 2 for the published inspector commands");
                 helper.runAfterDelay(1, () -> runWithCleanup(cleanup, () -> {
-                    player.connection.handleChatCommand(new ServerboundChatCommandPacket("itemgraph inspect on"));
+                    player.connection.handleChatCommand(GameTestValues.commandPacket("itemgraph inspect on"));
                     helper.runAfterDelay(1, () -> runWithCleanup(cleanup, () -> {
                         helper.assertTrue(InspectionService.getInstance().isEnabled(player.getUUID()),
                                 "full command root did not enable inspection through the server packet handler");
-                        player.connection.handleChatCommand(new ServerboundChatCommandPacket("ig inspect status"));
+                        player.connection.handleChatCommand(GameTestValues.commandPacket("ig inspect status"));
                         helper.runAfterDelay(1, () -> runWithCleanup(cleanup, () -> {
                             helper.assertTrue(InspectionService.getInstance().isEnabled(player.getUUID()),
                                     "status command packet must report state without toggling inspection off");
-                            player.connection.handleChatCommand(new ServerboundChatCommandPacket("ig inspect off"));
+                            player.connection.handleChatCommand(GameTestValues.commandPacket("ig inspect off"));
                             helper.runAfterDelay(1, () -> runWithCleanup(cleanup, () -> {
                                 helper.assertFalse(InspectionService.getInstance().isEnabled(player.getUUID()),
                                         "short command root did not disable inspection through the server packet handler");

@@ -12,4 +12,4 @@ out/
 run/
 __pycache__/
 # Written by tests that start the capture service without a server folder
-neoforge/itemgraph/
+forge/itemgraph/

@@ -1,6 +1,6 @@
 # ItemGraph configuration reference
 
-**Audience:** server operators. Every key below has its NeoForge TOML path,
+**Audience:** server operators. Every key below has its Forge TOML path,
 Fabric properties key, default, accepted range, and reload requirement in the
 tables; the prose sections explain the behavior behind groups of keys.
 
@@ -10,10 +10,11 @@ these keys only when you need a network database, the GriefLogger migration
 bridge, a different message language, or non-default queue/index behavior.
 
 All ItemGraph settings are read while the server starts. Restart the server after
-editing either the NeoForge server config or Fabric's
-`config/itemgraph.properties`; `/reload` does not reload ItemGraph settings.
+editing either Forge's `world/serverconfig/itemgraph-server.toml` or Fabric's
+`config/itemgraph.properties`; on Forge 1.20.1 the server config belongs to the world, and a copy in
+`defaultconfigs/` is used for new worlds; `/reload` does not reload ItemGraph settings.
 Invalid ItemGraph operational settings fail server startup with the key and
-accepted value or range in the error. NeoForge validates the original TOML
+accepted value or range in the error. Forge validates the original TOML
 value and fails startup on invalid types or ranges; it does not clamp invalid
 database or correlation settings into a different accepted value.
 Network database validation names the corresponding `general.*` key and never
@@ -24,7 +25,7 @@ initialization logs also identify the selected backend.
 
 ## Common storage and capture settings
 
-| ItemGraph setting | NeoForge TOML path | Fabric properties key | Type / default | Accepted values | Reload |
+| ItemGraph setting | Forge TOML path | Fabric properties key | Type / default | Accepted values | Reload |
 |---|---|---|---|---|---|
 | Server message language | `general.language` | `language` | string / `en_us` | `en_us`, `nl_nl`, `zh_tw` | Restart |
 | SQLite path | `general.database_path` | `database_path` | string / `itemgraph/itemgraph.db` | Non-empty path; relative paths resolve from the game directory. Singleplayer and LAN worlds ignore it and use `<world>/itemgraph/itemgraph.db` | Restart |
@@ -38,13 +39,13 @@ initialization logs also identify the selected backend.
 | Network DB timeout | `general.database_connection_timeout_ms` | `database_connection_timeout_ms` | integer / `5000` | `[250,120000]` milliseconds | Restart |
 | Optional indexes | `storage.use_indexes` | `use_indexes` | boolean / `true` | `true` or `false`; migration-owned unique and required foreign-key indexes remain | Restart |
 | GriefLogger source integration | `general.grieflogger_integration_enabled` | `grieflogger_integration_enabled` | boolean / `false` | `false` keeps native-only operation and does not probe a source database (unless auto-migration below detects the mod); `true` enables read-only migration sync/import | Restart |
-| GriefLogger auto-migration | `general.grieflogger_auto_migrate` | `grieflogger_auto_migrate` | boolean / `true` | When the GriefLogger mod is detected at server start, `true` enables the read-only bridge, resolves the source to `config/grieflogger/database.db`, and queues the historical import; `false` leaves coexistence untouched | Restart |
-| GriefLogger source path | `general.grieflogger_database_path` | `grieflogger_database_path` | string / `database.db` | The default `database.db` auto-resolves to `config/grieflogger/database.db` when the mod is detected or the file exists; set an explicit path otherwise; source remains read-only | Restart |
+| GriefLogger auto-migration | `general.grieflogger_auto_migrate` | `grieflogger_auto_migrate` | boolean / `true` | When the GriefLogger mod is detected at server start, `true` enables the read-only bridge, finds its database (see the next row), and queues the historical import; `false` leaves coexistence untouched | Restart |
+| GriefLogger source path | `general.grieflogger_database_path` | `grieflogger_database_path` | string / `database.db` | The default `database.db` finds `config/grieflogger/database.db` (GriefLogger 2.0.0) or else `database.db` in the server folder (GriefLogger 1.2); set an explicit path otherwise; source remains read-only | Restart |
 | Ground bridge window | `correlation.ground_bridge_max_seconds` | `ground_bridge_max_seconds` | integer / `300` | `[1,86400]` seconds | Restart |
 
 ## Operations and forensic retention
 
-| ItemGraph setting | NeoForge TOML path | Fabric properties key | Type / default | Accepted values | Reload |
+| ItemGraph setting | Forge TOML path | Fabric properties key | Type / default | Accepted values | Reload |
 |---|---|---|---|---|---|
 | Query page cap | `query.max_page_size` | `max_page_size` | integer / `100` (`10` in configs written before 1.0.0) | `[1,100]`; the most rows a command may ask for with its `[limit]` (10 rows without one); applies to command query rows and trace/browser pages, subject to the GUI's separate 45-slot ceiling | Restart |
 | Server-only operation | `operations.server_side_only` | `server_side_only` | boolean / `true` | `true`; `false` fails startup because client operation is unsupported | Restart |
@@ -58,7 +59,7 @@ initialization logs also identify the selected backend.
 | Raw evidence retention | `retention.raw_evidence` | `raw_evidence_retention` | string / `indefinite` | `indefinite` keeps everything. A number of days in `[7,36500]`, for example `"90"`, deletes older evidence once a day, for good | Restart |
 
 `general.language` selects server-rendered ItemGraph message resources. The
-NeoForge server config rejects unsupported values while validating its config
+Forge server config rejects unsupported values while validating its config
 spec; Fabric rejects them while loading `config/itemgraph.properties`. Both
 validate before `DatabaseManager.initialize`, and the diagnostic names
 `general.language`. ItemGraph resolves message text on the server and sends
@@ -158,7 +159,7 @@ file is repaired; ItemGraph removes them only after every record commits. If a
 shutdown snapshot cannot be written within the size limit or because storage
 fails, ItemGraph logs a critical error and reports the outstanding count as at risk.
 
-For the healthy local SQLite saturation profile, five isolated NeoForge runs drained a
+For the healthy local SQLite saturation profile, five isolated Forge runs drained a
 full 10,000-event audit queue in 626–666 ms. CI enforces a 1,000 ms regression
 budget for that exact workload (`max_batch_size=100`, one explicit over-capacity
 rejection, all accepted rows durable). This is a deterministic fixture budget,
@@ -195,9 +196,9 @@ when the ingestion service starts. See the [performance test plan](TEST_PLAN.md#
 for the exact CI workloads, enforced fixture limits, and budgets that remain
 unmeasured.
 
-CI stores redacted JSON reports for the NeoForge SQLite 8,000-event burst, the
-Fabric SQLite 32-event tick-flush probe, NeoForge and Fabric network probes
-against disposable MySQL and MariaDB services, and a NeoForge shutdown
+CI stores redacted JSON reports for the Forge SQLite 8,000-event burst, the
+Fabric SQLite 32-event tick-flush probe, Forge and Fabric network probes
+against disposable MySQL and MariaDB services, and a Forge shutdown
 saturation probe. Each network probe submits 512 synthetic audit events and runs
 20 read-only ledger count queries across four workers, requiring at least one
 query to overlap the remaining submission window. The shutdown probe accepts
@@ -205,7 +206,7 @@ query to overlap the remaining submission window. The shutdown probe accepts
 accepted rows reached SQLite through worker-owned batches before shutdown
 returns. No database operation runs in the loader lifecycle callback.
 
-The NeoForge and Fabric server-thread submission limits remain 50 ms per probe
+The Forge and Fabric server-thread submission limits remain 50 ms per probe
 and are enforced by CI. These are operational safeguards, not staging-derived
 production budgets. CI exercises the registered `/ig lookup` handler against
 disposable MySQL and MariaDB databases with mocked server/player objects; live

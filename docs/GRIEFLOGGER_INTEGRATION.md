@@ -6,8 +6,8 @@ checklist below; the rest of the document is the design and evidence contract.
 
 ## Migration checklist
 
-1. Confirm the source version. GriefLogger `1.2.10-1.21.1` is the tested
-   compatibility scope; other versions are rejected cleanly rather than
+1. Confirm the source version. On Minecraft 1.20.1, GriefLogger `1.2.4` and
+   `2.0.0` are tested; a database with other tables is rejected cleanly rather than
    mis-imported.
 2. Install the standard ItemGraph jar for the loader — beside GriefLogger or
    after removing it; both work because the SQLite driver is isolated (see
@@ -17,11 +17,12 @@ checklist below; the rest of the document is the design and evidence contract.
    the read-only bridge, queues the one-time historical import, and keeps
    polling new rows on the ingestion worker. No config change is required.
 4. With GriefLogger already removed, **keep its `database.db` file**
-   (GriefLogger writes it to `config/grieflogger/`) and enable the bridge:
-   NeoForge `general.grieflogger_integration_enabled=true`,
+   (GriefLogger 2.0.0 writes it to `config/grieflogger/`, GriefLogger 1.2 to the
+   server folder) and enable the bridge:
+   Forge `general.grieflogger_integration_enabled=true`,
    Fabric `grieflogger_integration_enabled=true`. The default
-   `grieflogger_database_path` value `database.db` auto-resolves to
-   `config/grieflogger/database.db`; set an explicit path only when the file
+   `grieflogger_database_path` value `database.db` finds
+   `config/grieflogger/database.db`, or else `database.db` in the server folder; set an explicit path only when the file
    lives elsewhere. Restart, then run `/ig ingest history` if the automatic
    import was not already queued at startup.
 5. Verify with `/ig status`: check the source line, the latest import status,
@@ -45,10 +46,10 @@ retained database file after the mod is removed.
 | GriefLogger installation | ItemGraph behavior |
 |---|---|
 | Default, GriefLogger absent | ItemGraph records native evidence into its own database. It does not probe `database.db` or perform any GriefLogger database reads. |
-| GriefLogger installed alongside | Detected at server start. With `grieflogger_auto_migrate=true` (default) ItemGraph enables the read-only bridge, resolves the source to `config/grieflogger/database.db`, queues the historical import once, and keeps polling new rows on the 60-second ingestion cycle — all without touching GriefLogger's database for writes. Set `grieflogger_auto_migrate=false` to run both mods with the bridge off. |
-| Explicit migration mode (GriefLogger removed, file retained) | Set `general.grieflogger_integration_enabled=true` in NeoForge or `grieflogger_integration_enabled=true` in Fabric and point `grieflogger_database_path` at a retained `database.db` file; the default value already resolves to `config/grieflogger/database.db`. ItemGraph then polls supported `items` and `containers` rows read-only and queues the documented legacy-table import at startup; `/ig ingest history` re-queues it manually. |
+| GriefLogger installed alongside | Detected at server start. With `grieflogger_auto_migrate=true` (default) ItemGraph enables the read-only bridge, finds its database, queues the historical import once, and keeps polling new rows on the 60-second ingestion cycle — all without touching GriefLogger's database for writes. Set `grieflogger_auto_migrate=false` to run both mods with the bridge off. |
+| Explicit migration mode (GriefLogger removed, file retained) | Set `general.grieflogger_integration_enabled=true` in Forge or `grieflogger_integration_enabled=true` in Fabric and point `grieflogger_database_path` at a retained `database.db` file; the default value already finds it in `config/grieflogger/` or in the server folder. ItemGraph then polls supported `items` and `containers` rows read-only and queues the documented legacy-table import at startup; `/ig ingest history` re-queues it manually. |
 
-When GriefLogger's own `grieflogger-server.toml` sets `useMysql=true`, its live
+When GriefLogger's own settings (`grieflogger-server.yaml` for 2.0.0, `grieflogger.toml` for 1.2) turn MySQL on, its live
 rows are in MySQL — ItemGraph cannot read that backend and logs a warning; only
 the stale on-disk SQLite file, if present, is imported.
 
@@ -65,16 +66,16 @@ legacy-source queries require that source evidence be imported or synchronized.
 
 ItemGraph coexists with GriefLogger on the same server. The reason the pair
 used to conflict was the SQLite driver: each mod bundled `org.sqlite.*`,
-GriefLogger inside its main mod jar and ItemGraph via Jar-in-Jar (NeoForge) or
+GriefLogger inside its main mod jar and ItemGraph via Jar-in-Jar (Forge) or
 a nested jar (Fabric), so Java module resolution saw the package twice and
 aborted startup. ItemGraph now ships `sqlite-jdbc` as an opaque resource at
 `META-INF/iglibs/sqlite-jdbc-<version>.jar` and loads it in a private,
 platform-parented classloader (`com.itemgraph.db.SqliteJdbc`) — no
 `org.sqlite.*` class ever sits on ItemGraph's module or classpath, so nothing
 collides with the copy inside the GriefLogger jar. Metadata reflects the
-supported pairing: NeoForge declares GriefLogger `type="optional"` with
-`ordering="AFTER"` (so GriefLogger creates `config/grieflogger/database.db`
-before ItemGraph's start-up check), and Fabric lists it under `suggests`.
+supported pairing: Forge declares GriefLogger `mandatory=false` with
+`ordering="AFTER"` (so GriefLogger opens its database before ItemGraph's start-up check;
+if its tables do not exist yet, the import waits for them), and Fabric lists it under `suggests`.
 
 The earlier `-grieflogger-compatible` artifacts (which omitted ItemGraph's
 SQLite copy and required GriefLogger `1.2.10-1.21.1`) were retired after
@@ -82,7 +83,7 @@ SQLite copy and required GriefLogger `1.2.10-1.21.1`) were retired after
 both layouts.
 
 ItemGraph-owned storage can use SQLite (the default) or MySQL/MariaDB through the
-same migration and query contract. NeoForge exposes `general.database_backend`,
+same migration and query contract. Forge exposes `general.database_backend`,
 `database_host`, `database_port`, `database_name`, `database_username`,
 `database_password`, `database_ssl_mode`, and `database_connection_timeout_ms`, plus
 `storage.use_indexes`. Fabric exposes the storage key as `use_indexes` and the
@@ -113,8 +114,8 @@ credentials to exercise the disposable service.
 
 This artifact is a temporary bridge while tracked replacement gates remain
 open; it is not required when running ItemGraph alone. Its tested scope is
-GriefLogger `1.2.10-1.21.1` on
-Minecraft 1.21.1 / NeoForge 21.1.248. Other GriefLogger versions need a separate
+GriefLogger `1.2.4` and `2.0.0` on
+Minecraft 1.20.1, on Forge 47 and Fabric. Other GriefLogger versions need a separate
 compatibility check before widening this artifact's declared version range.
 
 ## Integration principle
@@ -128,14 +129,16 @@ GriefLogger must always be treated as read-only. Installing GriefLogger does not
 the bridge. The source path is not checked while migration mode is disabled. When enabled, ingestion skips gracefully with
 no log spam if the database is absent.
 
-### Historical component blobs
+### Historical item data
 
-GriefLogger stores `DataComponentPatch.STREAM_CODEC` bytes. A blob written with a
-different Minecraft/mod component registry can fail to decode after the server's
-modpack changes. ItemGraph preserves the original blob and continues ingestion with
+Minecraft 1.20.1 keeps item data in one NBT tag. GriefLogger 2.0.0 stores it as compressed NBT.
+GriefLogger 1.2 stores it as text in ASCII, which replaces every other character, such as accents
+in item names, with `?`. ItemGraph reads both; it cannot bring the replaced characters back, so
+such an item gets another fingerprint than the live item. A blob in
+neither form cannot be decoded. ItemGraph preserves the original blob and continues ingestion with
 an opaque SHA-256 fingerprint for that row, so distinct undecodable payloads do not
 collapse into one item-ID fingerprint. Component-level distinctions remain
-unresolved until the blob can be decoded with a compatible registry. These expected
+unresolved until the blob can be decoded. These expected
 historical compatibility failures are recorded at DEBUG level with the raw hash; the
 same raw hash is decoded and diagnosed once while its entry remains in the bounded
 registry-aware cache, so repeated source rows do not produce log or codec spam. The
@@ -148,7 +151,7 @@ Before coding the integration, inspect the actual staging installation and recor
 
 - GriefLogger mod version
 - Minecraft version
-- NeoForge version
+- Forge version
 - database engine
 - database file/path
 - relevant tables
@@ -175,7 +178,7 @@ Do not rely solely on online documentation if the installed version differs.
 | Player drop | Native (`items` table, action 2) | Canonical components | Ground row emitted only after the ItemEntity is confirmed in the level; canceled toss is `DROP_CANCELLED` to UNKNOWN |
 | Crafting | None | N/A | Implemented: `ItemCraftedEvent` |
 | Smelting | None | N/A | Implemented: `ItemSmeltedEvent` |
-| Armor stand interaction | No writer in the exact 1.2.10-1.21.1 release; pinned 26.2 source writes a completed interaction | `INTERACT_ENTITY` | ItemGraph records consuming results from the `ArmorStand.interactAt` override and inherited `Entity.interact` fallback as `INTERACT_ENTITY_COMPLETED`, `FAIL` as `INTERACT_ENTITY_DENIED`, and fallback-method `PASS` as `INTERACT_ENTITY_UNRESOLVED`. NeoForge callback cancellation is retained as denied/canceled evidence. Fabric wraps the aggregate `UseEntityCallback` invoker and records its final non-`PASS` result once, including short-circuits before or after ItemGraph's listener. Runtime player-interaction replay remains unverified. Attempts retain held item ID, count, and canonical fingerprint hash only. These results do not establish an item transfer. |
+| Armor stand interaction | No writer in the exact 1.2.10-1.21.1 release; pinned 26.2 source writes a completed interaction | `INTERACT_ENTITY` | ItemGraph records consuming results from the `ArmorStand.interactAt` override and inherited `Entity.interact` fallback as `INTERACT_ENTITY_COMPLETED`, `FAIL` as `INTERACT_ENTITY_DENIED`, and fallback-method `PASS` as `INTERACT_ENTITY_UNRESOLVED`. Forge callback cancellation is retained as denied/canceled evidence. Fabric wraps the aggregate `UseEntityCallback` invoker and records its final non-`PASS` result once, including short-circuits before or after ItemGraph's listener. Runtime player-interaction replay remains unverified. Attempts retain held item ID, count, and canonical fingerprint hash only. These results do not establish an item transfer. |
 | Anvil rename / repair | None | N/A | Implemented: `AnvilRepairEvent` |
 | Player ground bridge | Inferred across events | Canonical fingerprints | Implemented: `CorrelationEngine` (300s window) |
 

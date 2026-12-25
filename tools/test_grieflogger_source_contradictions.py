@@ -55,13 +55,13 @@ EXPECTED_CLAIMS = {
 }
 EXPECTED_VERIFICATION = {
     "lookup-radius-doc-vs-source": [
-        ("neoforge/src/test/java/com/itemgraph/command/ItemGraphCommandsHelpTest.java", "java_method",
+        ("forge/src/test/java/com/itemgraph/command/ItemGraphCommandsHelpTest.java", "java_method",
          "malformedLookupFiltersReturnExactFailuresOnBothRootsAndForms"),
     ],
     "chat-command-storage-vs-lookup": [
-        ("neoforge/src/test/java/com/itemgraph/query/AuditEventQueryServiceTest.java", "java_method",
+        ("forge/src/test/java/com/itemgraph/query/AuditEventQueryServiceTest.java", "java_method",
          "migrationCreatesNativeAuditLedgerAndQueriesFilters"),
-        ("neoforge/src/test/java/com/itemgraph/command/QueryDispatcherTest.java", "java_method",
+        ("forge/src/test/java/com/itemgraph/command/QueryDispatcherTest.java", "java_method",
          "testTextQueryRechecksPermissionBeforeDelivery"),
         ("docs/GRIEFLOGGER_PARITY.md", "text", "ItemGraph's unified lookup intentionally extends"),
     ],

@@ -22,7 +22,7 @@ import java.util.ServiceLoader;
  * classloader so ItemGraph never publishes {@code org.sqlite.*} on its own
  * module or classpath. GriefLogger embeds {@code org.sqlite.*} directly in its
  * mod jar; if ItemGraph also carried the package, Java module resolution
- * (NeoForge) or flat-classloader shadowing (Fabric) would crash or corrupt the
+ * (Forge) or flat-classloader shadowing (Fabric) would crash or corrupt the
  * pair at startup. Loading the driver privately lets both mods coexist.
  *
  * <p>Resolution order: the {@value #JAR_PATH_PROPERTY} system property, then the

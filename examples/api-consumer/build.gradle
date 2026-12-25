@@ -1,6 +1,6 @@
 plugins {
     id 'java-library'
-    id 'net.neoforged.moddev' version '2.0.78'
+    id 'net.neoforged.moddev.legacyforge' version '2.0.148'
 }
 
 version = '0.1.0'
@@ -10,19 +10,18 @@ base {
     archivesName = 'itemgraph-api-consumer'
 }
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+def serverDirectory = rootProject.layout.buildDirectory.dir('api-consumer-forge-server').get().asFile
+def resultFile = new File(serverDirectory, 'result.txt')
 
-neoForge {
-    version = rootProject.neo_version
+legacyForge {
+    version = "${rootProject.minecraft_version}-${rootProject.forge_version}"
 
     runs {
         server {
             server()
             programArgument '--nogui'
-            gameDirectory = rootProject.layout.buildDirectory.dir('api-consumer-neoforge-server').get().asFile
-            systemProperty 'itemgraph.api.consumer.result',
-                    rootProject.layout.buildDirectory.file('api-consumer-neoforge-server/result.txt')
-                    .get().asFile.absolutePath
+            gameDirectory = serverDirectory
+            systemProperty 'itemgraph.api.consumer.result', resultFile.absolutePath
         }
     }
 
@@ -34,49 +33,35 @@ neoForge {
 }
 
 repositories {
-    mavenCentral()
+    // The release jar uses the names of a real Forge server, and Gradle can only translate it to
+    // development names when it comes from a repository. Run :forge:reobfJar first.
+    flatDir {
+        dirs rootProject.layout.buildDirectory.dir('libs')
+    }
 }
 
 dependencies {
     // Contract under test: a consumer uses the public preview API from the built
     // ItemGraph mod JAR, not the project's source output or internal packages.
-    compileOnly files(rootProject.layout.buildDirectory.file(
-            "libs/itemgraph-${rootProject.mod_version}-neoforge.jar"))
+    modImplementation "com.itemgraph:itemgraph-${rootProject.minecraft_version}:${rootProject.mod_version}:forge"
 }
 
 tasks.named('processResources', ProcessResources) {
     inputs.property('itemgraph_mod_version', rootProject.mod_version)
-    filesMatching('META-INF/neoforge.mods.toml') {
+    filesMatching('META-INF/mods.toml') {
         expand(itemgraph_mod_version: rootProject.mod_version)
     }
 }
 
-tasks.named('compileJava', JavaCompile) {
-    dependsOn ':neoforge:jar'
-}
-
 tasks.named('runServer') {
-    dependsOn ':neoforge:jar'
     doFirst {
-        def directory = rootProject.layout.buildDirectory.dir('api-consumer-neoforge-server').get().asFile
-        directory.mkdirs()
-        new File(directory, 'eula.txt').setText('eula=true\n', 'UTF-8')
-        def itemgraphJar = rootProject.layout.buildDirectory.file(
-                "libs/itemgraph-${rootProject.mod_version}-neoforge.jar").get().asFile
-        if (!itemgraphJar.isFile()) {
-            throw new GradleException("NeoForge API fixture is missing ItemGraph test jar: ${itemgraphJar}")
-        }
-        def modsDirectory = new File(directory, 'mods')
-        modsDirectory.mkdirs()
-        java.nio.file.Files.copy(itemgraphJar.toPath(), new File(modsDirectory, 'itemgraph-test.jar').toPath(),
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-        new File(directory, 'result.txt').delete()
+        serverDirectory.mkdirs()
+        new File(serverDirectory, 'eula.txt').setText('eula=true\n', 'UTF-8')
+        resultFile.delete()
     }
     doLast {
-        def result = rootProject.layout.buildDirectory.file('api-consumer-neoforge-server/result.txt')
-                .get().asFile
-        if (!result.isFile() || !result.getText('UTF-8').startsWith('PASS:')) {
-            throw new GradleException('NeoForge API consumer fixture did not complete successfully')
+        if (!resultFile.isFile() || !resultFile.getText('UTF-8').startsWith('PASS:')) {
+            throw new GradleException('Forge API consumer fixture did not complete successfully')
         }
     }
 }

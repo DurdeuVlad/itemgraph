@@ -24,7 +24,7 @@ public final class ExplosionWorldEventConformanceFixture {
 
     public static Set<BlockPos> triggerDestructiveExplosion(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        ServerPlayer source = helper.makeMockServerPlayerInLevel();
+        ServerPlayer source = GameTestValues.mockServerPlayerInLevel(helper);
         BlockPos center = helper.absolutePos(new BlockPos(2, 1, 2));
         Set<BlockPos> placed = new HashSet<>();
         for (int x = -1; x <= 1; x++) {
@@ -48,7 +48,7 @@ public final class ExplosionWorldEventConformanceFixture {
 
     public static BlockPos triggerNoBlockEffectExplosion(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        ServerPlayer source = helper.makeMockServerPlayerInLevel();
+        ServerPlayer source = GameTestValues.mockServerPlayerInLevel(helper);
         BlockPos center = helper.absolutePos(new BlockPos(7, 1, 2));
         BlockPos target = center.offset(2, 0, 0);
         level.setBlock(target, Blocks.COBBLESTONE.defaultBlockState(), 3);
@@ -61,7 +61,7 @@ public final class ExplosionWorldEventConformanceFixture {
 
     public static BlockPos triggerPartialCoverage(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        ServerPlayer source = helper.makeMockServerPlayerInLevel();
+        ServerPlayer source = GameTestValues.mockServerPlayerInLevel(helper);
         BlockPos center = helper.absolutePos(new BlockPos(12, 1, 2));
         BlockPos loadedCandidate = center.offset(1, 0, 0);
         BlockPos unavailableCandidate = center.offset(512, 0, 0);
@@ -75,13 +75,15 @@ public final class ExplosionWorldEventConformanceFixture {
         level.setBlock(loadedCandidate, Blocks.AIR.defaultBlockState(), 3);
         // Exercise the exceptional-exit result contract directly: partial block
         // changes remain observed and the incomplete outcome remains unresolved.
-        WorldEventCapture.recordExplosionResults(level, explosion, partial, WorldEventCapture.ExplosionExit.THREW);
+        WorldEventCapture.recordExplosionResults(level, explosion,
+                new WorldEventCapture.ExplosionShape(center.getCenter(), 2.0F, Explosion.BlockInteraction.KEEP),
+                partial, WorldEventCapture.ExplosionExit.THREW);
 
         WorldEventCapture.ExplosionSnapshot capped = WorldEventCapture.snapshotExplosion(
                 level, java.util.Collections.nCopies(4_097, loadedCandidate));
-        helper.assertValueEqual(4_097, capped.affectedPositionCount(),
+        GameTestValues.assertValueEqual(helper, 4_097, capped.affectedPositionCount(),
                 "candidate cap fixture must preserve the full input count");
-        helper.assertValueEqual(1, capped.beforeStates().size(),
+        GameTestValues.assertValueEqual(helper, 1, capped.beforeStates().size(),
                 "duplicate candidate positions must be deduplicated in the bounded snapshot");
         helper.assertTrue(capped.isPartial(),
                 "candidate cap fixture must mark truncated position coverage as partial");
@@ -124,7 +126,7 @@ public final class ExplosionWorldEventConformanceFixture {
                 do {
                     helper.assertTrue(rows.getString("player_uuid") == null,
                             "explosion evidence must not fabricate a player actor");
-                    helper.assertValueEqual("minecraft:overworld", rows.getString("level_id"),
+                    GameTestValues.assertValueEqual(helper, "minecraft:overworld", rows.getString("level_id"),
                             "explosion evidence must preserve the dimension");
                     String position = rows.getDouble("x") + ":" + rows.getDouble("y") + ":" + rows.getDouble("z");
                     helper.assertTrue(positions.add(position), "explosion emitted duplicate evidence for " + position);
@@ -132,36 +134,36 @@ public final class ExplosionWorldEventConformanceFixture {
                             (int) rows.getDouble("y"), (int) rows.getDouble("z"));
                     foundChangedTarget |= targets.contains(blockPos);
                     if (targets.contains(blockPos)) {
-                        helper.assertValueEqual("minecraft:cobblestone", rows.getString("subject_id"),
+                        GameTestValues.assertValueEqual(helper, "minecraft:cobblestone", rows.getString("subject_id"),
                                 "explosion evidence must identify the affected block");
                     }
 
                     String ingestId = rows.getString("ingest_event_uuid");
-                    helper.assertValueEqual(UUID.fromString(ingestId).toString(), ingestId,
+                    GameTestValues.assertValueEqual(helper, UUID.fromString(ingestId).toString(), ingestId,
                             "explosion evidence must have a stable ItemGraph evidence ID");
                     helper.assertTrue(evidenceIds.add(ingestId), "explosion rows reused an evidence ID");
                     String detail = rows.getString("detail");
-                    helper.assertValueEqual(detail, new String(rows.getBytes("raw_data"), StandardCharsets.UTF_8),
+                    GameTestValues.assertValueEqual(helper, detail, new String(rows.getBytes("raw_data"), StandardCharsets.UTF_8),
                             "raw and formatted evidence payloads must preserve identical source details");
                     var payload = JsonParser.parseString(detail).getAsJsonObject();
-                    helper.assertValueEqual("CONFIRMED_CHANGE", payload.get("outcome").getAsString(),
+                    GameTestValues.assertValueEqual(helper, "CONFIRMED_CHANGE", payload.get("outcome").getAsString(),
                             "explosion row must be emitted only after a confirmed state delta");
-                    helper.assertValueEqual("OBSERVED", payload.get("evidence_class").getAsString(),
+                    GameTestValues.assertValueEqual(helper, "OBSERVED", payload.get("evidence_class").getAsString(),
                             "confirmed explosion delta must remain observed evidence");
-                    helper.assertValueEqual("DIRECT_STATE_DELTA", payload.get("source_reliability").getAsString(),
+                    GameTestValues.assertValueEqual(helper, "DIRECT_STATE_DELTA", payload.get("source_reliability").getAsString(),
                             "explosion result must identify its post-effect state comparison");
-                    helper.assertValueEqual("NONE", payload.get("quantity_semantics").getAsString(),
+                    GameTestValues.assertValueEqual(helper, "NONE", payload.get("quantity_semantics").getAsString(),
                             "block changes must never add item quantity");
                     helper.assertTrue(!payload.get("before_state").getAsString()
                                     .equals(payload.get("after_state").getAsString()),
                             "confirmed explosion row must retain distinct before and after states");
-                    helper.assertValueEqual(ingestId, payload.get("event_id").getAsString(),
+                    GameTestValues.assertValueEqual(helper, ingestId, payload.get("event_id").getAsString(),
                             "raw payload ID must match the stored ItemGraph evidence ID");
                     String rowCauseId = payload.getAsJsonObject("metadata").get("cause_event_id").getAsString();
                     if (causeEventId == null) {
                         causeEventId = rowCauseId;
                     } else {
-                        helper.assertValueEqual(causeEventId, rowCauseId,
+                        GameTestValues.assertValueEqual(helper, causeEventId, rowCauseId,
                                 "one explosion must share one cause event identity across changed blocks");
                     }
                 } while (rows.next());
@@ -208,32 +210,32 @@ public final class ExplosionWorldEventConformanceFixture {
                 helper.assertTrue(rows.getString("player_uuid") == null,
                         "partial explosion evidence must not fabricate a player actor");
                 String detail = rows.getString("detail");
-                helper.assertValueEqual(detail, new String(rows.getBytes("raw_data"), StandardCharsets.UTF_8),
+                GameTestValues.assertValueEqual(helper, detail, new String(rows.getBytes("raw_data"), StandardCharsets.UTF_8),
                         "partial raw and formatted evidence must preserve identical details");
                 var payload = JsonParser.parseString(detail).getAsJsonObject();
-                helper.assertValueEqual("UNRESOLVED", payload.get("evidence_class").getAsString(),
+                GameTestValues.assertValueEqual(helper, "UNRESOLVED", payload.get("evidence_class").getAsString(),
                         "partial explosion coverage must remain unresolved");
-                helper.assertValueEqual("UNRESOLVED", payload.get("outcome").getAsString(),
+                GameTestValues.assertValueEqual(helper, "UNRESOLVED", payload.get("outcome").getAsString(),
                         "partial explosion coverage must not be presented as a confirmed change");
-                helper.assertValueEqual("WORLD_EFFECT_PARTIAL", payload.get("reason_code").getAsString(),
+                GameTestValues.assertValueEqual(helper, "WORLD_EFFECT_PARTIAL", payload.get("reason_code").getAsString(),
                         "partial explosion coverage must use the stable reason code");
                 var metadata = payload.getAsJsonObject("metadata");
-                helper.assertValueEqual("THREW", metadata.get("finalize_exit").getAsString(),
+                GameTestValues.assertValueEqual(helper, "THREW", metadata.get("finalize_exit").getAsString(),
                         "exceptional finalization must be explicit in partial evidence");
-                helper.assertValueEqual(1, metadata.get("finalize_exception_count").getAsInt(),
+                GameTestValues.assertValueEqual(helper, 1, metadata.get("finalize_exception_count").getAsInt(),
                         "exceptional finalization must retain its failure count");
-                helper.assertValueEqual("NONE", payload.get("quantity_semantics").getAsString(),
+                GameTestValues.assertValueEqual(helper, "NONE", payload.get("quantity_semantics").getAsString(),
                         "partial block evidence must not create item quantity");
-                helper.assertValueEqual(3, metadata.get("affected_position_count").getAsInt(),
+                GameTestValues.assertValueEqual(helper, 3, metadata.get("affected_position_count").getAsInt(),
                         "partial evidence must retain the complete candidate count");
-                helper.assertValueEqual(1, metadata.get("captured_position_count").getAsInt(),
+                GameTestValues.assertValueEqual(helper, 1, metadata.get("captured_position_count").getAsInt(),
                         "partial evidence must retain the captured candidate count");
-                helper.assertValueEqual(1, metadata.get("unavailable_position_count").getAsInt(),
+                GameTestValues.assertValueEqual(helper, 1, metadata.get("unavailable_position_count").getAsInt(),
                         "partial evidence must count candidates in unloaded chunks");
-                helper.assertValueEqual(1, metadata.get("snapshot_failure_count").getAsInt(),
+                GameTestValues.assertValueEqual(helper, 1, metadata.get("snapshot_failure_count").getAsInt(),
                         "partial evidence must count invalid candidates without stopping later processing");
                 String evidenceId = rows.getString("ingest_event_uuid");
-                helper.assertValueEqual(evidenceId, payload.get("event_id").getAsString(),
+                GameTestValues.assertValueEqual(helper, evidenceId, payload.get("event_id").getAsString(),
                         "partial raw payload ID must match the durable evidence ID");
                 String unresolvedCauseId = metadata.get("cause_event_id").getAsString();
                 try (var changedStatement = connection.prepareStatement("""
@@ -248,18 +250,18 @@ public final class ExplosionWorldEventConformanceFixture {
                         helper.assertTrue(changedRows.next(),
                                 "exceptional explosion exit lost a confirmed partial block change");
                         String changedDetail = changedRows.getString("detail");
-                        helper.assertValueEqual(changedDetail,
+                        GameTestValues.assertValueEqual(helper, changedDetail,
                                 new String(changedRows.getBytes("raw_data"), StandardCharsets.UTF_8),
                                 "partial confirmed raw and formatted evidence differ");
                         var changedPayload = JsonParser.parseString(changedDetail).getAsJsonObject();
-                        helper.assertValueEqual("OBSERVED", changedPayload.get("evidence_class").getAsString(),
+                        GameTestValues.assertValueEqual(helper, "OBSERVED", changedPayload.get("evidence_class").getAsString(),
                                 "confirmed partial block change must remain observed");
-                        helper.assertValueEqual("CONFIRMED_CHANGE", changedPayload.get("outcome").getAsString(),
+                        GameTestValues.assertValueEqual(helper, "CONFIRMED_CHANGE", changedPayload.get("outcome").getAsString(),
                                 "confirmed partial block change must not be downgraded to unresolved");
-                        helper.assertValueEqual(unresolvedCauseId,
+                        GameTestValues.assertValueEqual(helper, unresolvedCauseId,
                                 changedPayload.getAsJsonObject("metadata").get("cause_event_id").getAsString(),
                                 "partial confirmed and unresolved rows must share one cause ID");
-                        helper.assertValueEqual("THREW",
+                        GameTestValues.assertValueEqual(helper, "THREW",
                                 changedPayload.getAsJsonObject("metadata").get("finalize_exit").getAsString(),
                                 "partial confirmed delta must identify its exceptional exit");
                     }

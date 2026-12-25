@@ -24,7 +24,7 @@ automated guilt determination.
 
 ## Solution shape
 
-ItemGraph is a server-side Minecraft mod for NeoForge and Fabric 1.21.1. It
+ItemGraph is a server-side Minecraft mod for Forge and Fabric 1.20.1. It
 captures native server evidence and stores an explainable temporal directed
 multigraph. Its normal runtime needs neither GriefLogger nor its database:
 

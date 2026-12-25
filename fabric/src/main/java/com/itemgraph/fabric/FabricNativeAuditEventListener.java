@@ -1,5 +1,6 @@
 package com.itemgraph.fabric;
 
+import com.itemgraph.fabric.mixin.AbstractArrowAccessor;
 import com.itemgraph.fabric.mixin.BucketItemAccessor;
 import com.itemgraph.ingest.InternalObservationService;
 import com.itemgraph.audit.AdminMutationCapture;
@@ -84,7 +85,7 @@ public final class FabricNativeAuditEventListener {
     private static final double DROP_SETTLE_SPEED_SQR = 0.0025;
     // Server-thread only: queued from player drop callbacks, resolved from the
     // END_SERVER_TICK hook. Every enqueue site already proved addFreshEntity
-    // acceptance, so unlike the NeoForge listener no added-to-level wait phase
+    // acceptance, so unlike the Forge listener no added-to-level wait phase
     // is needed — the entity is airborne-and-added or already settled.
     private static final Map<UUID, PendingDrop> PENDING_DROPS = new LinkedHashMap<>();
     private static final int MAX_DEATH_CAPTURE_DEPTH = 8;
@@ -102,7 +103,7 @@ public final class FabricNativeAuditEventListener {
     /**
      * A world-accepted item drop whose GROUND endpoint must be recorded where
      * the entity settles — not at the spawn position the drop call returns —
-     * so a same-position pickup shares its ground node. Mirrors the NeoForge
+     * so a same-position pickup shares its ground node. Mirrors the Forge
      * ItemEntityEventListener contract (issue #166).
      */
     private record PendingDrop(ItemEntity entity, String actionType, UUID playerUuid,
@@ -288,8 +289,8 @@ public final class FabricNativeAuditEventListener {
         });
         ServerTickEvents.END_SERVER_TICK.register(server ->
                 resolvePendingDrops(System.currentTimeMillis()));
-        ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
-            if (!(entity instanceof LivingEntity victim) || victim.level().isClientSide()) {
+        ServerLivingEntityEvents.AFTER_DEATH.register((victim, source) -> {
+            if (victim.level().isClientSide()) {
                 return;
             }
             if (source.getEntity() instanceof ServerPlayer player) {
@@ -357,7 +358,7 @@ public final class FabricNativeAuditEventListener {
     }
 
     /**
-     * Handles the Fabric equivalent of NeoForge's high-priority inspection
+     * Handles the Fabric equivalent of Forge's high-priority inspection
      * listener. All targets use the same exact, mixed-source timeline. A click is
      * consumed when its read-only request is accepted, when the request is denied
      * for a missing permission grant (a stable, already-messaged denial must not
@@ -416,7 +417,7 @@ public final class FabricNativeAuditEventListener {
     }
 
     /**
-     * The Fabric equivalent of NeoForge's {@code RightClickItem} handling: while
+     * The Fabric equivalent of Forge's {@code RightClickItem} handling: while
      * inspection is active — or within
      * {@link InspectionService#CONSUMED_PACKET_WINDOW_TICKS} of a consumed click —
      * the item-use twin of a right-click must not use the held item (bucket,
@@ -442,7 +443,7 @@ public final class FabricNativeAuditEventListener {
     }
 
     /**
-     * The Fabric equivalent of NeoForge's inspection-mode entity gating: while
+     * The Fabric equivalent of Forge's inspection-mode entity gating: while
      * inspection is active (or within the twin-packet window of a consumed
      * click) the entity right-click is denied so armor-stand equipping,
      * shearing, milking, and other entity interactions cannot mutate the
@@ -473,7 +474,7 @@ public final class FabricNativeAuditEventListener {
     }
 
     /**
-     * The Fabric equivalent of NeoForge's {@code AttackEntityEvent} gating:
+     * The Fabric equivalent of Forge's {@code AttackEntityEvent} gating:
      * while inspection is active (or within the twin-packet window of a
      * consumed click) the entity attack is denied so a predicted hit cannot
      * damage, knock back, or pop the inspected entity. The denial stays audit
@@ -525,7 +526,7 @@ public final class FabricNativeAuditEventListener {
             player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket(
                     resyncTarget.getId(), equipment));
         }
-        if (resyncTarget instanceof net.minecraft.world.entity.Leashable leashable) {
+        if (resyncTarget instanceof net.minecraft.world.entity.Mob leashable) {
             player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityLinkPacket(
                     resyncTarget, leashable.getLeashHolder()));
         }
@@ -650,7 +651,7 @@ public final class FabricNativeAuditEventListener {
         ItemStack stack = projectile instanceof ThrowableItemProjectile throwable
                 ? throwable.getItem()
                 : projectile instanceof AbstractArrow arrow
-                ? arrow.getPickupItemStackOrigin()
+                ? ((AbstractArrowAccessor) arrow).itemgraph$getPickupItem()
                 : ItemStack.EMPTY;
         if (stack == null || stack.isEmpty()) {
             return;
@@ -676,7 +677,7 @@ public final class FabricNativeAuditEventListener {
             return;
         }
         ItemStack stack = projectile instanceof AbstractArrow arrow
-                ? arrow.getPickupItemStackOrigin()
+                ? ((AbstractArrowAccessor) arrow).itemgraph$getPickupItem()
                 : projectile instanceof ItemSupplier supplier ? supplier.getItem() : ItemStack.EMPTY;
         if (stack == null || stack.isEmpty()) {
             return;
@@ -845,7 +846,7 @@ public final class FabricNativeAuditEventListener {
     }
 
     /**
-     * Projectile impact capture (#56) at the server's {@code hitTargetOrDeflectSelf}
+     * Projectile impact capture (#56) at the server's {@code Projectile.onHit}
      * dispatch — the authoritative impact boundary on Fabric.
      */
     public static void onProjectileImpact(Projectile projectile,
@@ -1149,7 +1150,7 @@ public final class FabricNativeAuditEventListener {
      * Emits the confirmed drop once per server tick the entity reaches a
      * resting state — onGround, near-zero delta movement, removed
      * (absorbed/merged/picked before settling; last known position), or TTL
-     * expiry. Mirrors ItemEntityEventListener.resolvePendingDrops on NeoForge.
+     * expiry. Mirrors ItemEntityEventListener.resolvePendingDrops on Forge.
      */
     static void resolvePendingDrops(long nowMs) {
         if (PENDING_DROPS.isEmpty()) {
@@ -1289,7 +1290,7 @@ public final class FabricNativeAuditEventListener {
         }
         boolean consumed = resultStack.isEmpty()
                 || resultStack.getCount() < originalStack.getCount()
-                || !ItemStack.isSameItemSameComponents(originalStack, resultStack);
+                || !ItemStack.isSameItemSameTags(originalStack, resultStack);
         if (!consumed) {
             return;
         }

@@ -19,11 +19,18 @@ plugins {
 
 rootProject.name = 'itemgraph'
 
-include 'core', 'common', 'fabric', 'neoforge'
+include 'core', 'common', 'forge'
+// -PskipFabric (or ORG_GRADLE_PROJECT_skipFabric=true) builds only the Forge side, for machines that cannot reach maven.fabricmc.net.
+if (!providers.gradleProperty('skipFabric').isPresent()) {
+    include 'fabric'
+}
 
 // These binary consumer fixtures intentionally compile against built mod JARs.
 // Keep them out of unrelated unit-test configuration, and include them when a
 // caller explicitly runs a fixture task after preparing its loader JAR input.
 if (gradle.startParameter.taskNames.any { it.startsWith(':examples:') || it.startsWith('examples:') }) {
-    include 'examples:api-consumer', 'examples:api-consumer-fabric'
+    include 'examples:api-consumer'
+    if (!providers.gradleProperty('skipFabric').isPresent()) {
+        include 'examples:api-consumer-fabric'
+    }
 }

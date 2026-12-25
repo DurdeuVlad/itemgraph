@@ -107,12 +107,12 @@ public final class AutomationAdapterConformanceFixture {
                             () -> pollPersistence(helper, endpointKeys, replayStartedAt, tick + 1));
                     return;
                 }
-                helper.assertValueEqual(2, rows.size(), "both native endpoint adapters must persist evidence");
+                GameTestValues.assertValueEqual(helper, 2, rows.size(), "both native endpoint adapters must persist evidence");
                 var observedEndpoints = new java.util.HashSet<String>();
                 for (Row row : rows) {
-                    helper.assertValueEqual("TRANSFER_ITEM", row.action(), "automation action differs");
-                    helper.assertValueEqual(MOVED_AMOUNT, row.amount(), "only the committed quantity may be recorded");
-                    helper.assertValueEqual("minecraft:nether_star", row.itemId(), "portable item fingerprint differs");
+                    GameTestValues.assertValueEqual(helper, "TRANSFER_ITEM", row.action(), "automation action differs");
+                    GameTestValues.assertValueEqual(helper, MOVED_AMOUNT, row.amount(), "only the committed quantity may be recorded");
+                    GameTestValues.assertValueEqual(helper, "minecraft:nether_star", row.itemId(), "portable item fingerprint differs");
                     helper.assertTrue(row.rawData().contains("\"moved_amount\":\"3\""),
                             "raw evidence must retain the committed quantity");
                     helper.assertTrue(row.rawData().contains("\"endpoint_slot_policy\":\"slot:0\""),
@@ -157,8 +157,8 @@ public final class AutomationAdapterConformanceFixture {
                      """)) {
             statement.setString(1, "EXTERNAL_API:" + TEST_MOD_ID);
             statement.setLong(2, replayStartedAt);
-            statement.setString(3, endpointKeys.getFirst());
-            statement.setString(4, endpointKeys.getFirst());
+            statement.setString(3, endpointKeys.get(0));
+            statement.setString(4, endpointKeys.get(0));
             statement.setString(5, endpointKeys.get(1));
             statement.setString(6, endpointKeys.get(1));
             try (var rows = statement.executeQuery()) {

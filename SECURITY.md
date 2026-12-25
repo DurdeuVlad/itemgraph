@@ -24,7 +24,7 @@ https://github.com/DurdeuVlad
 Include:
 
 - affected release or commit;
-- Minecraft, NeoForge, Java, and dependency versions;
+- Minecraft, Forge, Java, and dependency versions;
 - a minimal reproduction;
 - security impact and realistic attack conditions;
 - a proposed mitigation if you have one.
@@ -43,7 +43,7 @@ Reports are relevant when they affect:
 - credential exposure in build or release automation;
 - malicious or unexpected behavior in the published mod.
 
-Report vulnerabilities in NeoForge, Minecraft, GriefLogger, or other upstream
+Report vulnerabilities in Forge, Minecraft, GriefLogger, or other upstream
 dependencies to their maintainers as well, while explaining the ItemGraph
 impact in the private report.
 

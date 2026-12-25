@@ -132,7 +132,7 @@ class ItemGraphFeatureCoverageTests(unittest.TestCase):
             "compatibility_version": registry["compatibility_version"],
             "source_profile_sha256": registry["source_profile"]["sha256"],
             "release_fixture_sha256": fixture_hash,
-            "loader": "neoforge",
+            "loader": "forge",
             "system": "itemgraph",
             "runtime_mode": "native_only",
             "scenario_id": "coverage.fixture.v1",

@@ -3,7 +3,7 @@ package com.itemgraph.config;
 import com.itemgraph.query.QueryLimits;
 import com.itemgraph.ingest.InternalObservationService;
 
-/** Validated operator controls shared by the NeoForge and Fabric adapters. */
+/** Validated operator controls shared by the Forge and Fabric adapters. */
 public record ItemGraphOperationalSettings(
         int maxPageSize,
         boolean serverSideOnly,

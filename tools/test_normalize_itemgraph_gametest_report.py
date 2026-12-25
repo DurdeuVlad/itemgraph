@@ -91,7 +91,7 @@ class ItemGraphReplayNormalizerTests(unittest.TestCase):
     def setUp(self) -> None:
         self.raw = {
             "raw_schema_version": 5,
-            "loader": "neoforge",
+            "loader": "forge",
             "scenario_id": "item-movement-projectile-block-entity-audit-replay",
             "seed": 0,
             "events": expected_events(),
@@ -119,7 +119,7 @@ class ItemGraphReplayNormalizerTests(unittest.TestCase):
         }
 
     def test_pins_profile_and_native_only_runtime(self) -> None:
-        report = normalizer.normalize(self.raw, "neoforge")
+        report = normalizer.normalize(self.raw, "forge")
         registry, fixture_hash = differential.current_profile()
         self.assertEqual(differential.REPORT_SCHEMA_VERSION, report["report_schema_version"])
         self.assertEqual("itemgraph", report["system"])
@@ -133,28 +133,28 @@ class ItemGraphReplayNormalizerTests(unittest.TestCase):
         for action, expected in (("ADD_ITEM", 2), ("REMOVE_ITEM", -3)):
             with self.subTest(action=action):
                 raw = copy.deepcopy(self.raw)
-                report = normalizer.normalize(raw, "neoforge")
+                report = normalizer.normalize(raw, "forge")
                 event = next(event for event in report["events"] if event["action"] == action)
                 self.assertEqual(expected, event["quantity"])
                 self.assertEqual("ig_observations", event["source_table"])
                 self.assertEqual(action, event["source_action_id"])
 
     def test_throw_and_shoot_keep_observed_positive_stack_counts(self) -> None:
-        report = normalizer.normalize(self.raw, "neoforge")
+        report = normalizer.normalize(self.raw, "forge")
         for action in ("THROW_ITEM", "SHOOT_ITEM"):
             with self.subTest(action=action):
                 event = next(event for event in report["events"] if event["action"] == action)
                 self.assertEqual(1, event["quantity"])
 
     def test_report_contains_only_the_real_bucket_pickup_break_event(self) -> None:
-        report = normalizer.normalize(self.raw, "neoforge")
+        report = normalizer.normalize(self.raw, "forge")
         break_events = [event for event in report["events"] if event["action"] == "BREAK_BLOCK"]
         self.assertEqual(25, len(report["events"]))
         self.assertEqual(1, len(break_events))
         self.assertEqual("minecraft:water", break_events[0]["subject_id"])
 
     def test_block_audit_pairs_and_positions_are_pinned(self) -> None:
-        report = normalizer.normalize(self.raw, "neoforge")
+        report = normalizer.normalize(self.raw, "forge")
         for action, subject_id in (("PLACE_BLOCK", "minecraft:diamond_block"),
                                    ("INTERACT_BLOCK_ATTEMPT", "minecraft:chest"),
                                    ("KILL_ENTITY", "minecraft:cow")):
@@ -169,13 +169,13 @@ class ItemGraphReplayNormalizerTests(unittest.TestCase):
         interacted = next(event for event in swapped["events"] if event["action"] == "INTERACT_BLOCK_ATTEMPT")
         placed["subject_id"], interacted["subject_id"] = interacted["subject_id"], placed["subject_id"]
         with self.assertRaisesRegex(differential.ReportError, "action/subject pairs"):
-            normalizer.normalize(swapped, "neoforge")
+            normalizer.normalize(swapped, "forge")
 
         misplaced = copy.deepcopy(self.raw)
         placed = next(event for event in misplaced["events"] if event["action"] == "PLACE_BLOCK")
         placed["position"] = {"x": 0, "y": 64, "z": 0}
         with self.assertRaisesRegex(differential.ReportError, "position does not match"):
-            normalizer.normalize(misplaced, "neoforge")
+            normalizer.normalize(misplaced, "forge")
 
     def test_bad_loader_schema_and_source_identity_are_rejected(self) -> None:
         with self.assertRaisesRegex(differential.ReportError, "loader"):
@@ -183,48 +183,48 @@ class ItemGraphReplayNormalizerTests(unittest.TestCase):
         malformed = copy.deepcopy(self.raw)
         malformed["events"] = []
         with self.assertRaisesRegex(differential.ReportError, "pinned native replay event count"):
-            normalizer.normalize(malformed, "neoforge")
+            normalizer.normalize(malformed, "forge")
         malformed = copy.deepcopy(self.raw)
         malformed["events"][0]["raw_data"] = "must not be exported"
         with self.assertRaisesRegex(differential.ReportError, "fields do not match"):
-            normalizer.normalize(malformed, "neoforge")
+            normalizer.normalize(malformed, "forge")
         malformed = copy.deepcopy(self.raw)
         malformed["events"][0]["source_table"] = "containers"
         with self.assertRaisesRegex(differential.ReportError, "ItemGraph raw source identity"):
-            normalizer.normalize(malformed, "neoforge")
+            normalizer.normalize(malformed, "forge")
 
     def test_scenario_seed_and_action_set_are_pinned(self) -> None:
         malformed = copy.deepcopy(self.raw)
         malformed["scenario_id"] = "another-scenario"
         with self.assertRaisesRegex(differential.ReportError, "scenario_id"):
-            normalizer.normalize(malformed, "neoforge")
+            normalizer.normalize(malformed, "forge")
         malformed = copy.deepcopy(self.raw)
         malformed["seed"] = True
         with self.assertRaisesRegex(differential.ReportError, "seed"):
-            normalizer.normalize(malformed, "neoforge")
+            normalizer.normalize(malformed, "forge")
         malformed = copy.deepcopy(self.raw)
         malformed["events"][0]["action"] = "UNKNOWN_REPLAY_ACTION"
         with self.assertRaisesRegex(differential.ReportError, "not part of the native replay fixture"):
-            normalizer.normalize(malformed, "neoforge")
+            normalizer.normalize(malformed, "forge")
 
     def test_audit_subject_is_preserved_and_invalid_resource_id_rejected(self) -> None:
-        report = normalizer.normalize(self.raw, "neoforge")
+        report = normalizer.normalize(self.raw, "forge")
         cow = next(event for event in report["events"] if event["action"] == "INTERACT_ENTITY")
         self.assertEqual("minecraft:cow", cow["subject_id"])
         malformed = copy.deepcopy(self.raw)
         next(event for event in malformed["events"] if event["action"] == "INTERACT_ENTITY")["subject_id"] = "private uuid"
         with self.assertRaisesRegex(differential.ReportError, "subject_id must be a namespaced resource ID"):
-            normalizer.normalize(malformed, "neoforge")
+            normalizer.normalize(malformed, "forge")
         malformed = copy.deepcopy(self.raw)
         malformed["events"][0]["sequence"] = 1
         with self.assertRaisesRegex(differential.ReportError, "contiguous"):
-            normalizer.normalize(malformed, "neoforge")
+            normalizer.normalize(malformed, "forge")
 
     def test_non_array_events_are_rejected_as_schema_errors(self) -> None:
         malformed = copy.deepcopy(self.raw)
         malformed["events"] = None
         with self.assertRaisesRegex(differential.ReportError, "events must be an array"):
-            normalizer.normalize(malformed, "neoforge")
+            normalizer.normalize(malformed, "forge")
 
     def test_nonzero_whole_graph_conservation_or_integrity_count_fails(self) -> None:
         for field in ("over_allocated_observations", "invalid_edge_allocations", "invalid_edge_temporal", "non_positive_quantities", "orphaned_allocations",
@@ -234,17 +234,17 @@ class ItemGraphReplayNormalizerTests(unittest.TestCase):
                 malformed["invariants"][field] = 1
                 malformed["invariants"]["healthy"] = False
                 with self.assertRaisesRegex(differential.ReportError, "violations must be zero"):
-                    normalizer.normalize(malformed, "neoforge")
+                    normalizer.normalize(malformed, "forge")
 
     def test_boolean_counts_and_inconsistent_healthy_flag_are_rejected(self) -> None:
         malformed = copy.deepcopy(self.raw)
         malformed["invariants"]["total_edges"] = True
         with self.assertRaisesRegex(differential.ReportError, "non-negative integer"):
-            normalizer.normalize(malformed, "neoforge")
+            normalizer.normalize(malformed, "forge")
         malformed = copy.deepcopy(self.raw)
         malformed["invariants"]["healthy"] = False
         with self.assertRaisesRegex(differential.ReportError, "disagrees"):
-            normalizer.normalize(malformed, "neoforge")
+            normalizer.normalize(malformed, "forge")
 
     def test_replay_queue_overflow_and_over_capacity_depth_are_rejected(self) -> None:
         for field, value, message in (
@@ -256,7 +256,7 @@ class ItemGraphReplayNormalizerTests(unittest.TestCase):
                 malformed = copy.deepcopy(self.raw)
                 malformed["invariants"]["queue_health"][field] = value
                 with self.assertRaisesRegex(differential.ReportError, message):
-                    normalizer.normalize(malformed, "neoforge")
+                    normalizer.normalize(malformed, "forge")
 
 
 if __name__ == "__main__":

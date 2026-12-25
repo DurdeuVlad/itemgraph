@@ -24,11 +24,9 @@ import java.io.IOException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.Level;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.server.ServerStartedEvent;
+import net.minecraftforge.fml.common.Mod;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -39,8 +37,8 @@ public final class ExampleApiConsumer {
     private static final int REQUIRED_ITEMGRAPH_API_VERSION = 3;
     private static final long STABLE_FIXTURE_EVENT_ID = 1L;
 
-    public ExampleApiConsumer(IEventBus modEventBus, ModContainer modContainer) {
-        NeoForge.EVENT_BUS.addListener(this::onServerStarted);
+    public ExampleApiConsumer() {
+        MinecraftForge.EVENT_BUS.addListener(this::onServerStarted);
     }
 
     private void onServerStarted(ServerStartedEvent event) {
@@ -125,7 +123,7 @@ public final class ExampleApiConsumer {
     private void finish(MinecraftServer server, boolean successful, String detail) {
         server.execute(() -> {
             String outcome = (successful ? "PASS: " : "FAIL: ") + detail;
-            LOGGER.info("ItemGraph NeoForge API fixture {}", outcome);
+            LOGGER.info("ItemGraph Forge API fixture {}", outcome);
             String resultPath = System.getProperty("itemgraph.api.consumer.result");
             if (resultPath != null) {
                 try {

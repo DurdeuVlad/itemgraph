@@ -225,7 +225,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", required=True, type=Path)
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--loader", required=True, choices=("fabric", "neoforge"))
+    parser.add_argument("--loader", required=True, choices=("fabric", "forge"))
     args = parser.parse_args()
     try:
         source = json.loads(args.input.read_text(encoding="utf-8"))

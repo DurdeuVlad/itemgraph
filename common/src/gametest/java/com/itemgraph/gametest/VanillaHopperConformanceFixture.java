@@ -64,14 +64,14 @@ public final class VanillaHopperConformanceFixture {
                     retry(helper, priorId, sourcePos, hopperPos, tick, pending);
                     return;
                 }
-                helper.assertValueEqual(1, rows.size(), "one chest-to-hopper transfer must be one record");
-                Row row = rows.getFirst();
-                helper.assertValueEqual("HOPPER_EXTRACT", row.action(), "hopper action differs");
-                helper.assertValueEqual(1, row.amount(), "hopper transfer quantity differs");
-                helper.assertValueEqual("minecraft:dirt", row.itemId(), "hopper item fingerprint differs");
-                helper.assertValueEqual("CONTAINER " + sourcePos.toShortString(), row.origin(),
+                GameTestValues.assertValueEqual(helper, 1, rows.size(), "one chest-to-hopper transfer must be one record");
+                Row row = rows.get(0);
+                GameTestValues.assertValueEqual(helper, "HOPPER_EXTRACT", row.action(), "hopper action differs");
+                GameTestValues.assertValueEqual(helper, 1, row.amount(), "hopper transfer quantity differs");
+                GameTestValues.assertValueEqual(helper, "minecraft:dirt", row.itemId(), "hopper item fingerprint differs");
+                GameTestValues.assertValueEqual(helper, "CONTAINER " + sourcePos.toShortString(), row.origin(),
                         "the record must start at the source chest");
-                helper.assertValueEqual("CONTAINER " + hopperPos.toShortString(), row.destination(),
+                GameTestValues.assertValueEqual(helper, "CONTAINER " + hopperPos.toShortString(), row.destination(),
                         "the record must end at the hopper");
                 helper.succeed();
             } catch (RuntimeException failure) {

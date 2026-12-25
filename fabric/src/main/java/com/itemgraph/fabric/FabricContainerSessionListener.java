@@ -27,7 +27,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Fabric's server menu lifecycle equivalent of NeoForge's
+ * Fabric's server menu lifecycle equivalent of Forge's
  * {@code PlayerContainerEvent}. The menu mixin calls this only when a server
  * menu is initialized or closed; snapshots therefore occur at session
  * boundaries instead of on every tick.

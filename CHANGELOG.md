@@ -6,6 +6,22 @@ Versions follow `MAJOR.MINOR.PATCH`. Before 1.0.0, minor versions could change b
 
 ## [Unreleased]
 
+## [1.0.2+mc1.20.1] - 2026-12-25
+
+The first release for Minecraft 1.20.1, on Forge, NeoForge 47.1 and Fabric. It does what 1.0.2 does
+on Minecraft 1.21.1, and imports the history of GriefLogger 1.2.4 and 2.0.0. What differs is listed
+in the [Minecraft 1.20.1 notes](https://github.com/DurdeuVlad/itemgraph/blob/ver/1.20.1/docs/MINECRAFT_1.20.1.md).
+
+### Fixed
+
+These problems also exist in 1.0.2 for Minecraft 1.21.1.
+
+- Results taken with a shift-click are recorded: anvil, smithing table and grindstone on both
+  loaders, crafting and furnaces on Fabric.
+- Smithing records the one item of each kind that it uses, not the whole stacks in the table.
+- Enchanting on Fabric records the levels that were spent.
+- An item dropped onto a pile of the same item is recorded as a drop of that player.
+
 ## [1.0.2] - 2026-12-22
 
 ### Fixed

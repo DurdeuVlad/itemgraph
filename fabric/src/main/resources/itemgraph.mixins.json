@@ -2,7 +2,7 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.itemgraph.fabric.mixin",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_17",
   "refmap": "itemgraph-refmap.json",
   "mixins": [
     "ArmorStandInteractionMixin",
@@ -16,6 +16,7 @@
     "ProjectileMixin",
     "BucketItemMixin",
     "BucketItemAccessor",
+    "AbstractArrowAccessor",
     "ServerLevelMixin",
     "BlockItemMixin",
     "ServerPlayerMixin",
@@ -26,6 +27,7 @@
     "ProjectileImpactMixin",
     "ItemStackMixin",
     "HopperBlockEntityMixin",
+    "PendingLootMixin",
     "DispenserBlockMixin",
     "DropperBlockMixin",
     "DefaultDispenseItemBehaviorMixin",
@@ -45,8 +47,10 @@
     "MerchantResultSlotMixin",
     "EnchantmentMenuMixin",
     "SmithingMenuMixin",
+    "ShiftClickedResultMixin",
     "GrindstoneResultSlotMixin",
     "BrewingStandMixin",
-    "LootTableMixin"
+    "LootTableMixin",
+    "LootDataManagerMixin"
   ]
 }

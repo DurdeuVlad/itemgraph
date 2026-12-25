@@ -29,7 +29,7 @@ class DifferentialReportTests(unittest.TestCase):
             "compatibility_version": registry["compatibility_version"],
             "source_profile_sha256": registry["source_profile"]["sha256"],
             "release_fixture_sha256": fixture_hash,
-            "loader": "neoforge",
+            "loader": "forge",
             "scenario_id": "projectile.seeded.v1",
             "seed": 781,
         }
@@ -508,7 +508,7 @@ class DifferentialReportTests(unittest.TestCase):
             path = Path(temporary) / "native.json"
             path.write_text(json.dumps(self.native), encoding="utf-8")
             result = report.main(["--validate-only", str(path), "--expected-system", "itemgraph",
-                                  "--expected-loader", "neoforge"])
+                                  "--expected-loader", "forge"])
             self.assertEqual(0, result)
             wrong_loader = report.main(["--validate-only", str(path), "--expected-system", "itemgraph",
                                         "--expected-loader", "fabric"])

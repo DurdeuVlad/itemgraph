@@ -15,7 +15,6 @@ import com.itemgraph.query.TraceHop;
 import com.itemgraph.query.TracePage;
 import com.itemgraph.query.TraceQueryService;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.Container;
@@ -29,7 +28,6 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.ItemLore;
 
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -144,7 +142,7 @@ public final class FlowBrowserService {
         }
         ItemStack held = player.getMainHandItem();
         if (!held.isEmpty()) {
-            Component name = held.get(DataComponents.CUSTOM_NAME);
+            Component name = customName(held);
             return openItem(source, name != null ? name.getString()
                     : BuiltInRegistries.ITEM.getKey(held.getItem()).toString(), null);
         }
@@ -284,7 +282,7 @@ public final class FlowBrowserService {
         if (label.isEmpty()) {
             return false;
         }
-        Component name = label.get(DataComponents.CUSTOM_NAME);
+        Component name = customName(label);
         return name != null && name.getString().endsWith(t("browser.loading_suffix", " (loading)"));
     }
 
@@ -390,12 +388,12 @@ public final class FlowBrowserService {
         net.minecraft.world.Container container = menu.getContainer();
         ItemStack label = container.getItem(PAGE_LABEL_SLOT);
         if (!label.isEmpty()) {
-            net.minecraft.network.chat.Component name = label.get(DataComponents.CUSTOM_NAME);
+            net.minecraft.network.chat.Component name = customName(label);
             String base = name == null ? "" : name.getString();
             String suffix = t("browser.loading_suffix", " (loading)");
             if (!base.endsWith(suffix)) {
                 ItemStack loadingLabel = label.copy();
-                loadingLabel.set(DataComponents.CUSTOM_NAME, Component.literal(base + suffix));
+                loadingLabel.setHoverName(Component.literal(base + suffix));
                 container.setItem(PAGE_LABEL_SLOT, loadingLabel);
             }
         }
@@ -715,9 +713,14 @@ public final class FlowBrowserService {
         return display(icon, title, lore);
     }
 
+    /** The name a player or the menu gave the item, or null. */
+    private static Component customName(ItemStack stack) {
+        return stack.hasCustomHoverName() ? stack.getHoverName() : null;
+    }
+
     static ItemStack withMenuSlotLabel(ItemStack stack, int oneBasedSlot) {
-        String name = stack.get(DataComponents.CUSTOM_NAME).getString();
-        stack.set(DataComponents.CUSTOM_NAME, Component.literal(t("browser.menu_slot",
+        String name = customName(stack).getString();
+        stack.setHoverName(Component.literal(t("browser.menu_slot",
                 "Slot {0}: {1}", oneBasedSlot, name)));
         return stack;
     }
@@ -762,10 +765,14 @@ public final class FlowBrowserService {
 
     private static ItemStack display(ItemStack stack, String name, List<String> lore) {
         // Names and lore may contain raw item/node values; translate only their authored template segments.
-        stack.set(DataComponents.CUSTOM_NAME, Component.literal(name));
+        stack.setHoverName(Component.literal(name));
         if (!lore.isEmpty()) {
-            stack.set(DataComponents.LORE, new ItemLore(
-                    lore.stream().<Component>map(Component::literal).toList(), List.of()));
+            net.minecraft.nbt.ListTag lines = new net.minecraft.nbt.ListTag();
+            for (String line : lore) {
+                lines.add(net.minecraft.nbt.StringTag.valueOf(
+                        Component.Serializer.toJson(Component.literal(line))));
+            }
+            stack.getOrCreateTagElement("display").put("Lore", lines);
         }
         return stack;
     }

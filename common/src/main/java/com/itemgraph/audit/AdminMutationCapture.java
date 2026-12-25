@@ -735,7 +735,7 @@ public final class AdminMutationCapture {
         }
     }
 
-    /** NeoForge exposes block break before mutation; retain it until the vanilla return value is known. */
+    /** Forge exposes block break before mutation; retain it until the vanilla return value is known. */
     public static void beginCreativeBlockBreak(ServerPlayer player, String subjectId, BlockPos position) {
         if (player == null || position == null || !player.getAbilities().instabuild) return;
         Deque<PendingCreativeBlockBreak> breaks = CREATIVE_BLOCK_BREAKS.get();

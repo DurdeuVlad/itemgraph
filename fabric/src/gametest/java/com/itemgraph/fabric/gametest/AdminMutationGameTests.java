@@ -1,5 +1,6 @@
 package com.itemgraph.fabric.gametest;
 
+import com.itemgraph.gametest.GameTestValues;
 import com.itemgraph.gametest.AdminMutationConformanceFixture;
 import com.itemgraph.audit.AdminMutationCapture;
 import com.itemgraph.db.DatabaseManager;
@@ -22,20 +23,20 @@ import java.util.NoSuchElementException;
 
 /** Fabric runtime fixture for admin command and creative slot evidence. */
 public final class AdminMutationGameTests implements FabricGameTest {
-    @GameTest(template = "fabric-gametest-api-v1:empty",
+    @GameTest(template = "itemgraph:empty",
             batch = "zz_itemgraph_admin_mutations", timeoutTicks = 300_000)
     @SuppressWarnings("removal")
     public void commandsAndCreativeSlotsPersistCanonicalDeltas(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = GameTestValues.mockServerPlayerInLevel(helper);
         AdminMutationConformanceFixture.run(helper, player);
     }
 
-    @GameTest(template = "fabric-gametest-api-v1:empty",
+    @GameTest(template = "itemgraph:empty",
             batch = "zz_itemgraph_admin_give_overflow", timeoutTicks = 300_000)
     @SuppressWarnings("removal")
     public void unresolvedGiveOverflowIsNotRecordedAsPlayerDrop(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        ServerPlayer unrelatedPlayer = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = GameTestValues.mockServerPlayerInLevel(helper);
+        ServerPlayer unrelatedPlayer = GameTestValues.mockServerPlayerInLevel(helper);
         InternalObservationService service = InternalObservationService.getInstance();
         long enqueuedBefore = service.getTotalEnqueued();
         long droppedBefore = service.getTotalDropped();

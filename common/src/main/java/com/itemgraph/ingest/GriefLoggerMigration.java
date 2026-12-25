@@ -2,6 +2,7 @@ package com.itemgraph.ingest;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 /**
  * Decides how the read-only GriefLogger source activates at server start.
@@ -10,14 +11,15 @@ import java.nio.file.Path;
  * config flag, and auto-migration when the running GriefLogger mod is detected
  * while {@code grieflogger_auto_migrate} stays enabled (default true). The
  * sentinel {@code grieflogger_database_path} value {@value #LEGACY_DEFAULT_PATH}
- * auto-resolves to GriefLogger's real default
- * {@code config/grieflogger/database.db}; an explicitly configured path is always
- * honored. The source stays strictly read-only in every path.
+ * auto-resolves to where GriefLogger writes: {@code config/grieflogger/database.db}
+ * for GriefLogger 2, or {@code database.db} in the server folder for GriefLogger 1.2 on
+ * Minecraft 1.20.1. An explicitly configured path is always honored. The source stays strictly read-only in every path.
  */
 public final class GriefLoggerMigration {
     public static final String LEGACY_DEFAULT_PATH = "database.db";
     public static final String DEFAULT_SOURCE_RELATIVE = "config/grieflogger/database.db";
-    public static final String SERVER_CONFIG_RELATIVE = "config/grieflogger/grieflogger-server.toml";
+    private static final List<String> SERVER_CONFIG_NAMES =
+            List.of("grieflogger-server.yaml", "grieflogger-server.toml", "grieflogger.toml");
 
     private GriefLoggerMigration() {}
 
@@ -47,11 +49,11 @@ public final class GriefLoggerMigration {
 
     /**
      * The default {@value #LEGACY_DEFAULT_PATH} value means "find the GriefLogger
-     * database where GriefLogger puts it": {@code config/grieflogger/database.db}.
-     * That location is preferred whenever the mod is detected or the file exists
-     * (covers servers that kept the database after removing the mod). Otherwise
-     * the legacy {@code <gamedir>/database.db} result is preserved. An explicit
-     * configured path always wins.
+     * database where GriefLogger puts it". GriefLogger 2 writes
+     * {@code config/grieflogger/database.db}; GriefLogger 1.2 on Minecraft 1.20.1
+     * writes {@code <gamedir>/database.db}. The first of the two that exists is used,
+     * also after the mod was removed. If neither exists yet, the running mod decides.
+     * An explicit configured path always wins.
      */
     public static Path resolveSourcePath(String configuredPath, boolean modDetected,
                                          Path gameDir, Path configDir) {
@@ -59,40 +61,57 @@ public final class GriefLoggerMigration {
                 ? LEGACY_DEFAULT_PATH : configuredPath.trim();
         Path configRelative = configDir.resolve("grieflogger").resolve("database.db");
         if (raw.equals(LEGACY_DEFAULT_PATH)) {
-            if (modDetected || Files.isRegularFile(configRelative)) {
+            Path serverFolder = gameDir.resolve(LEGACY_DEFAULT_PATH);
+            if (Files.isRegularFile(configRelative)
+                    || (modDetected && !Files.isRegularFile(serverFolder))) {
                 return configRelative;
             }
-            return gameDir.resolve(LEGACY_DEFAULT_PATH);
+            return serverFolder;
         }
         Path path = Path.of(raw);
         return path.isAbsolute() ? path : gameDir.resolve(path);
     }
 
     /**
-     * True when the GriefLogger server config declares {@code useMysql = true}:
-     * the live source is a MySQL server ItemGraph cannot open read-only from a
-     * file path, so any on-disk SQLite file is stale history only.
+     * True when GriefLogger's config declares MySQL as its database: the live source is
+     * then a MySQL server ItemGraph cannot open read-only from a file path, so any on-disk
+     * SQLite file is stale history only. GriefLogger 1.2 keeps the setting in
+     * {@code grieflogger.toml} on Minecraft 1.20.1 and in {@code grieflogger-server.toml} on
+     * later versions, GriefLogger 2 in {@code grieflogger-server.yaml}.
      */
     public static boolean readsUseMysql(Path configDir) {
-        Path serverConfig = configDir.resolve("grieflogger").resolve("grieflogger-server.toml");
-        if (!Files.isRegularFile(serverConfig)) {
-            return false;
-        }
-        try {
-            for (String line : Files.readAllLines(serverConfig)) {
-                String trimmed = line.trim();
-                if (trimmed.startsWith("#") || trimmed.startsWith("[")) {
-                    continue;
+        for (String name : SERVER_CONFIG_NAMES) {
+            Path serverConfig = configDir.resolve("grieflogger").resolve(name);
+            try {
+                if (Files.isRegularFile(serverConfig)) {
+                    return declaresMysql(Files.readAllLines(serverConfig));
                 }
-                if (trimmed.regionMatches(true, 0, "useMysql", 0, 8)
-                        && trimmed.substring(8).trim().startsWith("=")
-                        && trimmed.substring(trimmed.indexOf('=') + 1).trim()
-                                .equalsIgnoreCase("true")) {
-                    return true;
-                }
+            } catch (Exception ignored) {
+                return false;
             }
-        } catch (Exception ignored) {
-            return false;
+        }
+        return false;
+    }
+
+    /** Reads TOML's {@code useMysql = true} and GriefLogger 2's YAML, which puts the value on its own line. */
+    private static boolean declaresMysql(List<String> lines) {
+        boolean valueFollows = false;
+        for (String line : lines) {
+            String trimmed = line.trim();
+            if (trimmed.isEmpty() || trimmed.startsWith("#") || trimmed.startsWith("[")) {
+                continue;
+            }
+            if (valueFollows) {
+                return trimmed.equalsIgnoreCase("true");
+            }
+            String[] entry = trimmed.split("[=:]", 2);
+            if (entry.length == 2 && entry[0].trim().equalsIgnoreCase("useMysql")) {
+                String value = entry[1].trim();
+                if (!value.isEmpty()) {
+                    return value.equalsIgnoreCase("true");
+                }
+                valueFollows = true;
+            }
         }
         return false;
     }

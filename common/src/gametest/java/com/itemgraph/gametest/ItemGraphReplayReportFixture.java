@@ -88,36 +88,36 @@ public final class ItemGraphReplayReportFixture {
         if (configuredDirectory == null || configuredDirectory.isBlank()) {
             return;
         }
-        if (!Set.of("fabric", "neoforge").contains(loader)) {
+        if (!Set.of("fabric", "forge").contains(loader)) {
             throw new IllegalArgumentException("unsupported replay report loader: " + loader);
         }
 
         List<ReplayEvent> observationEvents = readObservationEvents(priorObservationId, actorAliases);
-        helper.assertValueEqual(EXPECTED_OBSERVATION_ACTIONS,
+        GameTestValues.assertValueEqual(helper, EXPECTED_OBSERVATION_ACTIONS,
                 observationEvents.stream().map(ReplayEvent::action).collect(Collectors.toSet()),
                 "native report must contain every expected durable item-flow observation");
-        helper.assertValueEqual(EXPECTED_OBSERVATION_EVENTS.size(), observationEvents.size(),
+        GameTestValues.assertValueEqual(helper, EXPECTED_OBSERVATION_EVENTS.size(), observationEvents.size(),
                 "native report must not omit or duplicate a replay observation");
         List<ReplayEvent> auditEvents = readAuditEvents(priorAuditId, actorAliases, successfulWaterPickupPos);
         Map<String, Integer> actualAuditActionCounts = auditEvents.stream().collect(Collectors.groupingBy(
                 ReplayEvent::action, Collectors.summingInt(ignored -> 1)));
-        helper.assertValueEqual(EXPECTED_AUDIT_ACTION_COUNTS, actualAuditActionCounts,
+        GameTestValues.assertValueEqual(helper, EXPECTED_AUDIT_ACTION_COUNTS, actualAuditActionCounts,
                 "native report must include every expected durable audit event exactly once");
         List<ReplayEvent> transformationEvents = readTransformationEvents(priorTransformationId, actorAliases);
         Map<String, Integer> actualTransformationActionCounts = transformationEvents.stream()
                 .collect(Collectors.groupingBy(ReplayEvent::action, Collectors.summingInt(ignored -> 1)));
-        helper.assertValueEqual(EXPECTED_TRANSFORMATION_ACTION_COUNTS, actualTransformationActionCounts,
+        GameTestValues.assertValueEqual(helper, EXPECTED_TRANSFORMATION_ACTION_COUNTS, actualTransformationActionCounts,
                 "native report must include each expected durable transformation exactly once");
         Map<String, Integer> actualAuditSubjectCounts = auditEvents.stream()
                 .filter(event -> event.subjectId() != null).collect(Collectors.groupingBy(
                 ReplayEvent::subjectId, Collectors.summingInt(ignored -> 1)));
-        helper.assertValueEqual(EXPECTED_AUDIT_SUBJECT_COUNTS, actualAuditSubjectCounts,
+        GameTestValues.assertValueEqual(helper, EXPECTED_AUDIT_SUBJECT_COUNTS, actualAuditSubjectCounts,
                 "native report must retain each expected namespaced block or entity subject exactly");
         Map<ExpectedActionSubject, Integer> actualActionSubjectCounts = auditEvents.stream()
                 .filter(event -> event.subjectId() != null).collect(
                 Collectors.groupingBy(event -> new ExpectedActionSubject(event.action(), event.subjectId()),
                         Collectors.summingInt(ignored -> 1)));
-        helper.assertValueEqual(EXPECTED_AUDIT_ACTION_SUBJECT_COUNTS, actualActionSubjectCounts,
+        GameTestValues.assertValueEqual(helper, EXPECTED_AUDIT_ACTION_SUBJECT_COUNTS, actualActionSubjectCounts,
                 "native report must retain every audit action with its expected namespaced subject");
         List<ReplayEvent> events = new ArrayList<>(observationEvents.size() + auditEvents.size()
                 + transformationEvents.size());
@@ -128,7 +128,7 @@ public final class ItemGraphReplayReportFixture {
                 .thenComparing(ReplayEvent::sourceTable)
                 .thenComparingLong(ReplayEvent::rowId));
         AuditReport audit = readWholeGraphAudit();
-        helper.assertValueEqual(true, audit.healthy(),
+        GameTestValues.assertValueEqual(helper, true, audit.healthy(),
                 "native report requires a healthy whole-database quantity and integrity audit");
         InternalObservationService ingestion = InternalObservationService.getInstance();
         long droppedSinceServiceStart = ingestion.getTotalDropped();
@@ -137,7 +137,7 @@ public final class ItemGraphReplayReportFixture {
         for (ReplayEvent event : auditEvents) {
             BlockPos expectedPosition = expectedAuditPositions.get(event.action());
             if (expectedPosition != null) {
-                helper.assertValueEqual(new BlockPos(expectedPosition.getX() - origin.getX(),
+                GameTestValues.assertValueEqual(helper, new BlockPos(expectedPosition.getX() - origin.getX(),
                                 expectedPosition.getY() - origin.getY(), expectedPosition.getZ() - origin.getZ()),
                         new BlockPos(event.x() - origin.getX(), event.y() - origin.getY(), event.z() - origin.getZ()),
                         "native audit event position differs from its expected replay target: " + event.action());
@@ -153,7 +153,7 @@ public final class ItemGraphReplayReportFixture {
             ReplayEvent event = events.get(i);
             if ("ig_observations".equals(event.sourceTable())) {
                 ExpectedEvent expected = EXPECTED_OBSERVATION_EVENTS.get(event.action());
-                helper.assertValueEqual(expected, new ExpectedEvent(event.itemId(), event.amount()),
+                GameTestValues.assertValueEqual(helper, expected, new ExpectedEvent(event.itemId(), event.amount()),
                         "native report event differs from the durable replay expectation for " + event.action());
             }
             int occurrence = actionOccurrences.getOrDefault(event.action(), 0);

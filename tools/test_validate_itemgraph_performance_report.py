@@ -90,7 +90,7 @@ def report(loader: str, scenario: str, accepted: int) -> dict:
             "dropped_counter_delta": 0,
             "durable_rows": accepted,
             "queue_remaining": 0,
-            **({"max_server_thread_batch_ns": 12_000_000} if loader == "neoforge" else {
+            **({"max_server_thread_batch_ns": 12_000_000} if loader == "forge" else {
                 "enqueue_total_ns": 1_000_000,
             }),
         }
@@ -98,12 +98,12 @@ def report(loader: str, scenario: str, accepted: int) -> dict:
         "schema_version": 3,
         "loader": loader,
         "scenario": scenario,
-        "minecraft_version": "1.21.1",
+        "minecraft_version": "1.20.1",
         "backend": "mysql_mariadb" if backend_matrix or scenario in {
             "idle_worker_mariadb_baseline", "idle_worker_mysql_baseline",
         } else "sqlite",
         "grieflogger_runtime_state": (
-            "unavailable" if loader == "neoforge" and scenario in {
+            "unavailable" if loader == "forge" and scenario in {
                 "backend_mariadb_matrix", "backend_mysql_matrix", "shutdown_saturation",
                 "idle_worker_mariadb_baseline", "idle_worker_mysql_baseline",
             } else "absent"
@@ -145,7 +145,7 @@ def report(loader: str, scenario: str, accepted: int) -> dict:
 
 class PerformanceReportValidationTest(unittest.TestCase):
     def test_accepts_pinned_loader_reports_and_unbounded_heap_max(self) -> None:
-        self.assertEqual("neoforge", validate_report(report("neoforge", "queue_burst", 8_000))["loader"])
+        self.assertEqual("forge", validate_report(report("forge", "queue_burst", 8_000))["loader"])
         self.assertEqual("fabric", validate_report(report("fabric", "queue_flush_durability", 32))["loader"])
 
     def test_rejects_mismatched_durable_row_count(self) -> None:
@@ -161,13 +161,13 @@ class PerformanceReportValidationTest(unittest.TestCase):
             validate_report(candidate)
 
     def test_rejects_latency_over_budget(self) -> None:
-        candidate = report("neoforge", "queue_burst", 8_000)
+        candidate = report("forge", "queue_burst", 8_000)
         candidate["workload"]["max_server_thread_batch_ns"] = 50_000_000
         with self.assertRaises(ReportError):
             validate_report(candidate)
 
     def test_rejects_backend_that_the_probe_did_not_measure(self) -> None:
-        candidate = report("neoforge", "queue_burst", 8_000)
+        candidate = report("forge", "queue_burst", 8_000)
         candidate["backend"] = "mysql_mariadb"
         with self.assertRaises(ReportError):
             validate_report(candidate)
@@ -179,7 +179,7 @@ class PerformanceReportValidationTest(unittest.TestCase):
             validate_report(candidate)
 
     def test_rejects_missing_queue_depth_measurement(self) -> None:
-        candidate = report("neoforge", "queue_burst", 8_000)
+        candidate = report("forge", "queue_burst", 8_000)
         candidate["queue"]["peak_depth"] = 0
         with self.assertRaises(ReportError):
             validate_report(candidate)
@@ -202,21 +202,21 @@ class PerformanceReportValidationTest(unittest.TestCase):
         with self.assertRaisesRegex(ReportError, "must record GriefLogger state as absent"):
             validate_report(candidate)
 
-    def test_records_unavailable_grieflogger_state_for_neoforge_junit_probe(self) -> None:
+    def test_records_unavailable_grieflogger_state_for_forge_junit_probe(self) -> None:
         self.assertEqual(
             "unavailable",
-            validate_report(report("neoforge", "shutdown_saturation", 10_000))["grieflogger_runtime_state"],
+            validate_report(report("forge", "shutdown_saturation", 10_000))["grieflogger_runtime_state"],
         )
 
     def test_accepts_empty_idle_baselines_for_both_loader_database_pairs(self) -> None:
-        for loader in ("neoforge", "fabric"):
+        for loader in ("forge", "fabric"):
             for scenario in ("idle_sqlite_baseline", "idle_worker_mariadb_baseline", "idle_worker_mysql_baseline"):
                 with self.subTest(loader=loader, scenario=scenario):
                     candidate = report(loader, scenario, 0)
                     self.assertEqual(scenario, validate_report(candidate)["scenario"])
 
     def test_rejects_idle_baseline_that_records_database_or_queue_work(self) -> None:
-        candidate = report("neoforge", "idle_worker_mariadb_baseline", 0)
+        candidate = report("forge", "idle_worker_mariadb_baseline", 0)
         candidate["workload"]["persistence_samples"] = 1
         with self.assertRaisesRegex(ReportError, "unexpected work"):
             validate_report(candidate)
@@ -242,40 +242,40 @@ class PerformanceReportValidationTest(unittest.TestCase):
             validate_report(candidate)
 
     def test_rejects_enqueue_samples_from_another_scenario(self) -> None:
-        candidate = report("neoforge", "queue_burst", 8_000)
+        candidate = report("forge", "queue_burst", 8_000)
         candidate["latency"]["enqueue"]["count"] += 25
         with self.assertRaisesRegex(ReportError, "attempted events"):
             validate_report(candidate)
 
     def test_rejects_attempted_events_override_for_queue_burst(self) -> None:
-        candidate = report("neoforge", "queue_burst", 8_000)
+        candidate = report("forge", "queue_burst", 8_000)
         candidate["workload"]["attempted_events"] = 8_001
         candidate["latency"]["enqueue"]["count"] = 8_001
         with self.assertRaisesRegex(ReportError, "only valid.*shutdown_saturation"):
             validate_report(candidate)
 
     def test_rejects_enqueue_failures_that_disagree_with_explicit_rejections(self) -> None:
-        candidate = report("neoforge", "queue_burst", 8_000)
+        candidate = report("forge", "queue_burst", 8_000)
         candidate["latency"]["enqueue"]["failed"] = 1
         with self.assertRaisesRegex(ReportError, "explicit rejection count"):
             validate_report(candidate)
 
     def test_directory_requires_complete_fifteen_report_artifact_set(self) -> None:
         scenarios = [
-            ("itemgraph-neoforge-queue_burst.json", report("neoforge", "queue_burst", 8_000)),
+            ("itemgraph-forge-queue_burst.json", report("forge", "queue_burst", 8_000)),
             ("itemgraph-fabric-queue_flush_durability.json", report("fabric", "queue_flush_durability", 32)),
-            ("itemgraph-neoforge-backend_mariadb_matrix.json", report("neoforge", "backend_mariadb_matrix", 512)),
-            ("itemgraph-neoforge-backend_mysql_matrix.json", report("neoforge", "backend_mysql_matrix", 512)),
+            ("itemgraph-forge-backend_mariadb_matrix.json", report("forge", "backend_mariadb_matrix", 512)),
+            ("itemgraph-forge-backend_mysql_matrix.json", report("forge", "backend_mysql_matrix", 512)),
             ("itemgraph-fabric-backend_fabric_mariadb_matrix.json", report("fabric", "backend_fabric_mariadb_matrix", 512)),
             ("itemgraph-fabric-backend_fabric_mysql_matrix.json", report("fabric", "backend_fabric_mysql_matrix", 512)),
-            ("itemgraph-neoforge-shutdown_saturation.json", report("neoforge", "shutdown_saturation", 10_000)),
-            ("itemgraph-neoforge-correlation_burst.json", report("neoforge", "correlation_burst", 500)),
+            ("itemgraph-forge-shutdown_saturation.json", report("forge", "shutdown_saturation", 10_000)),
+            ("itemgraph-forge-correlation_burst.json", report("forge", "correlation_burst", 500)),
             ("itemgraph-fabric-correlation_burst.json", report("fabric", "correlation_burst", 500)),
-            ("itemgraph-neoforge-idle_worker_mariadb_baseline.json", report("neoforge", "idle_worker_mariadb_baseline", 0)),
-            ("itemgraph-neoforge-idle_worker_mysql_baseline.json", report("neoforge", "idle_worker_mysql_baseline", 0)),
+            ("itemgraph-forge-idle_worker_mariadb_baseline.json", report("forge", "idle_worker_mariadb_baseline", 0)),
+            ("itemgraph-forge-idle_worker_mysql_baseline.json", report("forge", "idle_worker_mysql_baseline", 0)),
             ("itemgraph-fabric-idle_worker_mariadb_baseline.json", report("fabric", "idle_worker_mariadb_baseline", 0)),
             ("itemgraph-fabric-idle_worker_mysql_baseline.json", report("fabric", "idle_worker_mysql_baseline", 0)),
-            ("itemgraph-neoforge-idle_sqlite_baseline.json", report("neoforge", "idle_sqlite_baseline", 0)),
+            ("itemgraph-forge-idle_sqlite_baseline.json", report("forge", "idle_sqlite_baseline", 0)),
             ("itemgraph-fabric-idle_sqlite_baseline.json", report("fabric", "idle_sqlite_baseline", 0)),
         ]
         with tempfile.TemporaryDirectory() as temporary:
@@ -295,24 +295,24 @@ class PerformanceReportValidationTest(unittest.TestCase):
             with self.assertRaises(ReportError):
                 validate_directory(directory)
     def test_accepts_shutdown_saturation_report_with_one_explicit_rejection(self) -> None:
-        candidate = report("neoforge", "shutdown_saturation", 10_000)
+        candidate = report("forge", "shutdown_saturation", 10_000)
         candidate["workload"]["elapsed_ms"] = 999
         self.assertEqual("shutdown_saturation", validate_report(candidate)["scenario"])
 
     def test_rejects_shutdown_saturation_at_or_over_one_second(self) -> None:
-        candidate = report("neoforge", "shutdown_saturation", 10_000)
+        candidate = report("forge", "shutdown_saturation", 10_000)
         candidate["workload"]["elapsed_ms"] = 1_000
         with self.assertRaisesRegex(ReportError, "1,000 ms healthy-SQLite drain regression budget"):
             validate_report(candidate)
 
     def test_accepts_cross_loader_correlation_reports_with_five_measured_passes(self) -> None:
-        for loader in ("neoforge", "fabric"):
+        for loader in ("forge", "fabric"):
             with self.subTest(loader=loader):
                 self.assertEqual("correlation_burst",
                                  validate_report(report(loader, "correlation_burst", 500))["scenario"])
 
     def test_rejects_correlation_report_without_all_expected_edges(self) -> None:
-        candidate = report("neoforge", "correlation_burst", 500)
+        candidate = report("forge", "correlation_burst", 500)
         candidate["workload"]["correlation_edges"] = 249
         with self.assertRaisesRegex(ReportError, "quantity-conserving edges"):
             validate_report(candidate)
@@ -331,33 +331,33 @@ class PerformanceReportValidationTest(unittest.TestCase):
             validate_report(candidate)
 
     def test_rejects_malformed_component_cache_counter_mismatch(self) -> None:
-        candidate = report("neoforge", "correlation_burst", 500)
+        candidate = report("forge", "correlation_burst", 500)
         candidate["components"]["negative_cache_hits"] = 498
         with self.assertRaisesRegex(ReportError, "counters disagree with component metrics"):
             validate_report(candidate)
 
     def test_rejects_missing_malformed_payload_encounters_in_aggregate_metric(self) -> None:
-        candidate = report("neoforge", "correlation_burst", 500)
+        candidate = report("forge", "correlation_burst", 500)
         candidate["components"]["unresolved_payload_decode_failures"] = 1
         with self.assertRaisesRegex(ReportError, "count every malformed payload encounter"):
             validate_report(candidate)
 
     def test_rejects_shutdown_saturation_report_when_accepted_rows_are_not_durable(self) -> None:
-        candidate = report("neoforge", "shutdown_saturation", 10_000)
+        candidate = report("forge", "shutdown_saturation", 10_000)
         candidate["workload"]["durable_rows"] = 9_999
         with self.assertRaises(ReportError):
             validate_report(candidate)
 
     def test_rejects_persistence_batch_over_configured_cap_for_every_scenario(self) -> None:
         scenarios = (
-            ("neoforge", "queue_burst", 8_000),
+            ("forge", "queue_burst", 8_000),
             ("fabric", "queue_flush_durability", 32),
-            ("neoforge", "backend_mariadb_matrix", 512),
-            ("neoforge", "backend_mysql_matrix", 512),
+            ("forge", "backend_mariadb_matrix", 512),
+            ("forge", "backend_mysql_matrix", 512),
             ("fabric", "backend_fabric_mariadb_matrix", 512),
             ("fabric", "backend_fabric_mysql_matrix", 512),
-            ("neoforge", "shutdown_saturation", 10_000),
-            ("neoforge", "correlation_burst", 500),
+            ("forge", "shutdown_saturation", 10_000),
+            ("forge", "correlation_burst", 500),
             ("fabric", "correlation_burst", 500),
         )
         for loader, scenario, accepted in scenarios:
@@ -376,8 +376,8 @@ class PerformanceReportValidationTest(unittest.TestCase):
 
     def test_accepts_mysql_and_mariadb_backend_matrix_reports_on_both_loaders(self) -> None:
         cases = (
-            ("neoforge", "backend_mariadb_matrix"),
-            ("neoforge", "backend_mysql_matrix"),
+            ("forge", "backend_mariadb_matrix"),
+            ("forge", "backend_mysql_matrix"),
             ("fabric", "backend_fabric_mariadb_matrix"),
             ("fabric", "backend_fabric_mysql_matrix"),
         )
@@ -387,25 +387,25 @@ class PerformanceReportValidationTest(unittest.TestCase):
             self.assertEqual("mysql_mariadb", validate_report(candidate)["backend"])
 
     def test_rejects_network_backend_report_without_concurrent_lookup_samples(self) -> None:
-        candidate = report("neoforge", "backend_mysql_matrix", 512)
+        candidate = report("forge", "backend_mysql_matrix", 512)
         candidate["latency"]["query"]["count"] = 0
         with self.assertRaises(ReportError):
             validate_report(candidate)
 
     def test_rejects_network_backend_report_with_cumulative_lookup_samples(self) -> None:
-        candidate = report("neoforge", "backend_mysql_matrix", 512)
+        candidate = report("forge", "backend_mysql_matrix", 512)
         candidate["latency"]["query"]["count"] += 20
         with self.assertRaisesRegex(ReportError, "raw-SQL and registered lookup"):
             validate_report(candidate)
 
     def test_rejects_network_backend_report_without_proven_lookup_overlap(self) -> None:
-        candidate = report("neoforge", "backend_mysql_matrix", 512)
+        candidate = report("forge", "backend_mysql_matrix", 512)
         candidate["workload"]["overlapping_lookups"] = 0
         with self.assertRaises(ReportError):
             validate_report(candidate)
 
     def test_rejects_network_backend_report_with_missing_registered_lookup_callback(self) -> None:
-        candidate = report("neoforge", "backend_mysql_matrix", 512)
+        candidate = report("forge", "backend_mysql_matrix", 512)
         candidate["workload"]["registered_lookup_callbacks_completed"] = 19
         with self.assertRaisesRegex(ReportError, "registered lookup command count"):
             validate_report(candidate)
@@ -417,7 +417,7 @@ class PerformanceReportValidationTest(unittest.TestCase):
             validate_report(candidate)
 
     def test_rejects_network_backend_report_without_callback_completed_during_submissions(self) -> None:
-        candidate = report("neoforge", "backend_mariadb_matrix", 512)
+        candidate = report("forge", "backend_mariadb_matrix", 512)
         candidate["workload"]["registered_lookup_callbacks_completed_during_submissions"] = 0
         with self.assertRaisesRegex(
                 ReportError, "registered_lookup_callbacks_completed_during_submissions must be an integer >= 1"):

@@ -11,7 +11,7 @@ import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import com.itemgraph.ingest.InternalObservationService;
 
 public final class WorldEventGameTests implements FabricGameTest {
-    @GameTest(template = "fabric-gametest-api-v1:empty", batch = "aa_itemgraph_world_explosion", timeoutTicks = 500)
+    @GameTest(template = "itemgraph:empty", batch = "aa_itemgraph_world_explosion", timeoutTicks = 500)
     public void explosionPersistsOnlyConfirmedBlockChanges(GameTestHelper helper) {
         InternalObservationService.getInstance().start();
         helper.runAfterDelay(100, () -> {
@@ -34,7 +34,7 @@ public final class WorldEventGameTests implements FabricGameTest {
         });
     }
 
-    @GameTest(template = "fabric-gametest-api-v1:empty", batch = "ab_itemgraph_world_piston", timeoutTicks = 300)
+    @GameTest(template = "itemgraph:empty", batch = "ab_itemgraph_world_piston", timeoutTicks = 300)
     public void pistonEventsPersistConfirmedAndBlockedResults(GameTestHelper helper) {
         InternalObservationService.getInstance().start();
         helper.runAfterDelay(100, () -> {
@@ -60,7 +60,7 @@ public final class WorldEventGameTests implements FabricGameTest {
         });
     }
 
-    @GameTest(template = "fabric-gametest-api-v1:empty", batch = "ac_itemgraph_world_environment", timeoutTicks = 600)
+    @GameTest(template = "itemgraph:empty", batch = "ac_itemgraph_world_environment", timeoutTicks = 600)
     public void environmentalEventsPersistBoundedEvidence(GameTestHelper helper) {
         InternalObservationService.getInstance().start();
         helper.runAfterDelay(100, () -> {

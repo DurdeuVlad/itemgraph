@@ -1,5 +1,6 @@
 package com.itemgraph.fabric.gametest;
 
+import com.itemgraph.gametest.GameTestValues;
 import com.itemgraph.gametest.AutomationAdapterConformanceFixture;
 import com.itemgraph.api.ItemGraphService;
 import com.itemgraph.api.AutomationEndpoint;
@@ -26,7 +27,7 @@ import net.minecraft.world.level.Level;
 
 /** Durable inventory replay through Fabric Transfer API adapters. */
 public final class AutomationAdapterGameTests implements FabricGameTest {
-    @GameTest(template = "fabric-gametest-api-v1:empty", batch = "zz_itemgraph_automation", timeoutTicks = 1200)
+    @GameTest(template = "itemgraph:empty", batch = "zz_itemgraph_automation", timeoutTicks = 1200)
     public void portableInventoryToShulkerLikeTransferPersistsExactObservedEvidence(GameTestHelper helper) {
         ItemGraphApiLifecycle.setRuntimeInformation(new RuntimeInformationPort() {
             @Override public String modVersion() { return "test"; }
@@ -57,14 +58,14 @@ public final class AutomationAdapterGameTests implements FabricGameTest {
         try (Transaction transaction = Transaction.openOuter()) {
             long extracted = backpackAdapter.extract(star, AutomationAdapterConformanceFixture.MOVED_AMOUNT, transaction);
             long inserted = shulkerAdapter.insert(star, extracted, transaction);
-            helper.assertValueEqual((long) AutomationAdapterConformanceFixture.MOVED_AMOUNT, extracted,
+            GameTestValues.assertValueEqual(helper, (long) AutomationAdapterConformanceFixture.MOVED_AMOUNT, extracted,
                     "portable storage must extract the requested quantity");
-            helper.assertValueEqual(extracted, inserted, "shulker storage must accept the full transfer");
+            GameTestValues.assertValueEqual(helper, extracted, inserted, "shulker storage must accept the full transfer");
             transaction.commit();
         }
-        helper.assertValueEqual(4, backpack.stack().getCount(), "portable storage must retain its exact remainder");
+        GameTestValues.assertValueEqual(helper, 4, backpack.stack().getCount(), "portable storage must retain its exact remainder");
         long shulkerCount = shulkerSlot.iterator().next().getAmount();
-        helper.assertValueEqual(3L, shulkerCount, "shulker storage must receive the exact moved quantity");
+        GameTestValues.assertValueEqual(helper, 3L, shulkerCount, "shulker storage must receive the exact moved quantity");
     }
 
     private static final class PortableStorage extends SingleStackStorage {

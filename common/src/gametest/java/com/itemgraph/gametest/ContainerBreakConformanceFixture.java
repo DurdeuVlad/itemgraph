@@ -85,8 +85,7 @@ public final class ContainerBreakConformanceFixture {
                 .orElseThrow(() -> new AssertionError("full chest fixture has no block entity"));
         for (int slot = 0; slot < single.getContainerSize(); slot++) {
             ItemStack stack = new ItemStack(Items.PAPER, slot + 1);
-            if (slot == 1) stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
-                    Component.literal("container-break-component-variant"));
+            if (slot == 1) stack.setHoverName(Component.literal("container-break-component-variant"));
             single.setItem(slot, stack);
         }
         single.setChanged();
@@ -115,9 +114,9 @@ public final class ContainerBreakConformanceFixture {
         right.setItem(0, new ItemStack(Items.EMERALD, 4));
         left.setChanged();
         right.setChanged();
-        helper.assertValueEqual(ChestType.LEFT, helper.getLevel().getBlockState(doubleLeft).getValue(ChestBlock.TYPE),
+        GameTestValues.assertValueEqual(helper, ChestType.LEFT, helper.getLevel().getBlockState(doubleLeft).getValue(ChestBlock.TYPE),
                 "double-chest left half must remain paired before the break");
-        helper.assertValueEqual(ChestType.RIGHT, helper.getLevel().getBlockState(doubleRight).getValue(ChestBlock.TYPE),
+        GameTestValues.assertValueEqual(helper, ChestType.RIGHT, helper.getLevel().getBlockState(doubleRight).getValue(ChestBlock.TYPE),
                 "double-chest right half must remain paired before the break");
         helper.assertTrue(player.gameMode.destroyBlock(doubleLeft)
                         && helper.getLevel().getBlockState(doubleLeft).isAir(),
@@ -138,7 +137,7 @@ public final class ContainerBreakConformanceFixture {
                 .orElseThrow(() -> new AssertionError("missing-actor fixture has no block entity"));
         var missingActor = ContainerBreakCapture.begin(null, helper.getLevel(), missingActorPos,
                 helper.getLevel().getBlockState(missingActorPos), missingActorChest);
-        helper.assertValueEqual("CONTAINER_BREAK_ACTOR_UNAVAILABLE", missingActor.unresolvedReason(),
+        GameTestValues.assertValueEqual(helper, "CONTAINER_BREAK_ACTOR_UNAVAILABLE", missingActor.unresolvedReason(),
                 "missing authoritative actor must stay unresolved");
         helper.assertTrue(helper.getLevel().setBlock(missingActorPos, Blocks.AIR.defaultBlockState(), 3),
                 "could not complete the actor-unavailable container-break fixture");
@@ -149,7 +148,7 @@ public final class ContainerBreakConformanceFixture {
                 "could not place missing-block-entity context fixture");
         var missingEntity = ContainerBreakCapture.begin(player, helper.getLevel(), missingEntityPos,
                 helper.getLevel().getBlockState(missingEntityPos), null);
-        helper.assertValueEqual("CONTAINER_BLOCK_ENTITY_UNAVAILABLE", missingEntity.unresolvedReason(),
+        GameTestValues.assertValueEqual(helper, "CONTAINER_BLOCK_ENTITY_UNAVAILABLE", missingEntity.unresolvedReason(),
                 "missing block entity must stay unresolved");
         ContainerBreakCapture.complete(missingEntity, false);
 
@@ -166,7 +165,7 @@ public final class ContainerBreakConformanceFixture {
                                 + " persisted=" + service.getTotalPersisted()
                                 + " dropped=" + service.getTotalDropped() + ")"))
                 .thenExecute(() -> {
-                    helper.assertValueEqual(droppedBefore, service.getTotalDropped(),
+                    GameTestValues.assertValueEqual(helper, droppedBefore, service.getTotalDropped(),
                             "container-break evidence must not be rejected or dropped");
                     assertNoCompletedBreakAt(helper, auditWatermark, playerUuid, canceledPos);
                     assertActorUnavailable(helper, auditWatermark, missingActorPos);
@@ -254,7 +253,7 @@ public final class ContainerBreakConformanceFixture {
     private static void assertEmptyChest(GameTestHelper helper, long auditWatermark,
                                          long observationWatermark, String playerUuid, BlockPos pos) {
         String parentId = auditEventId(auditWatermark, playerUuid, pos);
-        helper.assertValueEqual(0, observations(observationWatermark, parentId).size(),
+        GameTestValues.assertValueEqual(helper, 0, observations(observationWatermark, parentId).size(),
                 "an empty container break must persist no manufactured item quantity");
         String raw = completedAudit(auditWatermark, playerUuid, pos);
         helper.assertTrue(raw.contains("\"stack_slots\":0") && raw.contains("\"total_items\":0"),
@@ -262,7 +261,7 @@ public final class ContainerBreakConformanceFixture {
         helper.assertTrue(!raw.contains("CONTAINER_DROP_RELATIONSHIP_NOT_AUTHORITATIVELY_LINKED")
                         && !raw.contains("drop_link_status"),
                 "an empty inventory has no resulting item drop whose destination could be unresolved");
-        helper.assertValueEqual("", unresolvedDropAudit(auditWatermark, playerUuid, pos),
+        GameTestValues.assertValueEqual(helper, "", unresolvedDropAudit(auditWatermark, playerUuid, pos),
                 "an empty chest break must not emit a drop-link unresolved event");
     }
 
@@ -307,9 +306,9 @@ public final class ContainerBreakConformanceFixture {
                 helper.assertTrue(rows.getString(2) == null,
                         "actor-unavailable evidence must not invent a player name");
                 JsonObject details = parse(rows.getString(3));
-                helper.assertValueEqual("UNKNOWN", details.get("actor_status").getAsString(),
+                GameTestValues.assertValueEqual(helper, "UNKNOWN", details.get("actor_status").getAsString(),
                         "actor-unavailable evidence must persist UNKNOWN actor status");
-                helper.assertValueEqual("CONTAINER_BREAK_ACTOR_UNAVAILABLE", details.get("reason_code").getAsString(),
+                GameTestValues.assertValueEqual(helper, "CONTAINER_BREAK_ACTOR_UNAVAILABLE", details.get("reason_code").getAsString(),
                         "actor-unavailable evidence must persist its stable reason code");
                 helper.assertTrue(!rows.next(), "fixture must persist exactly one actor-unavailable result");
             }
@@ -379,7 +378,7 @@ public final class ContainerBreakConformanceFixture {
                                                            BlockPos oneStackPos) {
         try (var connection = DatabaseManager.getInstance().openReadOnlyConnection()) {
             String parentId = auditEventId(auditWatermark, playerUuid, oneStackPos);
-            Observation expectedObservation = observations(observationWatermark, parentId).getFirst();
+            Observation expectedObservation = observations(observationWatermark, parentId).get(0);
             JsonObject expectedRaw = JsonParser.parseString(expectedObservation.rawData()).getAsJsonObject();
             String breakEventId = expectedRaw.get("break_event_id").getAsString();
             var lookup = new UnifiedEvidenceQueryService().findFiltered(connection,
@@ -388,15 +387,15 @@ public final class ContainerBreakConformanceFixture {
             var expectedLookup = lookup.stream()
                     .filter(row -> row.evidenceId().equals("observation#" + expectedObservation.id()))
                     .toList();
-            helper.assertTrue(expectedLookup.size() == 1 && expectedLookup.getFirst().actionType().equals("REMOVE_ITEM")
+            helper.assertTrue(expectedLookup.size() == 1 && expectedLookup.get(0).actionType().equals("REMOVE_ITEM")
                             // The slot was observed; where its contents went was not.
-                            && expectedLookup.getFirst().evidenceClass().equals("UNRESOLVED")
-                            && expectedLookup.getFirst().x().equals((double) oneStackPos.getX())
-                            && expectedLookup.getFirst().y().equals((double) oneStackPos.getY())
-                            && expectedLookup.getFirst().z().equals((double) oneStackPos.getZ())
-                            && expectedLookup.getFirst().detail().contains("evidence_event_id=" + expectedObservation.eventId())
-                            && expectedLookup.getFirst().detail().contains("parent_event_id=" + parentId)
-                            && expectedLookup.getFirst().detail().contains("break_event_id=" + breakEventId),
+                            && expectedLookup.get(0).evidenceClass().equals("UNRESOLVED")
+                            && expectedLookup.get(0).x().equals((double) oneStackPos.getX())
+                            && expectedLookup.get(0).y().equals((double) oneStackPos.getY())
+                            && expectedLookup.get(0).z().equals((double) oneStackPos.getZ())
+                            && expectedLookup.get(0).detail().contains("evidence_event_id=" + expectedObservation.eventId())
+                            && expectedLookup.get(0).detail().contains("parent_event_id=" + parentId)
+                            && expectedLookup.get(0).detail().contains("break_event_id=" + breakEventId),
                     "unified lookup must return the observed slot, exact endpoint, and stable evidence links");
 
             var trace = new TraceQueryService().traceContainer(connection, "minecraft:overworld",
@@ -404,11 +403,11 @@ public final class ContainerBreakConformanceFixture {
             var expectedHop = trace.hops().stream()
                     .filter(hop -> hop.detail().contains("evidence_event_id=" + expectedObservation.eventId()))
                     .toList();
-            helper.assertTrue(expectedHop.size() == 1 && expectedHop.getFirst().amount() == 5
-                            && expectedHop.getFirst().origin().nodeType().equals("CONTAINER")
-                            && expectedHop.getFirst().origin().x().equals((double) oneStackPos.getX())
-                            && expectedHop.getFirst().detail().contains("parent_event_id=" + parentId)
-                            && expectedHop.getFirst().detail().contains("break_event_id=" + breakEventId),
+            helper.assertTrue(expectedHop.size() == 1 && expectedHop.get(0).amount() == 5
+                            && expectedHop.get(0).origin().nodeType().equals("CONTAINER")
+                            && expectedHop.get(0).origin().x().equals((double) oneStackPos.getX())
+                            && expectedHop.get(0).detail().contains("parent_event_id=" + parentId)
+                            && expectedHop.get(0).detail().contains("break_event_id=" + breakEventId),
                     "container trace must expose quantity, endpoint, and stable evidence links");
 
             String unresolvedEventId = parse(unresolvedDropAudit(auditWatermark, playerUuid, oneStackPos))
@@ -420,11 +419,11 @@ public final class ContainerBreakConformanceFixture {
                     .filter(row -> row.detail().contains("evidence_event_id=" + unresolvedEventId))
                     .toList();
             helper.assertTrue(expectedUnresolved.size() == 1
-                            && expectedUnresolved.getFirst().evidenceClass().equals("UNRESOLVED")
-                            && expectedUnresolved.getFirst().detail().contains("reason_code="
+                            && expectedUnresolved.get(0).evidenceClass().equals("UNRESOLVED")
+                            && expectedUnresolved.get(0).detail().contains("reason_code="
                             + "CONTAINER_DROP_RELATIONSHIP_NOT_AUTHORITATIVELY_LINKED")
-                            && expectedUnresolved.getFirst().detail().contains("parent_event_id=" + parentId)
-                            && expectedUnresolved.getFirst().detail().contains("break_event_id=" + breakEventId),
+                            && expectedUnresolved.get(0).detail().contains("parent_event_id=" + parentId)
+                            && expectedUnresolved.get(0).detail().contains("break_event_id=" + breakEventId),
                     "unified audit lookup must expose the unresolved reason and linked event identities");
 
             var audit = new AuditService().audit(connection);
@@ -440,25 +439,25 @@ public final class ContainerBreakConformanceFixture {
                                           long observationWatermark, String playerUuid, BlockPos pos) {
         String parentId = auditEventId(auditWatermark, playerUuid, pos);
         List<Observation> rows = observations(observationWatermark, parentId);
-        helper.assertValueEqual(27, rows.size(), "all 27 nonempty single-chest slots must be recorded individually");
+        GameTestValues.assertValueEqual(helper, 27, rows.size(), "all 27 nonempty single-chest slots must be recorded individually");
         int total = 0;
         List<String> fingerprints = new ArrayList<>();
         for (int slot = 0; slot < 27; slot++) {
             Observation row = rows.get(slot);
-            helper.assertValueEqual(slot, row.slot(), "slot provenance must be stable for single chest");
-            helper.assertValueEqual("minecraft:paper", row.itemId(), "single-chest registry ID changed");
-            helper.assertValueEqual(slot + 1, row.amount(), "single-chest quantity changed");
-            helper.assertValueEqual("CONTAINER", row.sourceType(), "broken inventory must remain the source");
-            helper.assertValueEqual("UNKNOWN", row.targetType(), "break must not attribute contents to player or ground");
-            helper.assertValueEqual(pos.getX(), row.sourceX(), "container source X changed");
-            helper.assertValueEqual(pos.getY(), row.sourceY(), "container source Y changed");
-            helper.assertValueEqual(pos.getZ(), row.sourceZ(), "container source Z changed");
+            GameTestValues.assertValueEqual(helper, slot, row.slot(), "slot provenance must be stable for single chest");
+            GameTestValues.assertValueEqual(helper, "minecraft:paper", row.itemId(), "single-chest registry ID changed");
+            GameTestValues.assertValueEqual(helper, slot + 1, row.amount(), "single-chest quantity changed");
+            GameTestValues.assertValueEqual(helper, "CONTAINER", row.sourceType(), "broken inventory must remain the source");
+            GameTestValues.assertValueEqual(helper, "UNKNOWN", row.targetType(), "break must not attribute contents to player or ground");
+            GameTestValues.assertValueEqual(helper, pos.getX(), row.sourceX(), "container source X changed");
+            GameTestValues.assertValueEqual(helper, pos.getY(), row.sourceY(), "container source Y changed");
+            GameTestValues.assertValueEqual(helper, pos.getZ(), row.sourceZ(), "container source Z changed");
             helper.assertTrue(row.rawData().contains("\"actor_status\":\"PLAYER\""),
                     "loader-supplied player actor must be explicit in raw evidence");
             total += row.amount();
             fingerprints.add(row.fingerprint());
         }
-        helper.assertValueEqual(378, total, "snapshot must preserve the exact sum of stack quantities");
+        GameTestValues.assertValueEqual(helper, 378, total, "snapshot must preserve the exact sum of stack quantities");
         helper.assertTrue(fingerprints.stream().distinct().count() > 1,
                 "same item registry ID with a custom-name component must retain a distinct fingerprint");
         helper.assertTrue(completedAudit(auditWatermark, playerUuid, pos)
@@ -473,13 +472,13 @@ public final class ContainerBreakConformanceFixture {
                                             long observationWatermark, String playerUuid, BlockPos pos) {
         String parentId = auditEventId(auditWatermark, playerUuid, pos);
         List<Observation> rows = observations(observationWatermark, parentId);
-        helper.assertValueEqual(1, rows.size(), "a one-stack single chest must produce exactly one slot observation");
-        Observation row = rows.getFirst();
-        helper.assertValueEqual(13, row.slot(), "one-stack slot provenance must retain the original slot index");
-        helper.assertValueEqual("minecraft:blaze_rod", row.itemId(), "one-stack item registry ID changed");
-        helper.assertValueEqual(5, row.amount(), "one-stack quantity changed");
-        helper.assertValueEqual("CONTAINER", row.sourceType(), "one-stack source must remain the broken chest");
-        helper.assertValueEqual("UNKNOWN", row.targetType(), "one-stack break must not invent its destination");
+        GameTestValues.assertValueEqual(helper, 1, rows.size(), "a one-stack single chest must produce exactly one slot observation");
+        Observation row = rows.get(0);
+        GameTestValues.assertValueEqual(helper, 13, row.slot(), "one-stack slot provenance must retain the original slot index");
+        GameTestValues.assertValueEqual(helper, "minecraft:blaze_rod", row.itemId(), "one-stack item registry ID changed");
+        GameTestValues.assertValueEqual(helper, 5, row.amount(), "one-stack quantity changed");
+        GameTestValues.assertValueEqual(helper, "CONTAINER", row.sourceType(), "one-stack source must remain the broken chest");
+        GameTestValues.assertValueEqual(helper, "UNKNOWN", row.targetType(), "one-stack break must not invent its destination");
         helper.assertTrue(completedAudit(auditWatermark, playerUuid, pos)
                         .contains("\"stack_slots\":1")
                         && completedAudit(auditWatermark, playerUuid, pos).contains("\"total_items\":5"),
@@ -491,15 +490,15 @@ public final class ContainerBreakConformanceFixture {
                                               BlockPos brokenPos, BlockPos remainingPos, ChestType remainingType) {
         String parentId = auditEventId(auditWatermark, playerUuid, brokenPos);
         List<Observation> rows = observations(observationWatermark, parentId);
-        helper.assertValueEqual(1, rows.size(), "breaking one double-chest half must snapshot only its own block entity");
-        helper.assertValueEqual("minecraft:diamond", rows.get(0).itemId(), "broken double-chest half contents changed");
-        helper.assertValueEqual(3, rows.get(0).amount(), "broken double-chest half quantity changed");
+        GameTestValues.assertValueEqual(helper, 1, rows.size(), "breaking one double-chest half must snapshot only its own block entity");
+        GameTestValues.assertValueEqual(helper, "minecraft:diamond", rows.get(0).itemId(), "broken double-chest half contents changed");
+        GameTestValues.assertValueEqual(helper, 3, rows.get(0).amount(), "broken double-chest half quantity changed");
         helper.assertTrue(rows.stream().noneMatch(row -> row.itemId().equals("minecraft:emerald")),
                 "contents in the surviving chest half must not be claimed by this break");
         helper.assertTrue(unresolvedDropAudit(auditWatermark, playerUuid, brokenPos)
                         .contains("CONTAINER_DROP_RELATIONSHIP_NOT_AUTHORITATIVELY_LINKED"),
                 "double-chest drop linkage must remain explicitly unresolved");
-        helper.assertValueEqual(ChestType.SINGLE, remainingType,
+        GameTestValues.assertValueEqual(helper, ChestType.SINGLE, remainingType,
                 "surviving half must remain a single chest after its partner is destroyed");
     }
 

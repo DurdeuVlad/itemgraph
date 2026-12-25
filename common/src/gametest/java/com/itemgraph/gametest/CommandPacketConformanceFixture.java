@@ -163,13 +163,13 @@ public final class CommandPacketConformanceFixture {
                                 return;
                             }
                             try {
-                                helper.assertValueEqual(EXPECTED_COMMANDS,
+                                GameTestValues.assertValueEqual(helper, EXPECTED_COMMANDS,
                                         commands.stream().map(CommandRow::detail).toList(),
                                         "packet-dispatched command records differ from the cross-loader fixture");
                                 for (CommandRow command : commands) {
-                                    helper.assertValueEqual("COMMAND_ATTEMPT", command.eventType(),
+                                    GameTestValues.assertValueEqual(helper, "COMMAND_ATTEMPT", command.eventType(),
                                             "a command packet must not persist another audit event type");
-                                    helper.assertValueEqual(playerName, command.playerName(),
+                                    GameTestValues.assertValueEqual(helper, playerName, command.playerName(),
                                             "command evidence must remain attributed to the sending player");
                                     helper.assertTrue(command.detail() != null,
                                             "command attempt must retain the command text");
@@ -190,7 +190,7 @@ public final class CommandPacketConformanceFixture {
                                             return;
                                         }
                                         try {
-                                            helper.assertValueEqual(baseline.playerObservations(), observationsAfter,
+                                            GameTestValues.assertValueEqual(helper, baseline.playerObservations(), observationsAfter,
                                                     "command packets must not create or mutate item quantity "
                                                             + "observations for the command sender");
                                             if (finished.compareAndSet(false, true)) {

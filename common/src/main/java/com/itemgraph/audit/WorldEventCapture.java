@@ -355,29 +355,33 @@ public final class WorldEventCapture {
         }
     }
 
+    /** Explosion fields without a public getter in Minecraft 1.20.1; the loader hooks read them. */
+    public record ExplosionShape(net.minecraft.world.phys.Vec3 center, float radius,
+                                 Explosion.BlockInteraction blockInteraction) {}
+
     /** Called at explosion finalization return; only confirmed state deltas are emitted as observed. */
     public static void recordExplosionResults(ServerLevel level, Explosion explosion,
-                                              ExplosionSnapshot snapshot) {
-        recordExplosionResults(level, explosion, snapshot, ExplosionExit.RETURNED);
+                                              ExplosionShape shape, ExplosionSnapshot snapshot) {
+        recordExplosionResults(level, explosion, shape, snapshot, ExplosionExit.RETURNED);
     }
 
     /** Records bounded partial evidence when another mod throws during explosion finalization. */
     public static void recordExplosionResults(ServerLevel level, Explosion explosion,
-                                              ExplosionSnapshot snapshot, ExplosionExit exit) {
+                                              ExplosionShape shape, ExplosionSnapshot snapshot, ExplosionExit exit) {
         try {
-            recordExplosionResultsInternal(level, explosion, snapshot, exit);
+            recordExplosionResultsInternal(level, explosion, shape, snapshot, exit);
         } catch (RuntimeException captureFailure) {
             LOGGER.error("Could not record explosion block state in {}", level.dimension().location(), captureFailure);
         }
     }
 
     private static void recordExplosionResultsInternal(ServerLevel level, Explosion explosion,
-                                                        ExplosionSnapshot snapshot, ExplosionExit exit) {
+                                                        ExplosionShape shape, ExplosionSnapshot snapshot, ExplosionExit exit) {
         if (snapshot == null) {
             return;
         }
         boolean exceptionalExit = exit == ExplosionExit.THREW;
-        String interaction = explosion.getBlockInteraction().name();
+        String interaction = shape.blockInteraction().name();
         Entity directSource = explosion.getDirectSourceEntity();
         Entity indirectSource = explosion.getIndirectSourceEntity();
         long timestampMs = System.currentTimeMillis();
@@ -388,8 +392,8 @@ public final class WorldEventCapture {
         sourceMetadata.put("cause_family", "explosion");
         sourceMetadata.put("finalize_exit", exit.name());
         sourceMetadata.put("block_interaction", interaction);
-        sourceMetadata.put("explosion_center", explosion.center().toString());
-        sourceMetadata.put("explosion_radius", Float.toString(explosion.radius()));
+        sourceMetadata.put("explosion_center", shape.center().toString());
+        sourceMetadata.put("explosion_radius", Float.toString(shape.radius()));
         putEntity(sourceMetadata, "direct_source", directSource);
         putEntity(sourceMetadata, "indirect_source", indirectSource);
 
@@ -444,7 +448,7 @@ public final class WorldEventCapture {
                 || changedPositionCount > MAX_EXPLOSION_EVIDENCE_ROWS
                 || rejectedEvidenceCount > 0 || resultFailureCount > 0 || exceptionalExit;
         if (partialCoverage) {
-            BlockPos center = BlockPos.containing(explosion.center());
+            BlockPos center = BlockPos.containing(shape.center());
             Map<String, String> partialMetadata = new TreeMap<>(sourceMetadata);
             partialMetadata.put("affected_position_count", Integer.toString(snapshot.affectedPositionCount()));
             partialMetadata.put("affected_position_count_known",

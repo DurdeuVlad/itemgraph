@@ -50,6 +50,7 @@ public class IngestionService {
     private final AtomicBoolean running = new AtomicBoolean(false);
     private final AtomicBoolean manualIngestionQueued = new AtomicBoolean(false);
     private final AtomicBoolean historicalImportQueued = new AtomicBoolean(false);
+    private volatile boolean historicalImportWaiting;
 
     private volatile IngestionResult lastResult = null;
     private volatile GriefLoggerHistoricalImporter.ImportReport lastHistoricalImport = null;
@@ -143,6 +144,7 @@ public class IngestionService {
             manualIngestionQueued.set(false);
             historicalImportQueued.set(false);
             lastResult = null;
+            historicalImportWaiting = false;
             running.set(true);
             try {
                 cleanup.loadHistory();
@@ -332,9 +334,7 @@ public class IngestionService {
         try {
             current.execute(() -> {
                 try {
-                    lastHistoricalImport = runHistoricalImport();
-                } catch (Throwable t) {
-                    LOGGER.error("Historical GriefLogger import failed", t);
+                    importHistoryWhenReady();
                 } finally {
                     historicalImportQueued.set(false);
                 }
@@ -343,6 +343,25 @@ public class IngestionService {
         } catch (java.util.concurrent.RejectedExecutionException e) {
             historicalImportQueued.set(false);
             return false;
+        }
+    }
+
+    /**
+     * On its first start GriefLogger 1.2 creates its tables only after ItemGraph asks for the import.
+     * The request then waits for the first ingestion cycle that finds those tables.
+     */
+    private void importHistoryWhenReady() {
+        if (adapter.isDatabaseAvailable() && !adapter.isSupportedSchemaAvailable()) {
+            historicalImportWaiting = true;
+            LOGGER.info("GriefLogger has not created its tables yet in {}; the history import waits for them.",
+                    adapter.getDatabasePath());
+            return;
+        }
+        historicalImportWaiting = false;
+        try {
+            lastHistoricalImport = runHistoricalImport();
+        } catch (Throwable t) {
+            LOGGER.error("Historical GriefLogger import failed", t);
         }
     }
 
@@ -387,7 +406,7 @@ public class IngestionService {
         if (!adapter.isSupportedSchemaAvailable()) {
             if (!glUnavailableLoggedOnce) {
                 LOGGER.info("GriefLogger database or supported schema not available at {} — ingestion skipped. " +
-                        "ItemGraph will rely on its own NeoForge event listeners for coverage.",
+                        "ItemGraph will rely on its own Forge event listeners for coverage.",
                         adapter.getDatabasePath());
                 glUnavailableLoggedOnce = true;
             }
@@ -397,6 +416,9 @@ public class IngestionService {
         }
         // GL DB is available (again) — reset so re-disappearance is also logged
         glUnavailableLoggedOnce = false;
+        if (historicalImportWaiting) {
+            importHistoryWhenReady();
+        }
 
         int totalItems = 0;
         int totalContainers = 0;

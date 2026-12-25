@@ -1,0 +1,293 @@
+plugins {
+    id 'net.neoforged.moddev.legacyforge' version '2.0.148'
+}
+
+def gameTestDirectory = providers.gradleProperty('itemgraphGameTestDirectory')
+        .map { project.file(it) }
+        .getOrElse(rootProject.file('build/gametest'))
+
+// tools/test_singleplayer.py passes a fresh directory for its server and client runs.
+def singleplayerCheckDirectory = providers.gradleProperty('itemgraphSingleplayerCheckDirectory').getOrNull()
+
+version = rootProject.mod_version
+group = rootProject.mod_group_id
+
+base {
+    // The Minecraft version keeps this file apart from the 1.21.1 one with the same mod version.
+    archivesName = "${rootProject.mod_id}-${rootProject.minecraft_version}"
+}
+
+legacyForge {
+    version = "${rootProject.minecraft_version}-${rootProject.forge_version}"
+
+    runs {
+        client {
+            client()
+            systemProperty 'forge.enabledGameTestNamespaces', rootProject.mod_id
+            if (singleplayerCheckDirectory != null) {
+                gameDirectory = new File(singleplayerCheckDirectory, 'client')
+                programArguments.addAll('--quickPlaySingleplayer', 'world', '--username', 'Tester')
+            }
+        }
+        server {
+            server()
+            programArgument '--nogui'
+            systemProperty 'forge.enabledGameTestNamespaces', rootProject.mod_id
+            if (singleplayerCheckDirectory != null) {
+                gameDirectory = new File(singleplayerCheckDirectory, 'server')
+            }
+        }
+        gameTestServer {
+            type = 'gameTestServer'
+            systemProperty 'forge.enabledGameTestNamespaces', rootProject.mod_id
+            gameDirectory = gameTestDirectory
+        }
+    }
+
+    mods {
+        "${rootProject.mod_id}" {
+            sourceSet(sourceSets.main)
+            sourceSet(project(':common').sourceSets.main)
+            sourceSet(project(':core').sourceSets.main)
+        }
+    }
+}
+
+// Forge 47 starts the GameTest server through the ordinary server entry point, so it reads
+// server.properties. Its default is a natural world, where gravel, water and spreading fire keep
+// producing evidence next to the tests. Use a new flat world, as Minecraft 1.21's own runner does.
+tasks.named('runGameTestServer') {
+    doFirst {
+        def runDirectory = gameTestDirectory as File
+        project.delete(new File(runDirectory, 'world'))
+        runDirectory.mkdirs()
+        new File(runDirectory, 'server.properties').text = """\
+level-type=minecraft\\:flat
+generate-structures=false
+spawn-monsters=false
+spawn-animals=false
+spawn-npcs=false
+"""
+    }
+}
+
+mixin {
+    add sourceSets.main, 'itemgraph-forge.refmap.json'
+    config 'itemgraph-forge.mixins.json'
+}
+
+sourceSets.main.java.srcDir project(':common').file('src/gametest/java')
+sourceSets.main.resources.srcDir project(':common').file('src/gametest/resources')
+
+repositories {
+    mavenLocal()
+    mavenCentral()
+}
+
+dependencies {
+    implementation project(':core')
+    implementation project(':common').sourceSets.main.output
+
+    // Forge 47 ships Mixin but not MixinExtras, so the jar carries it.
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    annotationProcessor "io.github.llamalad7:mixinextras-common:${rootProject.mixinextras_version}"
+    compileOnly "io.github.llamalad7:mixinextras-common:${rootProject.mixinextras_version}"
+    implementation(jarJar("io.github.llamalad7:mixinextras-forge:${rootProject.mixinextras_version}")) {
+        version {
+            prefer rootProject.mixinextras_version
+            require "[${rootProject.mixinextras_version},)"
+        }
+    }
+
+    testImplementation project(':core')
+    testImplementation files(project(':common').sourceSets.main.output)
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.3'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testImplementation 'org.mockito:mockito-core:5.12.0'
+    testImplementation 'org.mockito:mockito-junit-jupiter:5.12.0'
+    // Without the runtime dependencies Gradle resolves Forge's log4j-core to 2.8.1 here, which
+    // would shadow the 2.19.0 that Minecraft runs with.
+    testImplementation files(sourceSets.main.compileClasspath.filter { !it.name.startsWith('log4j-core-') })
+    testRuntimeOnly files(sourceSets.main.runtimeClasspath)
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
+    testLogging {
+        events 'failed'
+        exceptionFormat 'full'
+    }
+    // The development Forge jar keeps Forge's signature files although its classes were
+    // patched, so a plain test JVM rejects it with "SHA-256 digest error". Run the tests
+    // against copies without those files; the game runs are not affected.
+    doFirst {
+        def outDir = layout.buildDirectory.dir('unsigned-test-jars').get().asFile
+        outDir.mkdirs()
+        classpath = files(classpath.files.collect { File jar ->
+            if (!jar.name.endsWith('.jar') || !jar.isFile()) return jar
+            def archive = new java.util.zip.ZipFile(jar)
+            boolean signed = archive.entries().toList().any { it.name ==~ /META-INF\/[^\/]+\.(SF|RSA|DSA|EC)/ }
+            archive.close()
+            if (!signed) return jar
+            def unsigned = new File(outDir, jar.name)
+            if (!unsigned.exists() || unsigned.lastModified() < jar.lastModified()) {
+                ant.zip(destfile: unsigned) {
+                    zipfileset(src: jar) {
+                        ['SF', 'RSA', 'DSA', 'EC'].each { type -> exclude(name: "META-INF/*.${type}") }
+                    }
+                }
+            }
+            return unsigned
+        })
+    }
+}
+
+tasks.named('jar', Jar) {
+    archiveClassifier = 'forge-dev'
+    destinationDirectory = rootProject.layout.buildDirectory.dir('devlibs')
+    manifest {
+        attributes('MixinConfigs': 'itemgraph-forge.mixins.json')
+    }
+    from project(':common').sourceSets.main.output
+    from project(':core').sourceSets.main.output
+    exclude 'com/itemgraph/gametest/**'
+    exclude 'data/itemgraph/**'
+}
+
+// The jar players install: the same classes in the names a real Forge server uses.
+tasks.named('reobfJar') {
+    archiveClassifier = 'forge'
+    destinationDirectory = rootProject.layout.buildDirectory.dir('libs')
+}
+
+// A dev run launches the mod from build/classes, so the META-INF/iglibs resource
+// copy in common's resources output supplies the isolated SQLite driver. The
+// classpath fallback is only needed when another installed mod might already
+// provide org.sqlite.* (GriefLogger ships org/sqlite/JDBC.class at its jar
+// root); scan the dev run's mods dir and add the driver to the dev classpath
+// only when nothing provides it — adding it
+// unconditionally alongside such a mod crashes module resolution (duplicate
+// org.xerial.sqlitejdbc). The production jar always uses the isolated iglibs copy.
+// Override detection with -Pitemgraph.devSqliteProvided=true|false if needed.
+def devSqliteProvided = providers.gradleProperty('itemgraph.devSqliteProvided')
+        .map { it.toBoolean() }
+        .orElse(provider {
+            (file('run/mods').listFiles()?.findAll { it.name.endsWith('.jar') } ?: []).any { jar ->
+                try {
+                    new java.util.zip.ZipFile(jar).withCloseable { z ->
+                        java.util.Collections.list(z.entries()).any {
+                            it.name ==~ /META-INF\/(jarjar|jars)\/sqlite-jdbc-.*\.jar/
+                                    || it.name == 'org/sqlite/JDBC.class'
+                        }
+                    }
+                } catch (Exception ignored) {
+                    false
+                }
+            }
+        })
+
+if (!devSqliteProvided.get()) {
+    dependencies {
+        additionalRuntimeClasspath 'org.xerial:sqlite-jdbc:3.46.1.0'
+    }
+}
+
+dependencies {
+    // sqlite-jdbc is bundled at META-INF/iglibs/ by the common project and loaded
+    // in a private classloader (com.itemgraph.db.SqliteJdbc). It is deliberately
+    // NOT a JarJar dependency: JarJar would publish org.xerial.sqlitejdbc on the
+    // module path, where it collides with the copy embedded inside the
+    // GriefLogger mod jar and crashes module resolution at startup.
+
+    jarJar(implementation("org.mariadb.jdbc:mariadb-java-client:${rootProject.mariadb_connector_version}")) {
+        version {
+            prefer rootProject.mariadb_connector_version
+            require '[3.5.0,4.0.0)'
+        }
+    }
+
+    testImplementation "org.mariadb.jdbc:mariadb-java-client:${rootProject.mariadb_connector_version}"
+    testImplementation "org.xerial:sqlite-jdbc:${rootProject.sqlite_jdbc_version}"
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.3'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testImplementation 'org.mockito:mockito-core:5.12.0'
+    testImplementation 'org.mockito:mockito-junit-jupiter:5.12.0'
+    testRuntimeOnly files(sourceSets.main.runtimeClasspath)
+}
+
+def modMetadataProperties = [
+    minecraft_version             : rootProject.minecraft_version,
+    minecraft_version_range       : rootProject.minecraft_version_range,
+    forge_version_range           : rootProject.forge_version_range,
+    loader_version_range          : rootProject.loader_version_range,
+    mod_id                        : rootProject.mod_id,
+    mod_name                      : rootProject.mod_name,
+    mod_license                   : rootProject.mod_license,
+    mod_version                   : rootProject.mod_version,
+    mod_authors                   : rootProject.mod_authors,
+    mod_description               : rootProject.mod_description,
+    grieflogger_ordering          : 'AFTER',
+    grieflogger_version_range     : '[0,)'
+]
+
+tasks.named('processResources', ProcessResources) {
+    inputs.properties modMetadataProperties
+
+    filesMatching(['META-INF/mods.toml']) {
+        expand modMetadataProperties
+    }
+}
+
+tasks.register('verifyForgeJar') {
+    group = 'verification'
+    description = 'Checks that the Forge jar bundles its drivers and declares GriefLogger optional.'
+    dependsOn tasks.named('reobfJar')
+
+    doLast {
+        def standardArtifact = tasks.named('reobfJar').get().archiveFile.get().asFile
+        def standardArchive = new java.util.zip.ZipFile(standardArtifact)
+        try {
+            def standardEntryNames = java.util.Collections.list(standardArchive.entries()).collect { it.name }
+            if (!standardEntryNames.contains('META-INF/jarjar/metadata.json')
+                    || !standardEntryNames.any { it.contains('mariadb-java-client-') }
+                    || !standardEntryNames.any { it.contains('mixinextras-forge-') }
+                    || !standardEntryNames.contains('itemgraph-forge.refmap.json')
+                    || !standardEntryNames.contains('META-INF/iglibs/libs.properties')
+                    || !standardEntryNames.any { it ==~ /META-INF\/iglibs\/sqlite-jdbc-.*\.jar/ }
+                    || standardEntryNames.any { it ==~ /META-INF\/jarjar\/.*sqlite-jdbc-.*\.jar/ }
+                    || !standardEntryNames.contains('com/itemgraph/query/TraceQueryService.class')
+                    || !standardEntryNames.contains('com/itemgraph/core/port/RuntimeInformationPort.class')
+                    || !standardEntryNames.contains('com/itemgraph/db/SqliteJdbc.class')) {
+                throw new GradleException("${standardArtifact.name} must retain its isolated iglibs SQLite driver, its MariaDB and MixinExtras JarJar dependencies, and its mixin refmap")
+            }
+
+            def standardMetadataEntry = standardArchive.getEntry('META-INF/mods.toml')
+            if (standardMetadataEntry == null) {
+                throw new GradleException("${standardArtifact.name} is missing META-INF/mods.toml")
+            }
+            def standardMetadata = standardArchive.getInputStream(standardMetadataEntry).getText('UTF-8')
+            def standardGriefLoggerBlock = standardMetadata.split(/(?=\[\[dependencies\.)/).find { it.contains('modId="grieflogger"') }
+            if (standardGriefLoggerBlock == null
+                    || !standardGriefLoggerBlock.contains('mandatory=false')
+                    || !standardGriefLoggerBlock.contains('ordering="AFTER"')
+                    || standardGriefLoggerBlock.contains('incompatible')) {
+                throw new GradleException("${standardArtifact.name} must declare GriefLogger an optional AFTER dependency, never incompatible")
+            }
+
+            if (!standardEntryNames.contains('itemgraph-forge.mixins.json')
+                    || !standardEntryNames.contains('com/itemgraph/forge/mixin/ProjectileMixin.class')
+                    || !standardEntryNames.contains('com/itemgraph/forge/mixin/ServerLevelMixin.class')) {
+                throw new GradleException("${standardArtifact.name} must package the Forge projectile mixin")
+            }
+        } finally {
+            standardArchive.close()
+        }
+
+        logger.lifecycle("Verified Forge artifact: ${standardArtifact.name}")
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}

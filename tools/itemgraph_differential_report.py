@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 REGISTRY_PATH = ROOT / "docs" / "GRIEFLOGGER_COMPATIBILITY.json"
 FIXTURE_PATH = ROOT / "docs" / "grieflogger-fixtures" / "1.2.10-1.21.1.json"
 REPORT_SCHEMA_VERSION = 7
-LOADERS = {"fabric", "neoforge"}
+LOADERS = {"fabric", "forge"}
 SYSTEMS = {"grieflogger", "itemgraph"}
 RUNTIME_MODES = {"grieflogger_present", "native_only"}
 PRIVACY_CLASSES = {"replay_fixture_only", "staging_restricted"}
@@ -296,7 +296,7 @@ def validate_report(report: dict[str, Any], expected_system: str | None = None) 
     if report.get("release_fixture_sha256") != fixture_hash:
         raise ReportError("release_fixture_sha256 does not match the checked-in exact-release fixture")
     if not isinstance(report.get("loader"), str) or report["loader"] not in LOADERS:
-        raise ReportError("loader must be fabric or neoforge")
+        raise ReportError("loader must be fabric or forge")
     if (not isinstance(report.get("system"), str) or report["system"] not in SYSTEMS
             or (expected_system and report["system"] != expected_system)):
         raise ReportError(f"system must be {expected_system}" if expected_system else "system must be grieflogger or itemgraph")
