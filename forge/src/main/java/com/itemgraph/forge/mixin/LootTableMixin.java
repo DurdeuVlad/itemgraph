@@ -1,6 +1,7 @@
 package com.itemgraph.forge.mixin;
 
 import com.google.gson.JsonObject;
+import com.itemgraph.audit.ExplosionCause;
 import com.itemgraph.audit.TransformationCapture;
 import com.itemgraph.audit.TransformationEvidence;
 import com.itemgraph.canon.ItemCanonicalizer;
@@ -73,6 +74,10 @@ public abstract class LootTableMixin {
         if (player == null && thisEntity instanceof Player p) {
             player = p;
         }
+        Player explosionPlayer = ExplosionCause.currentPlayer();
+        if (player == null) {
+            player = explosionPlayer;
+        }
         String dimension = context.getLevel() != null
                 ? context.getLevel().dimension().location().toString() : "unknown";
         double x;
@@ -118,6 +123,9 @@ public abstract class LootTableMixin {
         var tableId = ((LootTable) (Object) this).getLootTableId();
         if (tableId != null) {
             extra.addProperty("loot_table", tableId.toString());
+        }
+        if (explosionPlayer != null) {
+            extra.addProperty("generated_by", "explosion");
         }
         if (originUnobserved) {
             extra.addProperty("origin_unobserved", true);

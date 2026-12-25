@@ -15,6 +15,9 @@ Versions follow `MAJOR.MINOR.PATCH`. Before 1.0.0, minor versions could change b
   minecarts that a player sets off, and for projectiles such as wither skulls and fireballs when the
   game names a player as their owner.
 
+- The items those blocks drop (`LOOT_GENERATION`) name that player too, instead of `unknown`. Traces
+  still leave them out, so a blast cannot push the real movements of an item out of its trail.
+
 Explosions without a player as their source, such as TNT lit by redstone or a creeper, still name
 nobody. Rows written by older versions stay as they are.
 

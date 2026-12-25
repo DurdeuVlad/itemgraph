@@ -397,10 +397,8 @@ public final class WorldEventCapture {
         sourceMetadata.put("explosion_radius", Float.toString(shape.radius()));
         putEntity(sourceMetadata, "direct_source", directSource);
         putEntity(sourceMetadata, "indirect_source", indirectSource);
-        // End crystals and TNT minecarts name whoever set them off only in the damage source.
-        Entity causer = indirectSource;
-        if (causer == null && explosion.getDamageSource() != null) {
-            causer = explosion.getDamageSource().getEntity();
+        Entity causer = ExplosionCause.of(explosion, explosion.getDamageSource());
+        if (causer != indirectSource) {
             putEntity(sourceMetadata, "damage_source", causer);
         }
         String playerUuid = null;
