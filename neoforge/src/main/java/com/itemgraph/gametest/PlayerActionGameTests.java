@@ -31,4 +31,11 @@ public final class PlayerActionGameTests {
     public static void depositThatAHopperTakesAwayStaysThePlayersDeposit(GameTestHelper helper) {
         DrainedDepositConformanceFixture.run(helper, helper.makeMockServerPlayerInLevel());
     }
+
+    @GameTest(templateNamespace = "itemgraph", template = "empty", batch = "itemgraph_block_placement",
+            timeoutTicks = 1_000)
+    @SuppressWarnings("removal")
+    public static void placedBlocksAreRecordedInEveryGameMode(GameTestHelper helper) {
+        BlockPlacementConformanceFixture.run(helper, helper.makeMockServerPlayerInLevel(), false);
+    }
 }

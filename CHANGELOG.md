@@ -6,8 +6,15 @@ Versions follow `MAJOR.MINOR.PATCH`. Before 1.0.0, minor versions could change b
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-25
+
 ### Fixed
 
+- Fabric records the blocks that survival players place. It recorded block placement only for players
+  in creative mode; survival placements were missing unless GriefLogger ran beside it.
+- Fabric records a placement with the block's real place and type, as on NeoForge: a torch on a
+  wall is a `wall_torch`, and each scaffolding is recorded where it lands. In creative mode these
+  were missing as well.
 - A player's deposit is recorded even if a hopper takes the item out again before the player closes
   the chest. The trail used to start at the hopper, without the player who put the item there.
 - On Fabric, a player who only looks into a chest is no longer recorded as taking what a hopper
@@ -17,7 +24,10 @@ Versions follow `MAJOR.MINOR.PATCH`. Before 1.0.0, minor versions could change b
 - Two players who use the same chest at the same time each get their own record. Both used to be
   listed as candidates of one uncertain record.
 
-Records made by older versions stay as they are.
+Placements that older versions missed cannot be added afterwards. What GriefLogger logged about them
+stays in the lookup.
+
+Wrong chest records made by older versions stay as they are.
 
 ## [1.0.4] - 2026-12-25
 

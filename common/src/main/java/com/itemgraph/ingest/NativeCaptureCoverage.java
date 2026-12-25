@@ -20,8 +20,8 @@ import java.util.stream.Collectors;
  *   <li>An item movement falls into a capture session: a server run in which ItemGraph recorded.</li>
  *   <li>For movements before sessions were stored (schema 26), and always for blocks, chat, commands
  *       and logins, ItemGraph's own record of the same action, player and subject at the same time
- *       has to exist. ItemGraph does not record all of those: Fabric reports survival block
- *       placement to it only through GriefLogger.</li>
+ *       has to exist. ItemGraph does not record all of those, and before 1.0.5 it missed the
+ *       blocks that survival players placed on Fabric.</li>
  * </ol>
  * GriefLogger rows from any other time are the only evidence there is and are kept.
  *
