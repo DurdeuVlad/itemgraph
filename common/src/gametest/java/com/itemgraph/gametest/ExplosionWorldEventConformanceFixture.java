@@ -124,8 +124,6 @@ public final class ExplosionWorldEventConformanceFixture {
                 String causeEventId = null;
                 boolean foundChangedTarget = false;
                 do {
-                    helper.assertTrue(rows.getString("player_uuid") == null,
-                            "explosion evidence must not fabricate a player actor");
                     GameTestValues.assertValueEqual(helper, "minecraft:overworld", rows.getString("level_id"),
                             "explosion evidence must preserve the dimension");
                     String position = rows.getDouble("x") + ":" + rows.getDouble("y") + ":" + rows.getDouble("z");
@@ -146,6 +144,10 @@ public final class ExplosionWorldEventConformanceFixture {
                     GameTestValues.assertValueEqual(helper, detail, new String(rows.getBytes("raw_data"), StandardCharsets.UTF_8),
                             "raw and formatted evidence payloads must preserve identical source details");
                     var payload = JsonParser.parseString(detail).getAsJsonObject();
+                    GameTestValues.assertValueEqual(helper,
+                            payload.getAsJsonObject("metadata").get("indirect_source_uuid").getAsString(),
+                            rows.getString("player_uuid"),
+                            "explosion evidence must name the player the game reports as its source");
                     GameTestValues.assertValueEqual(helper, "CONFIRMED_CHANGE", payload.get("outcome").getAsString(),
                             "explosion row must be emitted only after a confirmed state delta");
                     GameTestValues.assertValueEqual(helper, "OBSERVED", payload.get("evidence_class").getAsString(),
@@ -207,8 +209,6 @@ public final class ExplosionWorldEventConformanceFixture {
             statement.setDouble(3, center.getZ());
             try (var rows = statement.executeQuery()) {
                 helper.assertTrue(rows.next(), "incomplete explosion coverage did not persist an unresolved row");
-                helper.assertTrue(rows.getString("player_uuid") == null,
-                        "partial explosion evidence must not fabricate a player actor");
                 String detail = rows.getString("detail");
                 GameTestValues.assertValueEqual(helper, detail, new String(rows.getBytes("raw_data"), StandardCharsets.UTF_8),
                         "partial raw and formatted evidence must preserve identical details");
@@ -220,6 +220,9 @@ public final class ExplosionWorldEventConformanceFixture {
                 GameTestValues.assertValueEqual(helper, "WORLD_EFFECT_PARTIAL", payload.get("reason_code").getAsString(),
                         "partial explosion coverage must use the stable reason code");
                 var metadata = payload.getAsJsonObject("metadata");
+                GameTestValues.assertValueEqual(helper,
+                        metadata.get("indirect_source_uuid").getAsString(), rows.getString("player_uuid"),
+                        "partial explosion evidence must name the player the game reports as its source");
                 GameTestValues.assertValueEqual(helper, "THREW", metadata.get("finalize_exit").getAsString(),
                         "exceptional finalization must be explicit in partial evidence");
                 GameTestValues.assertValueEqual(helper, 1, metadata.get("finalize_exception_count").getAsInt(),
