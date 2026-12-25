@@ -118,6 +118,40 @@ GriefLogger `1.2.4` and `2.0.0` on
 Minecraft 1.20.1, on Forge 47 and Fabric. Other GriefLogger versions need a separate
 compatibility check before widening this artifact's declared version range.
 
+## Events that both mods record
+
+While both mods run, GriefLogger logs the same chest moves, drops, blocks, chats and logins that
+ItemGraph records. Storing both would double every amount, and a drop could no longer be linked to its
+pickup. So `NativeCaptureCoverage` decides for each GriefLogger row, in the 60-second sync and in the
+history import, whether ItemGraph already has the event:
+
+1. **Item movements in a capture session.** `ig_capture_sessions` (schema 26) holds one row per server run in which
+   ItemGraph recorded. A run ends with the last event ItemGraph stored, so the time after a crash is
+   not claimed. Rows of `items` and `containers` inside a run, with a tolerance of 5 seconds, are
+   left out.
+2. **Same event.** Older versions stored no sessions. There a movement is left out only if
+   ItemGraph's own record exists: same player, action, item and amount within 1 second. A chest
+   visit is compared by the time the chest was closed, and GriefLogger may split its amount into stacks.
+   Blocks, chats, commands and logins always need such a record, because ItemGraph does not record
+   all of them. On Fabric it records block placement only for creative players, so GriefLogger's row
+   of a survival placement stays.
+
+Every other row is kept, also from before ItemGraph was installed, from days without it, and from servers
+that turned native capture off. `/ig status full` counts the rows left out as `griefLoggerRowsSkipped`.
+
+`GriefLoggerDuplicateCleanup` applies the same rules once to records that older versions stored twice.
+The copies move to `ig_legacy_observation_evidence` with archive version 26, links and ambiguous
+groups that used them are removed, and the correlation pass works those links out again from
+ItemGraph's own records. Imported original rows in `ig_grieflogger_rows` stay; only their lines in the
+lookup go.
+
+At server start the history is imported only if GriefLogger holds an event that neither an earlier
+import nor ItemGraph has. `/ig ingest history` always runs an import. The first import stores the
+whole history. Later ones add only the rows after the last one that was read, which
+`ig_source_checkpoints` keeps per table as `grieflogger_history:<table>`. The lookup reads the first
+import, `grieflogger_history_snapshot_run`, and everything added since. If another GriefLogger database
+takes the place of the old one, its whole history is imported and shown instead.
+
 ## Integration principle
 
 ```text

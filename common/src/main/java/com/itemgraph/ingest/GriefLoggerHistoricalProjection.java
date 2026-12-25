@@ -86,6 +86,14 @@ final class GriefLoggerHistoricalProjection {
         }
     }
 
+    /** The event a source row describes, in the terms ItemGraph uses for its own records. */
+    static NativeCaptureCoverage.Event event(String table, Row row, SourceReferences references) {
+        Normalized normalized = normalize(table, row, references);
+        return new NativeCaptureCoverage.Event(table,
+                normalized.timestampMs() == null ? 0 : normalized.timestampMs(), normalized.actionType(),
+                normalized.playerUuid(), normalized.subjectId(), normalized.quantity());
+    }
+
     private static Normalized normalize(String table, Row row, SourceReferences refs) {
         Map<String, Object> values = row.values();
         Long timestamp = number(values, "time", "timestamp_ms", "timestamp");
