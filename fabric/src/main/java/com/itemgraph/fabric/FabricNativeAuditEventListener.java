@@ -289,8 +289,8 @@ public final class FabricNativeAuditEventListener {
         });
         ServerTickEvents.END_SERVER_TICK.register(server ->
                 resolvePendingDrops(System.currentTimeMillis()));
-        ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
-            if (!(entity instanceof LivingEntity victim) || victim.level().isClientSide()) {
+        ServerLivingEntityEvents.AFTER_DEATH.register((victim, source) -> {
+            if (victim.level().isClientSide()) {
                 return;
             }
             if (source.getEntity() instanceof ServerPlayer player) {
