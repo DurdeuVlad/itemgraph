@@ -12,7 +12,8 @@ dependencies {
     mappings loom.officialMojangMappings()
     modImplementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${rootProject.fabric_api_version}"
-    include(modImplementation('me.lucko:fabric-permissions-api:0.3.1'))
+    // Its own dependency would raise Fabric API to the version for Minecraft 1.20.4.
+    include(modImplementation('me.lucko:fabric-permissions-api:0.3.1') { transitive = false })
     // sqlite-jdbc ships as a META-INF/iglibs/ resource from the common project
     // and loads in a private classloader (com.itemgraph.db.SqliteJdbc); JiJ
     // would put org.sqlite.* on the shared classpath where GriefLogger's own
@@ -72,6 +73,13 @@ fabricApi {
 
 // Shared with the Forge tests: a template large enough that neighbouring tests do not overlap.
 sourceSets.gametest.resources.srcDir project(':common').file('src/gametest/resources')
+
+// The tests read back what they recorded at fixed places, so records of an earlier run must be gone.
+tasks.named('runGameTest') {
+    doFirst {
+        project.delete(layout.buildDirectory.dir('run/gameTest/world'), layout.buildDirectory.dir('run/gameTest/itemgraph'))
+    }
+}
 
 tasks.named('compileGametestJava') {
     source project(':common').fileTree('src/gametest/java')

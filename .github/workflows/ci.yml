@@ -270,7 +270,7 @@ jobs:
           - { loader: forge, version: 47.4.32, grieflogger: 1.2.4 }
           - { loader: forge, version: 47.4.32, grieflogger: 2.0.0 }
           - { loader: neoforge, version: 47.1.106, grieflogger: 2.0.0 }
-          - { loader: fabric, version: 0.16.9, grieflogger: none }
+          - { loader: fabric, version: 0.16.10, grieflogger: none }
           - { loader: fabric, version: latest, grieflogger: 1.2.4 }
           - { loader: fabric, version: latest, grieflogger: 2.0.0 }
 

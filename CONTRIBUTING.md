@@ -17,7 +17,7 @@ explainability matter more than feature count.
 
 - Java 17
 - Minecraft 1.20.1
-- Forge 47.1.33 (the released jar accepts 47.1.10 and newer) and Fabric Loader 0.16.9
+- Forge 47.1.33 (the released jar accepts 47.1.10 and newer) and Fabric Loader 0.16.10
 - Git
 - The repository Gradle wrapper
 

@@ -60,7 +60,7 @@ Releases ship exactly two files. Pick the one matching the server's loader —
 Forge is the primary loader and Fabric is also supported.
 
 - `itemgraph-1.20.1-<version>-forge.jar` for Forge 47.1.10 or newer, and for NeoForge 47.1
-- `itemgraph-1.20.1-<version>-fabric.jar` for Fabric Loader 0.16.9 or newer with Fabric API 0.92.0 or newer
+- `itemgraph-1.20.1-<version>-fabric.jar` for Fabric Loader 0.16.10 or newer with Fabric API 0.92.0 or newer
 
 Place the jar in the server's `mods/` folder and restart. ItemGraph targets
 Minecraft **1.20.1** on dedicated servers. Both versions also work in singleplayer and LAN

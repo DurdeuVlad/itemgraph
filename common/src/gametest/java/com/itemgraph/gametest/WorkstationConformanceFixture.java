@@ -73,7 +73,8 @@ public final class WorkstationConformanceFixture {
                 "the smithing table must consume one template and one ingot");
         close(player);
 
-        BlockPos anvilPos = place(helper, new BlockPos(13, 1, 3), Blocks.ANVIL);
+        // On the ground: an anvil in the air falls and adds records that other tests count.
+        BlockPos anvilPos = place(helper, new BlockPos(13, 0, 3), Blocks.ANVIL);
         AnvilMenu anvil = open(player, new AnvilMenu(
                 104, player.getInventory(), ContainerLevelAccess.create(helper.getLevel(), anvilPos)));
         anvil.getSlot(0).set(new ItemStack(Items.GOLDEN_SWORD));

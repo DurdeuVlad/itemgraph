@@ -13,7 +13,7 @@ what differs. Documents that describe past work, such as [the implementation pla
 
 | Subject | On Minecraft 1.20.1 |
 | --- | --- |
-| Loaders | Forge 47.1.10 or newer, NeoForge 47.1, or Fabric Loader 0.16.9 or newer with Fabric API 0.92.0 or newer. Forge 47.1.7 and 47.1.8 crash without any mod when a pig spawns, so they are refused. |
+| Loaders | Forge 47.1.10 or newer, NeoForge 47.1, or Fabric Loader 0.16.10 or newer with Fabric API 0.92.0 or newer. Forge 47.1.7 and 47.1.8 crash without any mod when a pig spawns, so they are refused. |
 | Java | 17 |
 | Forge settings file | `world/serverconfig/itemgraph-server.toml`. Each world has its own; a copy in `defaultconfigs/` is used for new worlds. |
 | Fabric settings file | `config/itemgraph.properties`, as on 1.21.1 |
