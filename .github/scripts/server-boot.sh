@@ -20,7 +20,11 @@ if [ "$LOADER" = fabric ]; then
     VERSION="$(python3 -c 'import json; print(next(v["loader"]["version"] for v in json.load(open("loaders.json")) if v["loader"]["stable"]))')"
   fi
   fetch server.jar "https://meta.fabricmc.net/v2/versions/loader/${MC}/${VERSION}/1.0.1/server/jar"
-  modrinth fabric-api.jar P7dR8mSH/versions/YG53rBmj/fabric-api-0.92.0%2B1.20.1.jar
+  if [ "$GRIEFLOGGER" = 2.0.0 ]; then # it needs this version
+    modrinth fabric-api.jar P7dR8mSH/versions/yrEIcolH/fabric-api-0.92.13%2B1.20.1.jar
+  else # the oldest version that ItemGraph accepts
+    modrinth fabric-api.jar P7dR8mSH/versions/YG53rBmj/fabric-api-0.92.0%2B1.20.1.jar
+  fi
   START=(java -Xmx2G -jar server.jar nogui)
 else
   FAMILY=forge

@@ -40,6 +40,8 @@ def runDirectory = { String name ->
 }
 
 loom {
+    // The name that itemgraph.mixins.json asks for. Without this file no hook works on a real server.
+    mixin.defaultRefmapName = 'itemgraph-refmap.json'
     mods {
         itemgraph {
             sourceSet sourceSets.main
@@ -154,6 +156,7 @@ tasks.register('verifyFabricJar') {
             def nestedMariaDb = names.any { it.startsWith('META-INF/jars/mariadb-java-client-') }
             if (!names.contains('fabric.mod.json')
                     || !names.contains('itemgraph.mixins.json')
+                    || !names.contains('itemgraph-refmap.json')
                     || names.contains('META-INF/mods.toml')
                     || !names.contains('com/itemgraph/fabric/ItemGraphFabric.class')
                     || !names.contains('com/itemgraph/fabric/mixin/ProjectileMixin.class')
