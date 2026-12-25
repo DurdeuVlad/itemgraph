@@ -29,6 +29,7 @@
     "ServerLevelMixin",
     "HopperBlockEntityMixin",
     "PendingLootMixin",
+    "ContainerClickMixin",
     "DispenserBlockMixin",
     "DropperBlockMixin",
     "DefaultDispenseItemBehaviorMixin",

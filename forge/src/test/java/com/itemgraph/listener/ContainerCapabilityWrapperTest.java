@@ -117,7 +117,7 @@ class ContainerCapabilityWrapperTest {
         AtomicReference<ContainerInteractionTracker.InventoryTotals> live = new AtomicReference<>(
                 new ContainerInteractionTracker.InventoryTotals(java.util.Map.of(), java.util.Map.of()));
         java.util.UUID playerUuid = java.util.UUID.randomUUID();
-        tracker.openSession(playerUuid, "Steve", key, live::get, java.util.List.of());
+        tracker.openSession(playerUuid, "Steve", key, live::get, live::get, java.util.List.of());
 
         ContainerCapabilityWrapper wrapper = wrapperAt(POS);
         wrapper.submitObservation("INSERT", 3, DIAMOND);
@@ -142,7 +142,7 @@ class ContainerCapabilityWrapperTest {
         AtomicReference<ContainerInteractionTracker.InventoryTotals> live = new AtomicReference<>(
                 new ContainerInteractionTracker.InventoryTotals(java.util.Map.of(), java.util.Map.of()));
         java.util.UUID playerUuid = java.util.UUID.randomUUID();
-        tracker.openSession(playerUuid, "Steve", key, live::get, java.util.List.of());
+        tracker.openSession(playerUuid, "Steve", key, live::get, live::get, java.util.List.of());
 
         InternalObservationService.InternalObservation filler = new InternalObservationService.InternalObservation(
                 1000, "EQUIP_ARMOR_STAND", null, null,

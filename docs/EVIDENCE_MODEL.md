@@ -209,15 +209,27 @@ remains `EXTERNAL_INVENTORY` rather than `UNKNOWN`, and returned API evidence us
 ## Interval and unresolved observations
 
 `timestamp_end_ms` bounds interval observations. A container observation with
-`captureType=container_session_net_delta` represents the net fingerprint-level change between
-`PlayerContainerEvent.Open` and `Close`; it is not click-time evidence. A withdraw-and-return
-that leaves zero net change emits no row, and that absence is not evidence that no transfer
-occurred. Multi-viewer attribution remains one ambiguous row, not one row per viewer.
+`captureType=container_session_net_delta` represents the net fingerprint-level change that a
+player made between opening and closing the container; it is not click-time evidence. A
+withdraw-and-return that leaves zero net change emits no row, and that absence is not evidence
+that no transfer occurred.
+
+The container is counted right before and right after every click that the server applies. What
+changes in between belongs to the clicking player, so a hopper that takes a deposit away before the
+screen closes does not hide who made it, and several viewers each get their own row. What changes
+between clicks is the work of hoppers, droppers, furnaces, and other machines. It counts as a
+player's transfer only up to the amount that a viewer's own inventory changed in the opposite
+direction, also between clicks; this covers screen buttons of other mods and the recipe book. If
+the inventories of several viewers explain such a change, it is one ambiguous row with the
+candidates, not one row per viewer. Records from before this rule compared only the contents at
+opening and closing: they miss deposits that a hopper took away, and on Fabric they can name a
+viewer for what a hopper moved.
 
 `capture=storage_screen_matched_delta` covers storage screens that are not backed by a vanilla
 container: storage blocks of other mods, chest minecarts, chest boats, and ridden pack animals.
-Its amount is the smaller of two net changes with opposite signs between opening and closing the
-screen: that of the screen's own slots, and that of the player's inventory. `storage` is `block`
+Its amount is the smaller of two net changes with opposite signs: that of the screen's own slots,
+and that of the player's inventory. They are compared for every click, and the rest between opening
+and closing the screen. `storage` is `block`
 or `entity:<uuid>`; for an entity the recorded position is where it was when the screen opened.
 Filter ghosts, machine input, and pipe traffic therefore create no rows. The same rule hides a
 move when another viewer reverses it at the same time.

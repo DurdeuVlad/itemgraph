@@ -3,6 +3,7 @@ package com.itemgraph.fabric;
 import com.itemgraph.canon.CanonicalItem;
 import com.itemgraph.canon.ItemCanonicalizer;
 import com.itemgraph.listener.ContainerInteractionTracker;
+import com.itemgraph.listener.StackCounter;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.Container;
@@ -17,6 +18,7 @@ import org.mockito.MockedStatic;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
@@ -41,7 +43,7 @@ class FabricContainerSessionListenerTest {
     }
 
     @Test
-    void snapshotTotalsSumsCanonicalStacks() {
+    void contentsSumTheStacksOfOneItem() {
         Container container = mock(Container.class);
         ItemStack stack = new ItemStack(Items.DIAMOND, 3);
         ItemStack second = new ItemStack(Items.DIAMOND, 2);
@@ -51,9 +53,8 @@ class FabricContainerSessionListenerTest {
         when(container.getItem(1)).thenReturn(second);
 
         try (MockedStatic<ItemCanonicalizer> canonicalizer = mockStatic(ItemCanonicalizer.class)) {
-            canonicalizer.when(() -> ItemCanonicalizer.canonicalizeStack(stack)).thenReturn(canonical);
-            canonicalizer.when(() -> ItemCanonicalizer.canonicalizeStack(second)).thenReturn(canonical);
-            var totals = FabricContainerSessionListener.snapshotTotals(container);
+            canonicalizer.when(() -> ItemCanonicalizer.canonicalizeStack(any())).thenReturn(canonical);
+            var totals = new StackCounter().contents(container);
             assertEquals(Map.of("fp-diamond", 5L), totals.counts());
             assertEquals(Map.of("fp-diamond", canonical), totals.exemplars());
         }

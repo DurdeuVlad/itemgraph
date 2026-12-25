@@ -1,5 +1,7 @@
 package com.itemgraph.fabric.gametest;
 
+import com.itemgraph.gametest.DrainedDepositConformanceFixture;
+import com.itemgraph.gametest.GameTestValues;
 import com.itemgraph.gametest.VanillaDispenserConformanceFixture;
 import com.itemgraph.gametest.VanillaHopperConformanceFixture;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
@@ -22,5 +24,10 @@ public final class VanillaAutomationGameTests implements FabricGameTest {
     @GameTest(template = "itemgraph:empty", batch = "zz_itemgraph_automation", timeoutTicks = 150)
     public void vanillaHopperPersistsConservingEndpointDeltas(GameTestHelper helper) {
         VanillaHopperConformanceFixture.run(helper);
+    }
+
+    @GameTest(template = "itemgraph:empty", batch = "zz_itemgraph_drained_deposit", timeoutTicks = 1_000)
+    public void depositThatAHopperTakesAwayStaysThePlayersDeposit(GameTestHelper helper) {
+        DrainedDepositConformanceFixture.run(helper, GameTestValues.mockServerPlayerInLevel(helper));
     }
 }

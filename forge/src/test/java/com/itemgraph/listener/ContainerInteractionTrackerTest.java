@@ -16,6 +16,7 @@ import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -40,6 +41,9 @@ class ContainerInteractionTrackerTest {
     private static final UUID STEVE = UUID.randomUUID();
     private static final UUID ALEX = UUID.randomUUID();
 
+    /** A player whose own inventory does not explain any change. */
+    private static final Supplier<InventoryTotals> NOTHING = () -> new InventoryTotals(Map.of(), Map.of());
+
     private ContainerInteractionTracker tracker;
 
     @BeforeEach
@@ -60,6 +64,13 @@ class ContainerInteractionTrackerTest {
         return new InventoryTotals(counts, exemplars);
     }
 
+    /** One click of the player that leaves the container with these contents. */
+    private void click(UUID player, AtomicReference<InventoryTotals> container, InventoryTotals after) {
+        tracker.beginClick(player);
+        container.set(after);
+        tracker.endClick(player);
+    }
+
     private static InventoryTotals empty() {
         return new InventoryTotals(Map.of(), Map.of());
     }
@@ -71,9 +82,9 @@ class ContainerInteractionTrackerTest {
     @Test
     void solePlayerDepositEmitsAddItem() {
         AtomicReference<InventoryTotals> live = new AtomicReference<>(totals(DIAMOND, 5));
-        tracker.openSession(STEVE, "Steve", KEY, live::get, List.of());
+        tracker.openSession(STEVE, "Steve", KEY, live::get, NOTHING, List.of());
 
-        live.set(totals(DIAMOND, 13)); // player put 8 diamonds in
+        click(STEVE, live, totals(DIAMOND, 13)); // player put 8 diamonds in
         tracker.closeSession(STEVE, 1, 64, 1);
 
         InternalObservationService.InternalObservation obs = pendingObservations().poll();
@@ -93,9 +104,9 @@ class ContainerInteractionTrackerTest {
     @Test
     void solePlayerWithdrawalEmitsRemoveItem() {
         AtomicReference<InventoryTotals> live = new AtomicReference<>(totals(DIAMOND, 10));
-        tracker.openSession(STEVE, "Steve", KEY, live::get, List.of());
+        tracker.openSession(STEVE, "Steve", KEY, live::get, NOTHING, List.of());
 
-        live.set(totals(DIAMOND, 3));
+        click(STEVE, live, totals(DIAMOND, 3));
         tracker.closeSession(STEVE, 1, 64, 1);
 
         InternalObservationService.InternalObservation obs = pendingObservations().poll();
@@ -108,7 +119,7 @@ class ContainerInteractionTrackerTest {
     @Test
     void noDeltaEmitsNothing() {
         AtomicReference<InventoryTotals> live = new AtomicReference<>(totals(DIAMOND, 5));
-        tracker.openSession(STEVE, "Steve", KEY, live::get, List.of());
+        tracker.openSession(STEVE, "Steve", KEY, live::get, NOTHING, List.of());
         tracker.closeSession(STEVE, 1, 64, 1);
 
         assertTrue(pendingObservations().isEmpty(), "unchanged contents must not emit");
@@ -117,10 +128,10 @@ class ContainerInteractionTrackerTest {
     @Test
     void outAndBackSessionChangesAreNotPresentedAsNetMovement() {
         AtomicReference<InventoryTotals> live = new AtomicReference<>(totals(DIAMOND, 10));
-        tracker.openSession(STEVE, "Steve", KEY, live::get, List.of());
+        tracker.openSession(STEVE, "Steve", KEY, live::get, NOTHING, List.of());
 
-        live.set(totals(DIAMOND, 5));
-        live.set(totals(DIAMOND, 10));
+        click(STEVE, live, totals(DIAMOND, 5));
+        click(STEVE, live, totals(DIAMOND, 10));
         tracker.closeSession(STEVE, 1, 64, 1);
 
         assertTrue(pendingObservations().isEmpty(),
@@ -130,9 +141,9 @@ class ContainerInteractionTrackerTest {
     @Test
     void removedItemKeepsBaselineExemplar() {
         AtomicReference<InventoryTotals> live = new AtomicReference<>(totals(IRON, 4));
-        tracker.openSession(STEVE, "Steve", KEY, live::get, List.of());
+        tracker.openSession(STEVE, "Steve", KEY, live::get, NOTHING, List.of());
 
-        live.set(empty()); // all iron removed
+        click(STEVE, live, empty()); // all iron removed
         tracker.closeSession(STEVE, 1, 64, 1);
 
         InternalObservationService.InternalObservation obs = pendingObservations().poll();
@@ -149,7 +160,7 @@ class ContainerInteractionTrackerTest {
     @Test
     void capabilityDeltaFullyOffsetsContainerNetChange() {
         AtomicReference<InventoryTotals> live = new AtomicReference<>(totals(DIAMOND, 5));
-        tracker.openSession(STEVE, "Steve", KEY, live::get, List.of());
+        tracker.openSession(STEVE, "Steve", KEY, live::get, NOTHING, List.of());
 
         live.set(totals(DIAMOND, 10));           // capability insert +5 while open
         tracker.recordCapabilityDelta(KEY, DIAMOND, 5, true);
@@ -162,10 +173,11 @@ class ContainerInteractionTrackerTest {
     @Test
     void capabilityDeltaLeavesPlayerResidual() {
         AtomicReference<InventoryTotals> live = new AtomicReference<>(totals(DIAMOND, 5));
-        tracker.openSession(STEVE, "Steve", KEY, live::get, List.of());
+        tracker.openSession(STEVE, "Steve", KEY, live::get, NOTHING, List.of());
 
-        live.set(totals(DIAMOND, 13));           // +8 total: capability +5, player +3
+        live.set(totals(DIAMOND, 10));
         tracker.recordCapabilityDelta(KEY, DIAMOND, 5, true);
+        click(STEVE, live, totals(DIAMOND, 13));
         tracker.closeSession(STEVE, 1, 64, 1);
 
         InternalObservationService.InternalObservation obs = pendingObservations().poll();
@@ -184,7 +196,7 @@ class ContainerInteractionTrackerTest {
     void aliasedPositionFeedsSameWatch() {
         // Double chest: watch keyed at clicked half, capability call on partner half.
         AtomicReference<InventoryTotals> live = new AtomicReference<>(totals(DIAMOND, 5));
-        tracker.openSession(STEVE, "Steve", KEY, live::get, List.of(KEY_B));
+        tracker.openSession(STEVE, "Steve", KEY, live::get, NOTHING, List.of(KEY_B));
 
         live.set(totals(DIAMOND, 9));
         tracker.recordCapabilityDelta(KEY_B, DIAMOND, 4, true); // capability call hit the other half
@@ -198,11 +210,11 @@ class ContainerInteractionTrackerTest {
     @Test
     void reopeningFormerAliasStartsIndependentWatchAfterTopologyChange() {
         AtomicReference<InventoryTotals> oldChest = new AtomicReference<>(totals(DIAMOND, 5));
-        tracker.openSession(STEVE, "Steve", KEY, oldChest::get, List.of(KEY_B));
+        tracker.openSession(STEVE, "Steve", KEY, oldChest::get, NOTHING, List.of(KEY_B));
 
         // The double chest is split while Steve still has the original menu open.
         AtomicReference<InventoryTotals> newContainer = new AtomicReference<>(empty());
-        tracker.openSession(ALEX, "Alex", KEY_B, newContainer::get, List.of());
+        tracker.openSession(ALEX, "Alex", KEY_B, newContainer::get, NOTHING, List.of());
 
         assertEquals(2, tracker.watchCount(),
                 "a former partner position must not resolve to the old canonical watch");
@@ -217,10 +229,10 @@ class ContainerInteractionTrackerTest {
     @Test
     void existingSingleWatchClosesAgainstItsOwnKeyWhenAliasIsClaimed() {
         AtomicReference<InventoryTotals> oldSingle = new AtomicReference<>(totals(DIAMOND, 5));
-        tracker.openSession(STEVE, "Steve", KEY_B, oldSingle::get, List.of());
+        tracker.openSession(STEVE, "Steve", KEY_B, oldSingle::get, NOTHING, List.of());
 
         AtomicReference<InventoryTotals> doubleChest = new AtomicReference<>(totals(DIAMOND, 5));
-        tracker.openSession(ALEX, "Alex", KEY, doubleChest::get, List.of(KEY_B));
+        tracker.openSession(ALEX, "Alex", KEY, doubleChest::get, NOTHING, List.of(KEY_B));
 
         assertEquals(2, tracker.watchCount());
         oldSingle.set(totals(DIAMOND, 8));
@@ -241,12 +253,16 @@ class ContainerInteractionTrackerTest {
     // -------------------------------------------------------------------------
 
     @Test
-    void multipleParticipantsProduceAmbiguousObservation() {
+    void aChangeBetweenClicksThatSeveralViewersExplainIsAmbiguous() {
         AtomicReference<InventoryTotals> live = new AtomicReference<>(totals(DIAMOND, 5));
-        tracker.openSession(STEVE, "Steve", KEY, live::get, List.of());
-        tracker.openSession(ALEX, "Alex", KEY, live::get, List.of());
+        AtomicReference<InventoryTotals> steve = new AtomicReference<>(totals(DIAMOND, 10));
+        AtomicReference<InventoryTotals> alex = new AtomicReference<>(totals(DIAMOND, 10));
+        tracker.openSession(STEVE, "Steve", KEY, live::get, steve::get, List.of());
+        tracker.openSession(ALEX, "Alex", KEY, live::get, alex::get, List.of());
 
-        live.set(totals(DIAMOND, 9));
+        live.set(totals(DIAMOND, 9)); // no click, but both viewers lost some diamonds
+        steve.set(totals(DIAMOND, 7));
+        alex.set(totals(DIAMOND, 8));
         tracker.closeSession(STEVE, 1, 64, 1);
 
         InternalObservationService.InternalObservation obs = pendingObservations().poll();
@@ -270,12 +286,12 @@ class ContainerInteractionTrackerTest {
     @Test
     void sequentialSessionsAttributeIndependently() {
         AtomicReference<InventoryTotals> live = new AtomicReference<>(totals(DIAMOND, 5));
-        tracker.openSession(STEVE, "Steve", KEY, live::get, List.of());
-        live.set(totals(DIAMOND, 7));
+        tracker.openSession(STEVE, "Steve", KEY, live::get, NOTHING, List.of());
+        click(STEVE, live, totals(DIAMOND, 7));
         tracker.closeSession(STEVE, 1, 64, 1);   // +2 → Steve
 
-        tracker.openSession(ALEX, "Alex", KEY, live::get, List.of());
-        live.set(totals(DIAMOND, 4));
+        tracker.openSession(ALEX, "Alex", KEY, live::get, NOTHING, List.of());
+        click(ALEX, live, totals(DIAMOND, 4));
         tracker.closeSession(ALEX, 1, 64, 1);    // -3 → Alex
 
         InternalObservationService.InternalObservation first = pendingObservations().poll();
@@ -302,11 +318,11 @@ class ContainerInteractionTrackerTest {
     @Test
     void reopeningWithoutCloseImplicitlyClosesOldSession() {
         AtomicReference<InventoryTotals> liveA = new AtomicReference<>(totals(DIAMOND, 5));
-        tracker.openSession(STEVE, "Steve", KEY, liveA::get, List.of());
-        liveA.set(totals(DIAMOND, 8));
+        tracker.openSession(STEVE, "Steve", KEY, liveA::get, NOTHING, List.of());
+        click(STEVE, liveA, totals(DIAMOND, 8));
 
         AtomicReference<InventoryTotals> liveB = new AtomicReference<>(empty());
-        tracker.openSession(STEVE, "Steve", KEY_B, liveB::get, List.of());
+        tracker.openSession(STEVE, "Steve", KEY_B, liveB::get, NOTHING, List.of());
 
         InternalObservationService.InternalObservation obs = pendingObservations().poll();
         assertNotNull(obs, "the abandoned session must flush its delta before rebinding");
@@ -323,10 +339,10 @@ class ContainerInteractionTrackerTest {
                 return totals(DIAMOND, 5);
             }
             throw new IllegalStateException("container disappeared");
-        }, List.of());
+        }, NOTHING, List.of());
         AtomicReference<InventoryTotals> live = new AtomicReference<>(totals(IRON, 2));
-        tracker.openSession(ALEX, "Alex", KEY_B, live::get, List.of());
-        live.set(totals(IRON, 6));
+        tracker.openSession(ALEX, "Alex", KEY_B, live::get, NOTHING, List.of());
+        click(ALEX, live, totals(IRON, 6));
 
         tracker.closeAllSessions();
 
@@ -339,13 +355,100 @@ class ContainerInteractionTrackerTest {
         assertEquals(0, tracker.watchCount());
     }
 
+    // -------------------------------------------------------------------------
+    // Hoppers and machines that work while the player has the container open
+    // -------------------------------------------------------------------------
+
+    private List<String> emitted() {
+        List<String> rows = new java.util.ArrayList<>();
+        pendingObservations().forEach(row -> rows.add(
+                row.playerName() + " " + row.actionType() + " " + row.itemId() + " x" + row.amount()));
+        pendingObservations().clear();
+        return rows;
+    }
+
     @Test
-    void computePlayerDeltaHandlesMixedFingerprints() {
-        Map<String, Long> delta = ContainerInteractionTracker.computePlayerDelta(
-                Map.of("a", 10L, "b", 4L),
-                Map.of("a", 13L, "c", 2L),
-                Map.of("a", 1L));
-        assertEquals(Map.of("a", 2L, "b", -4L, "c", 2L), delta);
+    void aDepositThatAHopperTakesAwayIsStillThePlayersDeposit() {
+        AtomicReference<InventoryTotals> live = new AtomicReference<>(empty());
+        tracker.openSession(STEVE, "Steve", KEY, live::get, NOTHING, List.of());
+        click(STEVE, live, totals(DIAMOND, 1));
+        live.set(empty());
+        tracker.recordCapabilityDelta(KEY, DIAMOND, -1, true);
+        tracker.closeSession(STEVE, 1, 64, 1);
+        assertEquals(List.of("Steve ADD_ITEM minecraft:diamond x1"), emitted());
+    }
+
+    @Test
+    void aMachineWithoutAnyRecordOfItsOwnIsNotBlamedOnTheViewer() {
+        AtomicReference<InventoryTotals> live = new AtomicReference<>(totals(DIAMOND, 64, IRON, 3));
+        tracker.openSession(STEVE, "Steve", KEY, live::get, NOTHING, List.of());
+        live.set(totals(DIAMOND, 59, IRON, 4));
+        click(STEVE, live, totals(DIAMOND, 49, IRON, 4)); // the player takes 10
+        live.set(totals(DIAMOND, 44, IRON, 5));
+        tracker.closeSession(STEVE, 1, 64, 1);
+        assertEquals(List.of("Steve REMOVE_ITEM minecraft:diamond x10"), emitted());
+    }
+
+    @Test
+    void aButtonThatMovesItemsWithoutAClickIsConfirmedByTheInventory() {
+        AtomicReference<InventoryTotals> live = new AtomicReference<>(empty());
+        AtomicReference<InventoryTotals> own = new AtomicReference<>(totals(DIAMOND, 8));
+        tracker.openSession(STEVE, "Steve", KEY, live::get, own::get, List.of());
+        live.set(totals(DIAMOND, 11)); // 8 from the player, 3 from a pipe
+        own.set(empty());
+        tracker.closeSession(STEVE, 1, 64, 1);
+        assertEquals(List.of("Steve ADD_ITEM minecraft:diamond x8"), emitted());
+    }
+
+    @Test
+    void anItemThrownAwayByAClickDoesNotExplainWhatAPipeBrings() {
+        AtomicReference<InventoryTotals> live = new AtomicReference<>(empty());
+        AtomicReference<InventoryTotals> own = new AtomicReference<>(totals(DIAMOND, 8));
+        tracker.openSession(STEVE, "Steve", KEY, live::get, own::get, List.of());
+        tracker.beginClick(STEVE);
+        own.set(empty());
+        tracker.endClick(STEVE);
+        live.set(totals(DIAMOND, 3));
+        tracker.closeSession(STEVE, 1, 64, 1);
+        assertEquals(List.of(), emitted());
+    }
+
+    @Test
+    void clicksOfTwoViewersNameTheRightPlayerEach() {
+        AtomicReference<InventoryTotals> live = new AtomicReference<>(totals(DIAMOND, 20));
+        tracker.openSession(STEVE, "Steve", KEY, live::get, NOTHING, List.of());
+        tracker.openSession(ALEX, "Alex", KEY, live::get, NOTHING, List.of());
+        click(STEVE, live, totals(DIAMOND, 15));
+        click(ALEX, live, totals(DIAMOND, 17));
+        live.set(totals(DIAMOND, 14)); // a machine takes 3
+        tracker.closeSession(STEVE, 1, 64, 1);
+        assertEquals(List.of("Steve REMOVE_ITEM minecraft:diamond x5"), emitted());
+        click(ALEX, live, totals(DIAMOND, 15));
+        tracker.closeSession(ALEX, 1, 64, 1);
+        assertEquals(List.of("Alex ADD_ITEM minecraft:diamond x3"), emitted());
+    }
+
+    @Test
+    void automationSetOffByAClickKeepsItsOwnRowOnly() {
+        AtomicReference<InventoryTotals> live = new AtomicReference<>(empty());
+        tracker.openSession(STEVE, "Steve", KEY, live::get, NOTHING, List.of());
+        tracker.beginClick(STEVE);
+        live.set(totals(DIAMOND, 4));
+        tracker.recordCapabilityDelta(KEY, DIAMOND, 4, true);
+        tracker.endClick(STEVE);
+        tracker.closeSession(STEVE, 1, 64, 1);
+        assertEquals(List.of(), emitted());
+    }
+
+    @Test
+    void aClickThatClosesTheScreenStillCounts() {
+        AtomicReference<InventoryTotals> live = new AtomicReference<>(totals(DIAMOND, 4));
+        tracker.openSession(STEVE, "Steve", KEY, live::get, NOTHING, List.of());
+        tracker.beginClick(STEVE);
+        live.set(empty());
+        tracker.closeSession(STEVE, 1, 64, 1);
+        tracker.endClick(STEVE);
+        assertEquals(List.of("Steve REMOVE_ITEM minecraft:diamond x4"), emitted());
     }
 
     // -------------------------------------------------------------------------

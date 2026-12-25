@@ -15,9 +15,19 @@ Versions follow `MAJOR.MINOR.PATCH`. Before 1.0.0, minor versions could change b
 - Fabric records a placement with the block's real place and type, as on Forge: a torch on a
   wall is a `wall_torch`, and each scaffolding is recorded where it lands. In creative mode these
   were missing as well.
+- A player's deposit is recorded even if a hopper takes the item out again before the player closes
+  the chest. The trail used to start at the hopper, without the player who put the item there.
+- On Fabric, a player who only looks into a chest is no longer recorded as taking what a hopper
+  takes out of it, or as adding what a hopper brings in.
+- On both loaders, the same goes for what a dispenser fires, what a hopper collects and what a
+  furnace smelts while a player has its screen open. On Fabric it also goes for droppers.
+- Two players who use the same chest at the same time each get their own record. Both used to be
+  listed as candidates of one uncertain record.
 
 Placements that older versions missed cannot be added afterwards. What GriefLogger logged about them
 stays in the lookup.
+
+Wrong chest records made by older versions stay as they are.
 
 ## [1.0.4+mc1.20.1] - 2026-12-25
 
