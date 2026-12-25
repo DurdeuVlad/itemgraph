@@ -1393,12 +1393,74 @@ public final class FabricNativeAuditEventListener {
                 targetType, canonical, amount, itemEntityUuid));
     }
 
+    /** Other cells of one placement, such as the top of a door, lie within this distance of the first. */
+    private static final int PLACEMENT_RADIUS = 2;
+
+    /** A player's block placement in progress: what goes where, and the cells around it before. */
+    public record BlockPlacement(ServerPlayer player, ServerLevel level, BlockPos position, BlockState placed,
+                                 Map<BlockPos, BlockState> before) { }
+
+    /** Returns null when no server-side player places the block. */
+    public static BlockPlacement beginBlockPlacement(BlockPlaceContext context, BlockState placed) {
+        try {
+            if (!(context.getPlayer() instanceof ServerPlayer player)
+                    || !(context.getLevel() instanceof ServerLevel level)) {
+                return null;
+            }
+            BlockPos position = context.getClickedPos().immutable();
+            Map<BlockPos, BlockState> before = new java.util.LinkedHashMap<>();
+            for (BlockPos cell : BlockPos.withinManhattan(position,
+                    PLACEMENT_RADIUS, PLACEMENT_RADIUS, PLACEMENT_RADIUS)) {
+                // Reading a cell of an unloaded chunk would load that chunk.
+                if (level.isLoaded(cell)) {
+                    before.put(cell.immutable(), level.getBlockState(cell));
+                }
+            }
+            return new BlockPlacement(player, level, position, placed, before);
+        } catch (RuntimeException failure) {
+            LOGGER.error("ItemGraph could not observe a block placement", failure);
+            return null;
+        }
+    }
+
+    /** Records the placed block and every other cell that the same placement filled with it. */
+    public static void finishBlockPlacement(BlockPlacement placement) {
+        if (placement == null) {
+            return;
+        }
+        try {
+            Block block = placement.placed().getBlock();
+            Map<BlockPos, BlockState> after = new java.util.LinkedHashMap<>();
+            for (BlockPos cell : placement.before().keySet()) {
+                if (placement.level().isLoaded(cell)) {
+                    after.put(cell, placement.level().getBlockState(cell));
+                }
+            }
+            List<BlockPos> cells = new ArrayList<>();
+            // Recorded even if the block is already something else: a sponge gets wet, primed TNT is gone.
+            cells.add(placement.position());
+            for (BlockPos cell : changedBlockPositions(placement.before(), after, block)) {
+                if (!cell.equals(placement.position())) {
+                    cells.add(cell);
+                }
+            }
+            String blockId = BuiltInRegistries.BLOCK.getKey(block).toString();
+            for (BlockPos cell : cells) {
+                recordBlockPlacement(placement.player().getUUID().toString(),
+                        placement.player().getGameProfile().getName(),
+                        placement.level().dimension().location().toString(), cell, blockId);
+            }
+        } catch (RuntimeException failure) {
+            LOGGER.error("ItemGraph could not record a block placement", failure);
+        }
+    }
+
     /**
-     * Records every newly occupied cell in a completed BlockItem placement. The
-     * before-state snapshot is bounded by the mixin and includes the adjacent
-     * cells used by vanilla two-cell and multi-cell blocks.
+     * Records the creative-mode outcome of a BlockItem placement for every newly
+     * occupied cell. The before-state snapshot is bounded by the mixin and includes
+     * the adjacent cells used by vanilla two-cell and multi-cell blocks.
      */
-    public static void onBlockItemPlaced(BlockPlaceContext context, BlockItem item,
+    public static void onCreativeBlockItemPlaced(BlockPlaceContext context, BlockItem item,
                                          InteractionResult result,
                                          Map<BlockPos, BlockState> beforeStates,
                                          String mutationEventId) {
@@ -1427,10 +1489,6 @@ public final class FabricNativeAuditEventListener {
                             "fabric_state_changed_without_consumed_result", mutationEventId);
                 }
             }
-            if (result.consumesAction()) {
-                recordBlockPlacement(player.getUUID().toString(), player.getGameProfile().getName(),
-                        level.dimension().location().toString(), pos, blockId);
-            }
         }
         if (changedPositions.isEmpty() && mutationEventId != null) {
             String intendedBlockId = BuiltInRegistries.BLOCK.getKey(item.getBlock()).toString();
@@ -1439,12 +1497,12 @@ public final class FabricNativeAuditEventListener {
         }
     }
 
-    public static void onBlockItemPlacedSafely(BlockPlaceContext context, BlockItem item,
+    public static void onCreativeBlockItemPlacedSafely(BlockPlaceContext context, BlockItem item,
                                                InteractionResult result,
                                                Map<BlockPos, BlockState> beforeStates,
                                                String mutationEventId) {
         try {
-            onBlockItemPlaced(context, item, result, beforeStates, mutationEventId);
+            onCreativeBlockItemPlaced(context, item, result, beforeStates, mutationEventId);
         } catch (Throwable failure) {
             AdminMutationCapture.recordCreativeBlockCaptureFailureSafely("fabric_placement_result", failure);
         }
