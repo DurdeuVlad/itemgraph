@@ -72,8 +72,9 @@ file state, and file discovery — not the table layout.
 4. **MySQL backend.** `useMysql` (default `false`) moves GL storage to
    MySQL/MariaDB — no local `database.db` exists at all. Discovery must report
    "no SQLite source" cleanly rather than fail.
-5. **File location.** GL writes `config/grieflogger/database.db` on every
-   version (`Platform.getConfigFolder()/grieflogger`). ItemGraph's default
+5. **File location.** GL writes `config/grieflogger/database.db`
+   (`Platform.getConfigFolder()/grieflogger`), checked with 9.1.0. Real 1.21.1 servers with
+   1.2.10 on NeoForge and Fabric wrote `<server folder>/database.db` instead. ItemGraph's default
    `grieflogger_database_path` (`database.db`) resolves there automatically
    whenever the mod is detected or the file exists; an explicit path is only
    needed for relocated sources.

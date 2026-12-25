@@ -15,7 +15,10 @@ checklist below; the rest of the document is the design and evidence contract.
 3. With GriefLogger still installed, ItemGraph detects it at server start and,
    while `grieflogger_auto_migrate=true` (the default), automatically enables
    the read-only bridge, queues the one-time historical import, and keeps
-   polling new rows on the ingestion worker. No config change is required.
+   polling new rows on the ingestion worker. No config change is required, except for
+   GriefLogger 1.2: it writes `database.db` to the server folder, where ItemGraph does
+   not look while the mod is installed. Set `grieflogger_database_path` to
+   `./database.db` (with the `./`) to import from it.
 4. With GriefLogger already removed, **keep its `database.db` file**
    (GriefLogger writes it to `config/grieflogger/`) and enable the bridge:
    NeoForge `general.grieflogger_integration_enabled=true`,

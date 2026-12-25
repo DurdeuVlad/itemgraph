@@ -1,6 +1,7 @@
 package com.itemgraph.neoforge.mixin;
 
 import com.google.gson.JsonObject;
+import com.itemgraph.audit.ShiftClickedResult;
 import com.itemgraph.audit.TransformationCapture;
 import com.itemgraph.audit.TransformationEvidence;
 import com.itemgraph.canon.ItemCanonicalizer;
@@ -30,8 +31,12 @@ public abstract class SmithingMenuMixin {
     private RecipeHolder<SmithingRecipe> selectedRecipe;
 
     @Inject(method = "onTake", at = @At("HEAD"))
-    private void itemgraph$recordSmithing(Player player, ItemStack resultStack, CallbackInfo ci) {
-        if (player == null || player.level().isClientSide() || resultStack == null || resultStack.isEmpty()) {
+    private void itemgraph$recordSmithing(Player player, ItemStack onTakeStack, CallbackInfo ci) {
+        if (player == null || player.level().isClientSide()) {
+            return;
+        }
+        ItemStack resultStack = ShiftClickedResult.taken(player, onTakeStack);
+        if (resultStack.isEmpty()) {
             return;
         }
         ItemCombinerMenuAccessor menu = (ItemCombinerMenuAccessor) this;
@@ -39,8 +44,9 @@ public abstract class SmithingMenuMixin {
         for (int slot = 0; slot < 3; slot++) {
             ItemStack input = menu.itemgraph$getInputSlots().getItem(slot);
             if (input != null && !input.isEmpty()) {
+                // Vanilla takes one item from each input stack per result.
                 inputs.add(new TransformationEvidence.ItemAmount(
-                        ItemCanonicalizer.canonicalizeStack(input), input.getCount()));
+                        ItemCanonicalizer.canonicalizeStack(input), 1));
             }
         }
         double[] position = {player.getX(), player.getY(), player.getZ()};

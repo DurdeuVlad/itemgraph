@@ -6,6 +6,24 @@ Versions follow `MAJOR.MINOR.PATCH`. Before 1.0.0, minor versions could change b
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-25
+
+### Fixed
+
+- Results taken with a shift-click are recorded: anvil and smithing table on both loaders,
+  grindstone, crafting and furnaces on Fabric.
+- Using a grindstone on NeoForge records the item the player got, not only the items that went in.
+- Smithing records the one item of each kind that it uses, not the whole stacks in the table.
+- Enchanting on Fabric records the levels that were spent. It always said 0.
+- On NeoForge, an item dropped onto a pile of the same item is always recorded as a drop of that
+  player. When the pile absorbed it at once, the drop was stored without a place.
+- A GriefLogger history import requested before GriefLogger has created its tables waits for them,
+  instead of failing.
+- The admin guide no longer says to remove GriefLogger first, because ItemGraph runs beside it. The
+  guides now say where GriefLogger 1.2 keeps its database and how to import from there.
+
+Records made by older versions stay as they are.
+
 ## [1.0.2] - 2026-12-22
 
 ### Fixed

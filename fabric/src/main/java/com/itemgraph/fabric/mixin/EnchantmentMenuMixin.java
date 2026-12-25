@@ -26,24 +26,22 @@ public abstract class EnchantmentMenuMixin {
 
     @Unique private ItemStack itemgraph$preItem = ItemStack.EMPTY;
     @Unique private ItemStack itemgraph$preLapis = ItemStack.EMPTY;
-    @Unique private int itemgraph$clicked = -1;
+    @Unique private int itemgraph$preLevels;
 
     @Inject(method = "clickMenuButton", at = @At("HEAD"))
     private void itemgraph$enchantHead(Player player, int button, CallbackInfoReturnable<Boolean> cir) {
         var slots = ((EnchantmentMenuAccessor) this).itemgraph$getEnchantSlots();
         itemgraph$preItem = copyOrEmpty(slots.getItem(0));
         itemgraph$preLapis = copyOrEmpty(slots.getItem(1));
-        itemgraph$clicked = button;
+        itemgraph$preLevels = player == null ? 0 : player.experienceLevel;
     }
 
     @Inject(method = "clickMenuButton", at = @At("RETURN"))
     private void itemgraph$enchantReturn(Player player, int button, CallbackInfoReturnable<Boolean> cir) {
         ItemStack preItem = itemgraph$preItem;
         ItemStack preLapis = itemgraph$preLapis;
-        int clicked = itemgraph$clicked;
         itemgraph$preItem = ItemStack.EMPTY;
         itemgraph$preLapis = ItemStack.EMPTY;
-        itemgraph$clicked = -1;
         if (!cir.getReturnValue() || player == null || player.level().isClientSide()
                 || preItem.isEmpty()) {
             return;
@@ -62,10 +60,7 @@ public abstract class EnchantmentMenuMixin {
             inputs.add(new TransformationEvidence.ItemAmount(lapisCanonical, lapisConsumed));
         }
         JsonObject extra = new JsonObject();
-        int[] costs = ((EnchantmentMenu) (Object) this).costs;
-        if (clicked >= 0 && clicked < costs.length) {
-            extra.addProperty("levels_spent", costs[clicked]);
-        }
+        extra.addProperty("levels_spent", Math.max(0, itemgraph$preLevels - player.experienceLevel));
         JsonArray applied = new JsonArray();
         var preEnchants = EnchantmentHelper.getEnchantmentsForCrafting(preItem);
         for (var entry : EnchantmentHelper.getEnchantmentsForCrafting(postItem).entrySet()) {

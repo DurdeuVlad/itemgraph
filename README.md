@@ -89,6 +89,9 @@ file.
 1. Install the standard ItemGraph jar for the loader — beside GriefLogger or
    after removing it. If GriefLogger is removed, **keep its `database.db`
    file** (`config/grieflogger/`).
+   GriefLogger 1.2 writes that file to the server folder instead. While that mod is
+   installed, ItemGraph does not look there by itself: set `grieflogger_database_path`
+   to `./database.db` (with the `./`) to import its history.
 2. With GriefLogger still installed: restart; ItemGraph detects the mod,
    resolves the source to `config/grieflogger/database.db`, queues the
    historical import, and keeps polling new rows — no config change needed.
