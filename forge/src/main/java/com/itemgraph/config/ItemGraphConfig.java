@@ -85,7 +85,7 @@ public class ItemGraphConfig {
                 "grieflogger_auto_migrate", "general.grieflogger_auto_migrate", true);
         GRIEFLOGGER_DATABASE_PATH = defineString(
                 BUILDER.comment("Path to GriefLogger SQLite database; the default 'database.db' auto-resolves to "
-                        + "config/grieflogger/database.db, where GriefLogger actually writes"),
+                        + "config/grieflogger/database.db, or to database.db in the server folder for GriefLogger 1.2"),
                 "grieflogger_database_path", "general.grieflogger_database_path", "database.db");
 
         BUILDER.pop();
