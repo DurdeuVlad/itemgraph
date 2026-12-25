@@ -6,6 +6,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.Explosion;
@@ -396,6 +397,18 @@ public final class WorldEventCapture {
         sourceMetadata.put("explosion_radius", Float.toString(shape.radius()));
         putEntity(sourceMetadata, "direct_source", directSource);
         putEntity(sourceMetadata, "indirect_source", indirectSource);
+        // End crystals and TNT minecarts name whoever set them off only in the damage source.
+        Entity causer = indirectSource;
+        if (causer == null && explosion.getDamageSource() != null) {
+            causer = explosion.getDamageSource().getEntity();
+            putEntity(sourceMetadata, "damage_source", causer);
+        }
+        String playerUuid = null;
+        String playerName = null;
+        if (causer instanceof Player player) {
+            playerUuid = player.getUUID().toString();
+            playerName = player.getGameProfile().getName();
+        }
 
         int changedPositionCount = 0;
         int representedPositionCount = 0;
@@ -429,8 +442,8 @@ public final class WorldEventCapture {
                         "EXPLOSION_" + interaction,
                         before.toString(),
                         after.toString(),
-                        null,
-                        null,
+                        playerUuid,
+                        playerName,
                         null,
                         sourceMetadata));
                 if (!accepted) {
@@ -475,8 +488,8 @@ public final class WorldEventCapture {
                     "EXPLOSION_" + interaction,
                     null,
                     null,
-                    null,
-                    null,
+                    playerUuid,
+                    playerName,
                     null,
                     partialMetadata));
             if (!accepted) {
