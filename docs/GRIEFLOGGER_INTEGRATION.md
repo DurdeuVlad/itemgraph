@@ -133,8 +133,8 @@ history import, whether ItemGraph already has the event:
    ItemGraph's own record exists: same player, action, item and amount within 1 second. A chest
    visit is compared by the time the chest was closed, and GriefLogger may split its amount into stacks.
    Blocks, chats, commands and logins always need such a record, because ItemGraph does not record
-   all of them. On Fabric it records block placement only for creative players, so GriefLogger's row
-   of a survival placement stays.
+   all of them. ItemGraph on Fabric before 1.0.5 recorded block placement only for creative players,
+   so GriefLogger's rows of older survival placements stay.
 
 Every other row is kept, also from before ItemGraph was installed, from days without it, and from servers
 that turned native capture off. `/ig status full` counts the rows left out as `griefLoggerRowsSkipped`.

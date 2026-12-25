@@ -26,18 +26,14 @@ import net.minecraft.world.entity.projectile.Snowball;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.core.Direction;
-import net.minecraft.world.InteractionResult;
 
 import java.sql.SQLException;
 import java.util.Map;
@@ -80,15 +76,12 @@ public final class EntityInteractionGameTests implements FabricGameTest {
         BlockHitResult placementHit = new BlockHitResult(Vec3.atCenterOf(placementSupport), Direction.UP,
                 placementSupport, false);
         BlockPos placedBlock = placementSupport.above();
-        helper.getLevel().setBlock(placedBlock, Blocks.DIAMOND_BLOCK.defaultBlockState(), 3);
+        helper.getLevel().setBlock(placedBlock, Blocks.AIR.defaultBlockState(), 3);
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.gameMode.useItemOn(player, helper.getLevel(), player.getMainHandItem(),
+                InteractionHand.MAIN_HAND, placementHit);
         helper.assertTrue(helper.getLevel().getBlockState(placedBlock).is(Blocks.DIAMOND_BLOCK),
-                "could not establish the diamond block state for the native placement listener replay");
-        helper.assertTrue(helper.getLevel().getBlockState(placedBlock).is(Blocks.DIAMOND_BLOCK),
-                "diamond block state was not present before dispatching the native placement hook");
-        FabricNativeAuditEventListener.onBlockItemPlaced(
-                new BlockPlaceContext(new UseOnContext(player, InteractionHand.MAIN_HAND, placementHit)),
-                (BlockItem) Items.DIAMOND_BLOCK, InteractionResult.SUCCESS,
-                Map.of(placedBlock, Blocks.AIR.defaultBlockState()), null);
+                "the survival player could not place the diamond block for the native placement replay");
 
         BlockPos killedCowPos = helper.absolutePos(new BlockPos(16, 1, 2));
         Cow killedCow = new Cow(EntityType.COW, helper.getLevel());

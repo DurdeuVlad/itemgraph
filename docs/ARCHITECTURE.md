@@ -83,7 +83,7 @@ nested item-command arguments. Vanilla item commands require permission level 2;
 the root attempt records the issuer's permission outcome before execution.
 Forge-only inventory hooks remain an explicit platform coverage boundary in
 `docs/GRIEFLOGGER_PARITY.md`; Fabric `BlockItemMixin` captures completed BlockItem
-placements, `LivingEntityMixin` captures completed eat/drink uses, `ItemStackMixin` captures
+placements in every game mode, `LivingEntityMixin` captures completed eat/drink uses, `ItemStackMixin` captures
 durability breaks at the shrink boundary. Both loaders use a `ProjectileMixin` at
 `Projectile.shootFromRotation` HEAD for the GriefLogger-compatible quantity row. The attempt
 UUID remains in raw data and is projected into `source_event_id` for retry-safe persistence.

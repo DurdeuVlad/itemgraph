@@ -96,11 +96,11 @@ repositories {
 }
 
 dependencies {
-    modImplementation "com.itemgraph:itemgraph-1.20.1:1.0.4:forge"
+    modImplementation "com.itemgraph:itemgraph-1.20.1:1.0.5:forge"
 }
 ```
 
-This finds `libs/itemgraph-1.20.1-1.0.4-forge.jar`. The jar uses the names of a real Forge
+This finds `libs/itemgraph-1.20.1-1.0.5-forge.jar`. The jar uses the names of a real Forge
 server, and `modImplementation` translates them to the names you develop with. That only
 works for a jar from a repository, which is why the example uses `flatDir` and not `files(...)`.
 
@@ -111,7 +111,7 @@ the consumer cannot run without ItemGraph; use `mandatory=false` for an optional
 [[dependencies.examplemod]]
     modId="itemgraph"
     mandatory=true
-    versionRange="[1.0.4]"
+    versionRange="[1.0.5]"
     ordering="AFTER"
     side="SERVER"
 ```
