@@ -75,8 +75,8 @@ file state, and file discovery — not the table layout.
 5. **File location.** GL writes `config/grieflogger/database.db`
    (`Platform.getConfigFolder()/grieflogger`), checked with 9.1.0. Real 1.21.1 servers with
    1.2.10 on NeoForge and Fabric wrote `<server folder>/database.db` instead. ItemGraph's default
-   `grieflogger_database_path` (`database.db`) resolves there automatically
-   whenever the mod is detected or the file exists; an explicit path is only
+   `grieflogger_database_path` (`database.db`) finds the file in either place,
+   `config/grieflogger/` first; an explicit path is only
    needed for relocated sources.
 6. **WAL state.** A `database.db` copied while the source server was running
    may have uncheckpointed rows in `database.db-wal`. `?mode=ro` needs the

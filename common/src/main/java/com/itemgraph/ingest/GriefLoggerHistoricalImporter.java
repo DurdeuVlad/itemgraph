@@ -44,13 +44,20 @@ public final class GriefLoggerHistoricalImporter {
             "users", "usernames", "levels", "materials", "entities");
     private static final Set<String> ACTION_ID_TABLES = Set.of("items", "containers", "blocks", "sessions");
     private static final int BATCH_SIZE = 500;
+    private static final String HISTORY_CHECKPOINT = "grieflogger_history:";
     /** Portable source-key width for MySQL/MariaDB composite primary keys. */
     static final int MAX_SOURCE_KEY_CODE_POINTS = 191;
 
     private final GriefLoggerAdapter source;
     private final DatabaseManager target;
+    private final NativeCaptureCoverage coverage;
 
     public GriefLoggerHistoricalImporter(GriefLoggerAdapter source, DatabaseManager target) {
+        this(source, target, new NativeCaptureCoverage());
+    }
+
+    GriefLoggerHistoricalImporter(GriefLoggerAdapter source, DatabaseManager target, NativeCaptureCoverage coverage) {
+        this.coverage = Objects.requireNonNull(coverage, "coverage");
         this.source = Objects.requireNonNull(source, "source");
         this.target = Objects.requireNonNull(target, "target");
     }
@@ -69,6 +76,79 @@ public final class GriefLoggerHistoricalImporter {
     }
 
     private record Column(String name, String declaredType, boolean primaryKey) {}
+
+    /**
+     * False when an earlier import holds every row, apart from events that ItemGraph recorded itself.
+     * GriefLogger's file changes all the time while it runs, so without this check every server start
+     * would store another copy of the whole history.
+     */
+    boolean hasNewHistory() throws SQLException {
+        try (Connection sourceConn = source.openReadOnlyConnection();
+             Connection targetConn = target.openWriteConnection()) {
+            long lastImportMs;
+            try (PreparedStatement statement = targetConn.prepareStatement("SELECT started_at FROM"
+                    + " ig_grieflogger_import_runs WHERE status = 'COMPLETE' AND source_path = ? ORDER BY id DESC LIMIT 1")) {
+                statement.setString(1, source.getDatabasePath().toString());
+                try (ResultSet run = statement.executeQuery()) {
+                    if (!run.next()) return true;
+                    lastImportMs = run.getLong(1);
+                }
+            }
+            Map<String, List<Column>> schema = discoverSchema(sourceConn);
+            GriefLoggerHistoricalProjection.SourceReferences references =
+                    GriefLoggerHistoricalProjection.loadReferences(sourceConn);
+            Map<String, SourceCheckpoint> checked = new LinkedHashMap<>();
+            for (String table : SOURCE_TABLES) {
+                if (!GriefLoggerHistoricalProjection.isEventTable(table) || !schema.containsKey(table)) continue;
+                SourceCheckpoint done = IngestionService.readCheckpoint(targetConn, HISTORY_CHECKPOINT + table);
+                if (done.lastSourceRowid() > 0 && done.lastTimestamp() != timeOfRow(sourceConn, table, done.lastSourceRowid())) {
+                    return true; // another database lies at this path now
+                }
+                try (PreparedStatement statement = sourceConn.prepareStatement("SELECT rowid AS __itemgraph_rowid__, * FROM "
+                        + quote(table) + " WHERE rowid > ? ORDER BY rowid ASC")) {
+                    statement.setLong(1, done.lastSourceRowid());
+                    try (ResultSet rows = statement.executeQuery()) {
+                        while (rows.next()) {
+                            RowData row = rowData(table, rows, schema.get(table), 0, true);
+                            NativeCaptureCoverage.Event event = GriefLoggerHistoricalProjection.event(
+                                    table, projectionRow(row.sourceKey(), row), references);
+                            if (event.timestampMs() >= lastImportMs && !coverage.alreadyRecorded(targetConn, event)) {
+                                return true;
+                            }
+                            checked.put(table, new SourceCheckpoint(HISTORY_CHECKPOINT + table,
+                                    rows.getLong("__itemgraph_rowid__"), event.timestampMs(), 0));
+                        }
+                    }
+                }
+            }
+            for (SourceCheckpoint checkpoint : checked.values()) {
+                IngestionService.writeCheckpoint(targetConn, checkpoint);
+            }
+            return false;
+        }
+    }
+
+    private static long timeOfRow(Connection sourceConn, String table, long rowid) throws SQLException {
+        try (PreparedStatement statement = sourceConn.prepareStatement(
+                "SELECT time FROM " + quote(table) + " WHERE rowid = ?")) {
+            statement.setLong(1, rowid);
+            try (ResultSet row = statement.executeQuery()) {
+                return row.next() ? row.getLong(1) : -1;
+            }
+        }
+    }
+
+    private boolean alreadyRecorded(Connection targetConn, String table, RowData row,
+                                    GriefLoggerHistoricalProjection.SourceReferences references) throws SQLException {
+        return GriefLoggerHistoricalProjection.isEventTable(table)
+                && coverage.alreadyRecorded(targetConn, GriefLoggerHistoricalProjection.event(
+                        table, projectionRow(row.sourceKey(), row), references));
+    }
+
+    private static GriefLoggerHistoricalProjection.Row projectionRow(String sourceKey, RowData row) {
+        return new GriefLoggerHistoricalProjection.Row(sourceKey, row.sourceRowid(), row.values(),
+                row.payloadBlob() == null ? null : sha256(row.payloadBlob()), row.unresolvedReason());
+    }
 
     /** Performs one bounded, resumable import pass. */
     public ImportReport importAll() throws IOException, SQLException {
@@ -169,6 +249,7 @@ public final class GriefLoggerHistoricalImporter {
         long seen = 0;
         long imported = 0;
         long opaque = 0;
+        long skipped = 0;
         long committedSeen = 0;
         long committedImported = 0;
         long committedOpaque = 0;
@@ -185,13 +266,19 @@ public final class GriefLoggerHistoricalImporter {
                             ordinal++;
                             RowData row = rowData(table, rows, columns, ordinal, true);
                             if (!checkpointFound) {
-                                ensureProjection(targetConn, sourceHash, schemaFingerprint, table, row, references);
+                                if (!alreadyRecorded(targetConn, table, row, references)) {
+                                    ensureProjection(targetConn, sourceHash, schemaFingerprint, table, row, references);
+                                }
                                 if (matchesCheckpoint(row, checkpoint)) {
                                     checkpointFound = true;
                                 }
                                 continue;
                             }
                             seen++;
+                            if (alreadyRecorded(targetConn, table, row, references)) {
+                                skipped++;
+                                continue;
+                            }
                             boolean inserted = insertRow(targetConn, sourceHash, schemaFingerprint, table, row,
                                     references);
                             if (inserted) {
@@ -224,13 +311,19 @@ public final class GriefLoggerHistoricalImporter {
                         ordinal++;
                         RowData row = rowData(table, rows, columns, ordinal, false);
                         if (!checkpointFound) {
-                            ensureProjection(targetConn, sourceHash, schemaFingerprint, table, row, references);
+                            if (!alreadyRecorded(targetConn, table, row, references)) {
+                                ensureProjection(targetConn, sourceHash, schemaFingerprint, table, row, references);
+                            }
                             if (matchesCheckpoint(row, checkpoint)) {
                                 checkpointFound = true;
                             }
                             continue;
                         }
                         seen++;
+                        if (alreadyRecorded(targetConn, table, row, references)) {
+                            skipped++;
+                            continue;
+                        }
                         boolean inserted = insertRow(targetConn, sourceHash, schemaFingerprint, table, row,
                                 references);
                         if (inserted) {
@@ -262,6 +355,9 @@ public final class GriefLoggerHistoricalImporter {
             throw new TableImportFailure(partial, failure);
         }
         String detail = rowidQuery ? "source-rowid retained; hash/ordinal checkpoint" : "ordinal/hash checkpoint; source has no rowid";
+        if (skipped > 0) {
+            detail += "; " + skipped + " rows left out because ItemGraph recorded the same events itself";
+        }
         return new TableReport(table, true, seen, imported, opaque, "COMPLETE", detail);
     }
 
@@ -406,9 +502,7 @@ public final class GriefLoggerHistoricalImporter {
             }
             if (inserted || GriefLoggerHistoricalProjection.isEventTable(table)) {
                 GriefLoggerHistoricalProjection.insert(conn, sourceHash, table,
-                        new GriefLoggerHistoricalProjection.Row(row.sourceKey(), row.sourceRowid(),
-                                row.values(), row.payloadBlob() == null ? null : sha256(row.payloadBlob()),
-                                row.unresolvedReason()), references);
+                        projectionRow(row.sourceKey(), row), references);
             }
             return inserted;
         }
@@ -440,22 +534,23 @@ public final class GriefLoggerHistoricalImporter {
         }
         String storedSourceKey = existingLedgerSourceKey(conn, sourceHash, table, row);
         GriefLoggerHistoricalProjection.insert(conn, sourceHash, table,
-                new GriefLoggerHistoricalProjection.Row(storedSourceKey, row.sourceRowid(),
-                        row.values(), row.payloadBlob() == null ? null : sha256(row.payloadBlob()),
-                        row.unresolvedReason()), references);
+                projectionRow(storedSourceKey, row), references);
     }
 
     private static String existingLedgerSourceKey(Connection conn, String sourceHash,
                                                    String table, RowData row) throws SQLException {
         try (PreparedStatement statement = conn.prepareStatement("""
                 SELECT source_key FROM ig_grieflogger_rows
-                WHERE source_sha256 = ? AND table_name = ?
+                WHERE source_sha256 = ? AND table_name = ? AND source_key IN (?, ?)
                   AND (HEX(source_key) = HEX(?) OR HEX(source_key) = HEX(?))
                 """)) {
             statement.setString(1, sourceHash);
             statement.setString(2, table);
+            // The plain comparison uses the primary key; HEX then makes it exact on MySQL.
             statement.setString(3, row.legacySourceKey());
             statement.setString(4, row.sourceKey());
+            statement.setString(5, row.legacySourceKey());
+            statement.setString(6, row.sourceKey());
             try (ResultSet result = statement.executeQuery()) {
                 return result.next() ? result.getString(1) : row.sourceKey();
             }

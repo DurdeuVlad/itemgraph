@@ -265,11 +265,13 @@ class IngestionServiceTest {
 
     @Test
     void concurrentIngestionAndInternalPersistenceKeepTransactionsIsolated() throws Exception {
+        // From before ItemGraph recorded anything, so every row is new evidence.
+        long yesterday = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1);
         try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + griefLoggerDbPath.toAbsolutePath());
              Statement stmt = conn.createStatement()) {
             for (int i = 0; i < 500; i++) {
                 stmt.execute("INSERT INTO items (time, user, level, x, y, z, type, amount, action) VALUES ("
-                        + (System.currentTimeMillis() + i) + ", 1, 1, 1646, 78, -1475, 1, 1, 2)");
+                        + (yesterday + i) + ", 1, 1, 1646, 78, -1475, 1, 1, 2)");
             }
         }
 

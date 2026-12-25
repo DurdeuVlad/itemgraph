@@ -93,7 +93,7 @@ public final class ItemGraphFabric implements ModInitializer {
                 && java.nio.file.Files.isRegularFile(migration.databasePath())) {
             LOGGER.info("GriefLogger source found at {} — queuing read-only historical import; "
                     + "incremental sync follows on the ingestion worker", migration.databasePath());
-            IngestionService.getInstance().requestHistoricalImportAsync();
+            IngestionService.getInstance().requestNewHistoryImportAsync();
         }
         if (migration.liveMySql()) {
             LOGGER.warn("GriefLogger is configured with useMysql=true; its live rows are in MySQL, "

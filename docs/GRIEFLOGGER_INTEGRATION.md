@@ -15,17 +15,13 @@ checklist below; the rest of the document is the design and evidence contract.
 3. With GriefLogger still installed, ItemGraph detects it at server start and,
    while `grieflogger_auto_migrate=true` (the default), automatically enables
    the read-only bridge, queues the one-time historical import, and keeps
-   polling new rows on the ingestion worker. No config change is required, except for
-   GriefLogger 1.2: it writes `database.db` to the server folder, where ItemGraph does
-   not look while the mod is installed. Set `grieflogger_database_path` to
-   `./database.db` (with the `./`) to import from it.
+   polling new rows on the ingestion worker. No config change is required.
 4. With GriefLogger already removed, **keep its `database.db` file**
-   (GriefLogger writes it to `config/grieflogger/`) and enable the bridge:
+   (in `config/grieflogger/`, or in the server folder for GriefLogger 1.2) and enable the bridge:
    NeoForge `general.grieflogger_integration_enabled=true`,
    Fabric `grieflogger_integration_enabled=true`. The default
-   `grieflogger_database_path` value `database.db` auto-resolves to
-   `config/grieflogger/database.db`; set an explicit path only when the file
-   lives elsewhere. Restart, then run `/ig ingest history` if the automatic
+   `grieflogger_database_path` value `database.db` finds the file in either folder;
+   set an explicit path only when it lives elsewhere. Restart, then run `/ig ingest history` if the automatic
    import was not already queued at startup.
 5. Verify with `/ig status`: check the source line, the latest import status,
    and imported/opaque row counts. `FAILED` means committed partial data
@@ -48,7 +44,7 @@ retained database file after the mod is removed.
 | GriefLogger installation | ItemGraph behavior |
 |---|---|
 | Default, GriefLogger absent | ItemGraph records native evidence into its own database. It does not probe `database.db` or perform any GriefLogger database reads. |
-| GriefLogger installed alongside | Detected at server start. With `grieflogger_auto_migrate=true` (default) ItemGraph enables the read-only bridge, resolves the source to `config/grieflogger/database.db`, queues the historical import once, and keeps polling new rows on the 60-second ingestion cycle — all without touching GriefLogger's database for writes. Set `grieflogger_auto_migrate=false` to run both mods with the bridge off. |
+| GriefLogger installed alongside | Detected at server start. With `grieflogger_auto_migrate=true` (default) ItemGraph enables the read-only bridge, finds the source in `config/grieflogger/database.db` or `database.db` in the server folder, queues the historical import when there is something new, and keeps polling new rows on the 60-second ingestion cycle — all without touching GriefLogger's database for writes. Set `grieflogger_auto_migrate=false` to run both mods with the bridge off. |
 | Explicit migration mode (GriefLogger removed, file retained) | Set `general.grieflogger_integration_enabled=true` in NeoForge or `grieflogger_integration_enabled=true` in Fabric and point `grieflogger_database_path` at a retained `database.db` file; the default value already resolves to `config/grieflogger/database.db`. ItemGraph then polls supported `items` and `containers` rows read-only and queues the documented legacy-table import at startup; `/ig ingest history` re-queues it manually. |
 
 When GriefLogger's own `grieflogger-server.toml` sets `useMysql=true`, its live
@@ -119,6 +115,32 @@ open; it is not required when running ItemGraph alone. Its tested scope is
 GriefLogger `1.2.10-1.21.1` on
 Minecraft 1.21.1 / NeoForge 21.1.248. Other GriefLogger versions need a separate
 compatibility check before widening this artifact's declared version range.
+
+## Events that both mods record
+
+While both mods run, GriefLogger logs the same chest moves, drops, blocks, chats and logins that
+ItemGraph records. Storing both would double every amount, and a drop could no longer be linked to its
+pickup. So `NativeCaptureCoverage` decides for each GriefLogger row, in the 60-second sync and in the
+history import, whether ItemGraph already has the event:
+
+1. **Capture sessions.** `ig_capture_sessions` (schema 26) holds one row per server run in which
+   ItemGraph recorded. A run ends with the last event ItemGraph stored, so the time after a crash is
+   not claimed. Rows inside a run, with a tolerance of 5 seconds, are left out.
+2. **Same event before schema 26.** Older versions stored no sessions. There a row is left out only
+   if ItemGraph's own record exists: same player, action, item and amount within 1 second. A chest
+   visit is compared by the time the chest was closed.
+
+Every other row is kept: from before ItemGraph was installed, from days without it, and from servers
+that turned native capture off. `/ig status full` counts the rows left out as `griefLoggerRowsSkipped`.
+
+`GriefLoggerDuplicateCleanup` applies the same rules once to records that older versions stored twice.
+The copies move to `ig_legacy_observation_evidence` with archive version 26, links and ambiguous
+groups that used them are removed, and the correlation pass works those links out again from
+ItemGraph's own records. Imported original rows in `ig_grieflogger_rows` stay; only their lines in the
+lookup go.
+
+At server start the history is imported only if GriefLogger holds an event that neither an earlier
+import nor ItemGraph has. `/ig ingest history` always runs an import.
 
 ## Integration principle
 

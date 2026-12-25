@@ -1,6 +1,7 @@
 package com.itemgraph.query;
 
 import com.itemgraph.audit.EventTaxonomy;
+import com.itemgraph.ingest.IngestionService;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -196,7 +197,14 @@ public final class UnifiedEvidenceQueryService {
                        OR g.source_sha256 = (SELECT source_sha256 FROM ig_grieflogger_import_runs
                                              WHERE status = 'COMPLETE'
                                              ORDER BY completed_at DESC, id DESC LIMIT 1))
-                """);
+                  -- The live sync stores the same item and container rows as observations.
+                  AND NOT EXISTS (
+                      SELECT 1 FROM ig_observations o
+                      WHERE o.source_type = 'GRIEFLOGGER'
+                        AND o.source_event_id = CASE g.table_name WHEN 'items' THEN g.source_rowid
+                                                WHEN 'containers' THEN g.source_rowid + %d END
+                        AND o.timestamp_ms = g.timestamp_ms)
+                """.formatted(IngestionService.CONTAINER_EVENT_ID_OFFSET));
         if (activeInspectorHistory) {
             sql.append(" AND s.source_sha256 IS NULL");
         }

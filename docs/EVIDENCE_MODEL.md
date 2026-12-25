@@ -160,6 +160,10 @@ with no plausible destination event. In Phase 7, this is formally tracked as `CL
 
 ## Cross-source corroboration (V11)
 
+GriefLogger rows for events that ItemGraph recorded itself are not stored as observations; see
+[Events that both mods record](GRIEFLOGGER_INTEGRATION.md#events-that-both-mods-record). The rules
+below cover the rows that remain.
+
 `source_type + source_event_id` is producer-local identity; a GriefLogger row ID is not
 an ItemGraph event ID. ItemGraph preserves both raw observations and stores their derived
 relationship in `ig_observation_groups` / `ig_observation_group_members`.
