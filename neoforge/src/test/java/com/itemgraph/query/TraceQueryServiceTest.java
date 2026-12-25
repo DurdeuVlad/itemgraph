@@ -136,7 +136,7 @@ class TraceQueryServiceTest extends QueryTestBase {
     }
 
     @Test
-    void lootNobodyIsKnownToHaveCausedStaysOutOfTrails() throws Exception {
+    void lootOfExplosionsAndUnknownCausesStaysOutOfTrails() throws Exception {
         long player = insertPlayerNode("AlphaA");
         long ground = insertGroundNode(20, 64, 20);
         // Exactly how the recorder stores loot without a known cause.
@@ -148,10 +148,15 @@ class TraceQueryServiceTest extends QueryTestBase {
             insertTransformation("LOOT_GENERATION", unknown, cobblestone, cobblestone, 1, now - 1_000 - i);
         }
         insertTransformation("LOOT_GENERATION", player, cobblestone, cobblestone, 1, now - 500);
+        insertTransformation("LOOT_GENERATION", player, cobblestone, cobblestone, 1, now - 400);
+        try (var blast = conn.createStatement()) {
+            blast.executeUpdate("UPDATE ig_item_transformations SET details = '{\"generated_by\":\"explosion\"}'"
+                    + " WHERE id = (SELECT MAX(id) FROM ig_item_transformations)");
+        }
 
         TraceResult trace = service.trace(conn, cobblestone, 10, QueryWindow.unbounded());
 
-        assertEquals(2, trace.hops().size(), "the move and the loot of a known player");
+        assertEquals(2, trace.hops().size(), "the move and the loot a known player got without an explosion");
         assertEquals(move, trace.hops().getFirst().refId());
         assertFalse(trace.truncated());
     }
