@@ -29,7 +29,9 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>The contents of such a screen are not trusted on their own, because they may hold filter
  * ghosts, or change through machines and pipes. A transfer is recorded only up to the amount the
- * player's own inventory changed in the opposite direction while the screen was open.</p>
+ * player's own inventory changed in the opposite direction, first during each click and then, for
+ * what the clicks do not explain, over the whole time the screen was open. A hopper that takes an
+ * item away again therefore does not hide who put it there.</p>
  */
 public final class MenuTransferTracker {
     private static final Logger LOGGER = LoggerFactory.getLogger(MenuTransferTracker.class);
@@ -38,23 +40,14 @@ public final class MenuTransferTracker {
     private MenuTransferTracker() {}
 
     private record Session(ServerPlayer player, AbstractContainerMenu menu, String levelId, BlockPos pos,
-                           String storage, long startMs, Map<StackKey, Long> stored, Map<StackKey, Long> carried) {}
+                           String storage, long startMs, Map<StackKey, Long> stored, Map<StackKey, Long> carried,
+                           Clicks clicks) {}
 
-    /** One item with its components, without its count. */
-    private record StackKey(ItemStack one) {
-        static StackKey of(ItemStack stack) {
-            return new StackKey(stack.copyWithCount(1));
-        }
-
-        @Override
-        public boolean equals(Object other) {
-            return other instanceof StackKey key && ItemStack.isSameItemSameComponents(one, key.one);
-        }
-
-        @Override
-        public int hashCode() {
-            return ItemStack.hashItemAndComponents(one);
-        }
+    /** What the clicks of a session moved into the storage, and the contents before the current click. */
+    private static final class Clicks {
+        private final Map<StackKey, Long> moved = new HashMap<>();
+        private Map<StackKey, Long> storedBefore;
+        private Map<StackKey, Long> carriedBefore;
     }
 
     /**
@@ -85,7 +78,41 @@ public final class MenuTransferTracker {
         if (pos == null) return;
         SESSIONS.put(player.getUUID(), new Session(player, menu,
                 player.level().dimension().location().toString(), pos.immutable(), storage,
-                System.currentTimeMillis(), storedItems(menu), carriedItems(player, menu)));
+                System.currentTimeMillis(), storedItems(menu), carriedItems(player, menu), new Clicks()));
+    }
+
+    static void beginClick(ServerPlayer player) {
+        Session session = SESSIONS.get(player.getUUID());
+        if (session == null) return;
+        Clicks clicks = session.clicks();
+        clicks.storedBefore = null;
+        try {
+            clicks.carriedBefore = carriedItems(player, session.menu());
+            clicks.storedBefore = storedItems(session.menu());
+        } catch (RuntimeException failure) {
+            reportUnreadableClick(session, failure);
+        }
+    }
+
+    static void endClick(ServerPlayer player) {
+        Session session = SESSIONS.get(player.getUUID());
+        if (session == null || session.clicks().storedBefore == null) return;
+        Clicks clicks = session.clicks();
+        try {
+            Map<StackKey, Long> stored = difference(clicks.storedBefore, storedItems(session.menu()));
+            Map<StackKey, Long> carried = difference(clicks.carriedBefore, carriedItems(player, session.menu()));
+            stored.forEach((item, change) -> clicks.moved.merge(item,
+                    confirmed(change, carried.getOrDefault(item, 0L)), Long::sum));
+        } catch (RuntimeException failure) {
+            reportUnreadableClick(session, failure);
+        } finally {
+            clicks.storedBefore = null;
+        }
+    }
+
+    private static void reportUnreadableClick(Session session, RuntimeException failure) {
+        LOGGER.warn("ItemGraph could not watch a click in the storage screen {} at {}: {}",
+                session.menu().getClass().getName(), session.pos(), failure.toString());
     }
 
     /** Ends the session after the game has returned any temporary items to the player. */
@@ -95,8 +122,11 @@ public final class MenuTransferTracker {
         try {
             Map<StackKey, Long> stored = difference(session.stored(), storedItems(session.menu()));
             Map<StackKey, Long> carried = difference(session.carried(), carriedItems(player, session.menu()));
+            Map<StackKey, Long> clicked = session.clicks().moved;
+            clicked.keySet().forEach(item -> stored.putIfAbsent(item, 0L));
             stored.forEach((item, change) -> {
-                long moved = confirmed(change, carried.getOrDefault(item, 0L));
+                long byClicks = clicked.getOrDefault(item, 0L);
+                long moved = byClicks + confirmed(change - byClicks, carried.getOrDefault(item, 0L) + byClicks);
                 if (moved != 0) submit(session, item.one(), moved);
             });
         } catch (RuntimeException failure) {

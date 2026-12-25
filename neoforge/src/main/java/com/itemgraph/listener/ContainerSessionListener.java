@@ -1,10 +1,7 @@
 package com.itemgraph.listener;
 
-import com.itemgraph.canon.CanonicalItem;
-import com.itemgraph.canon.ItemCanonicalizer;
 import com.itemgraph.command.BlockInspectionTargets;
 import com.itemgraph.listener.ContainerInteractionTracker.ContainerKey;
-import com.itemgraph.listener.ContainerInteractionTracker.InventoryTotals;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.Container;
 import net.minecraft.world.CompoundContainer;
@@ -13,7 +10,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.PlayerEnderChestContainer;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -21,7 +17,6 @@ import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -33,9 +28,9 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>Player-driven container transfers are not observable through the
  * {@code IItemHandler} capability (menus mutate {@code Container} directly), so
- * this listener snapshots a fingerprint-level view of the container at
- * {@code Open} and diffs it at {@code Close}; the residual session net delta — after
- * capability-mediated changes are removed — is recorded as {@code ADD_ITEM}/{@code REMOVE_ITEM}
+ * this listener opens a session that counts the container's items per fingerprint at
+ * {@code Open}, around every click ({@link ContainerClicks}), and at {@code Close}. The net
+ * change that the player made is recorded at {@code Close} as {@code ADD_ITEM}/{@code REMOVE_ITEM}
  * with explicit start/end timestamps, not as click-time evidence.
  *
  * <h2>Container resolution</h2>
@@ -136,13 +131,14 @@ public class ContainerSessionListener {
             }
         }
 
+        StackCounter counter = new StackCounter();
         String levelId = player.level().dimension().location().toString();
         if (enderContainer != null) {
             Container observed = enderContainer;
             EnderChestInteractionTracker.getInstance().openSession(
                     player.getUUID(), player.getGameProfile().getName(), levelId,
                     player.getX(), player.getY(), player.getZ(),
-                    () -> snapshotTotals(observed));
+                    () -> counter.contents(observed));
             return;
         }
         if (containerEntity != null) {
@@ -152,7 +148,8 @@ public class ContainerSessionListener {
             ContainerInteractionTracker.getInstance().openSession(
                     player.getUUID(), player.getGameProfile().getName(),
                     key(levelId, canonical),
-                    () -> snapshotTotals(observed),
+                    () -> counter.contents(observed),
+                    () -> counter.carried(player, menu),
                     aliases(levelId, pos, canonical, player.level()));
             return;
         }
@@ -175,7 +172,8 @@ public class ContainerSessionListener {
         ContainerInteractionTracker.getInstance().openSession(
                 player.getUUID(), player.getGameProfile().getName(),
                 key(levelId, canonical),
-                () -> snapshotTotals(observed),
+                () -> counter.contents(observed),
+                () -> counter.carried(player, menu),
                 aliases(levelId, clicked, canonical, player.level()));
     }
 
@@ -188,25 +186,5 @@ public class ContainerSessionListener {
                 .filter(pos -> !pos.equals(canonical))
                 .map(pos -> key(levelId, pos))
                 .toList();
-    }
-
-    /**
-     * Fingerprint-level totals over a container's live contents: summed count per
-     * fingerprint plus one representative {@link CanonicalItem} per fingerprint.
-     * Called on the server thread at Open and Close.
-     */
-    static InventoryTotals snapshotTotals(Container container) {
-        Map<String, Long> counts = new HashMap<>();
-        Map<String, CanonicalItem> exemplars = new HashMap<>();
-        for (int i = 0; i < container.getContainerSize(); i++) {
-            ItemStack stack = container.getItem(i);
-            if (stack.isEmpty()) {
-                continue;
-            }
-            CanonicalItem canonical = ItemCanonicalizer.canonicalizeStack(stack);
-            counts.merge(canonical.fingerprintHash(), (long) stack.getCount(), Long::sum);
-            exemplars.putIfAbsent(canonical.fingerprintHash(), canonical);
-        }
-        return new InventoryTotals(counts, exemplars);
     }
 }

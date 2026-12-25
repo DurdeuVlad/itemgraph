@@ -5,7 +5,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-/** NeoForge live-server acceptance for items players take from workstations and drop onto piles. */
+/** NeoForge live-server acceptance for items players take from workstations, drop onto piles, and store. */
 @GameTestHolder("itemgraph")
 @PrefixGameTestTemplate(false)
 public final class PlayerActionGameTests {
@@ -23,5 +23,12 @@ public final class PlayerActionGameTests {
     @SuppressWarnings("removal")
     public static void dropAbsorbedByAPileStaysThePlayersDrop(GameTestHelper helper) {
         MergedDropConformanceFixture.run(helper, helper.makeMockServerPlayerInLevel());
+    }
+
+    @GameTest(templateNamespace = "itemgraph", template = "empty", batch = "itemgraph_drained_deposit",
+            timeoutTicks = 1_000)
+    @SuppressWarnings("removal")
+    public static void depositThatAHopperTakesAwayStaysThePlayersDeposit(GameTestHelper helper) {
+        DrainedDepositConformanceFixture.run(helper, helper.makeMockServerPlayerInLevel());
     }
 }

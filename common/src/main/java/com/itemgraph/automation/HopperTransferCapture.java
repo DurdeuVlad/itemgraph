@@ -107,7 +107,16 @@ public final class HopperTransferCapture {
                 reportFailure("a container changed or unloaded during the transfer");
                 return;
             }
-            for (Move move : moves(capture.hopper().getBlockPos(), deltas(capture.before(), after))) {
+            List<Delta> deltas = deltas(capture.before(), after);
+            String dimension = capture.level().dimension().location().toString();
+            for (Delta delta : deltas) {
+                // A player who has one of these containers open did not move this.
+                ContainerInteractionTracker.getInstance().recordCapabilityDelta(
+                        new ContainerInteractionTracker.ContainerKey(dimension,
+                                delta.pos().getX(), delta.pos().getY(), delta.pos().getZ()),
+                        delta.item(), delta.inserted() ? delta.amount() : -delta.amount(), true);
+            }
+            for (Move move : moves(capture.hopper().getBlockPos(), deltas)) {
                 submit(capture.level(), capture.hopper().getBlockPos(), move, captureName);
             }
         } catch (RuntimeException failure) {

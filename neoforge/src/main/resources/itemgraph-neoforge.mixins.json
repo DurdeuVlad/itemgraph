@@ -27,6 +27,7 @@
     "BucketItemAccessor",
     "ServerLevelMixin",
     "HopperBlockEntityMixin",
+    "ContainerClickMixin",
     "DispenserBlockMixin",
     "DropperBlockMixin",
     "DefaultDispenseItemBehaviorMixin",

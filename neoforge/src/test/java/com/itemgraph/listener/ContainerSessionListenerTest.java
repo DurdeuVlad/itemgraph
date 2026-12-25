@@ -41,8 +41,10 @@ class ContainerSessionListenerTest {
     void sessionNetDeltaCarriesItsOpenCloseInterval() throws Exception {
         AtomicReference<InventoryTotals> live = new AtomicReference<>(totals(10));
         UUID playerUuid = UUID.randomUUID();
-        tracker.openSession(playerUuid, "TestPlayer", KEY, live::get, List.of());
+        tracker.openSession(playerUuid, "TestPlayer", KEY, live::get, () -> totals(0), List.of());
+        tracker.beginClick(playerUuid);
         live.set(totals(7));
+        tracker.endClick(playerUuid);
         tracker.closeSession(playerUuid, 1, 64, 1);
 
         InternalObservationService.InternalObservation observation = pendingObservations().poll();
