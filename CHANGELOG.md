@@ -6,6 +6,18 @@ Versions follow `MAJOR.MINOR.PATCH`. Before 1.0.0, minor versions could change b
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-12-25
+
+### Fixed
+
+- Blocks destroyed by TNT name the player who lit it, and a search by that player finds them. They
+  were recorded without a player. The same goes for TNT set off by that TNT, for end crystals and TNT
+  minecarts that a player sets off, and for projectiles such as wither skulls and fireballs when the
+  game names a player as their owner.
+
+Explosions without a player as their source, such as TNT lit by redstone or a creeper, still name
+nobody. Rows written by older versions stay as they are.
+
 ## [1.0.5] - 2026-12-25
 
 ### Fixed

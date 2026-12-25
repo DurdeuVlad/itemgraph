@@ -4,6 +4,7 @@ import com.itemgraph.audit.WorldEventCapture;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Final;
@@ -14,6 +15,7 @@ import org.spongepowered.asm.mixin.Shadow;
 @Mixin(Explosion.class)
 public abstract class ExplosionMixin {
     @Shadow @Final private Level level;
+    @Shadow @Final private DamageSource damageSource;
 
     @WrapMethod(method = "finalizeExplosion")
     private void itemgraph$captureExplosionResults(boolean spawnParticles, Operation<Void> original) throws Throwable {
@@ -27,7 +29,7 @@ public abstract class ExplosionMixin {
         } finally {
             if (level instanceof ServerLevel serverLevel && beforeStates != null) {
                 WorldEventCapture.recordExplosionResults(serverLevel, (Explosion) (Object) this,
-                        beforeStates, returned ? WorldEventCapture.ExplosionExit.RETURNED
+                        damageSource, beforeStates, returned ? WorldEventCapture.ExplosionExit.RETURNED
                                 : WorldEventCapture.ExplosionExit.THREW);
             }
         }

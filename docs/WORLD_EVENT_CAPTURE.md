@@ -30,6 +30,15 @@ ItemGraph therefore uses a narrow, justified mixin at
    rejects that summary row, emit one cause-correlated error log for the
    explosion rather than silently losing the evidence.
 
+The rows name a player only when the game itself does. The source is
+`Explosion.getIndirectSourceEntity()`: the igniter of primed TNT (kept when TNT
+sets off more TNT) or the owner of a projectile. If that is empty, it is the
+entity of the explosion's own `DamageSource`, where end crystals and TNT
+minecarts keep whoever set them off (`damage_source_uuid` in the metadata). If
+the source is a player, `player_uuid` and `player_name` hold that player, on the
+unresolved summary row too, and player searches find the rows. Redstone-lit TNT,
+beds, and creepers have no player source, so both columns stay empty.
+
 Both event types are audit-only and have `quantity=NONE`. The hook never creates
 an actor from nearby players, never creates item observations, never traverses
 inventories, and never performs database work. Rows are submitted to the
@@ -63,7 +72,7 @@ ID and total rejection count.
 The cross-loader GameTest fixture is
 `ExplosionWorldEventConformanceFixture`. It checks one destructive explosion,
 one no-block-effect explosion, before/after state, stable row and cause event
-IDs, actor absence, bounded audit semantics, and no false event for an unchanged
+IDs, the named source player, bounded audit semantics, and no false event for an unchanged
 target. The partial-coverage GameTest constructs one loaded
 and one distant, unloaded candidate to exercise the unresolved writer; it does
 not claim that a native explosion under normal conditions produced an
@@ -72,6 +81,8 @@ change and verifies its confirmed delta and unresolved summary share one cause
 ID. The over-cap fixture verifies that a synthetic
 4,097-entry candidate list is marked partial and retains its full count; it does
 not persist a native explosion with more than 4,096 candidates.
+`ExplosionActorConformanceFixture` checks that TNT and an end crystal set off by
+a player name that player, and that ownerless TNT and a creeper name nobody.
 
 ## Implemented: piston block changes
 

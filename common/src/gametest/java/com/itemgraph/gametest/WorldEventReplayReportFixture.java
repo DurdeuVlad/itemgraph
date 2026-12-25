@@ -114,7 +114,8 @@ public final class WorldEventReplayReportFixture {
         report.addProperty("loader", loader);
         report.addProperty("scenario", scenario);
         report.add("invariants", invariants(audit));
-        report.add("events", readEvents(watermark, cutoffWatermark, allowedTypes, origin));
+        report.add("events", readEvents(watermark, cutoffWatermark, allowedTypes, origin,
+                "explosion".equals(scenario)));
         return report;
     }
 
@@ -152,7 +153,7 @@ public final class WorldEventReplayReportFixture {
     }
 
     private static JsonArray readEvents(long watermark, long cutoffWatermark, Set<String> allowedTypes,
-                                        BlockPos origin) {
+                                        BlockPos origin, boolean namesPlayer) {
         JsonArray events = new JsonArray();
         Map<String, String> causes = new HashMap<>();
         String placeholders = String.join(",", java.util.Collections.nCopies(allowedTypes.size(), "?"));
@@ -180,8 +181,8 @@ public final class WorldEventReplayReportFixture {
                             "world-event replay crossed scenario boundaries with " + eventType);
                     require(AuditEventQueryService.EVENT_TYPES.contains(eventType),
                             "world-event type is not selectable through audit lookup: " + eventType);
-                    require(rows.getString("player_uuid") == null,
-                            "world-event replay must not attribute a player actor");
+                    require(namesPlayer == (rows.getString("player_uuid") != null),
+                            "world-event replay must name a player only for the player-sourced explosion");
                     require(EventTaxonomy.QuantitySemantics.NONE == definition.quantity(),
                             "world-event taxonomy must not account item quantity");
                     JsonObject payload = JsonParser.parseString(rows.getString("detail")).getAsJsonObject();
