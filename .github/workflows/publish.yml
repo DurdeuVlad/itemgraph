@@ -1,9 +1,11 @@
-name: Build & Publish Release
+name: Build & Publish Release (1.20.1)
+
+# Tags of this line end in -mc1.20.1, such as v1.0.2-mc1.20.1. The plain v* tags belong to main.
 
 on:
   push:
     tags:
-      - 'v*'
+      - 'v*-mc1.20.1'
 
 concurrency:
   group: release-${{ github.ref }}
@@ -19,11 +21,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up JDK 21
+      - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: '17'
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -39,10 +41,11 @@ jobs:
         run: |
           TAG_NAME="${GITHUB_REF#refs/tags/}"
           VERSION="${TAG_NAME#v}"
+          VERSION="${VERSION%-mc1.20.1}"
           PROJECT_VERSION="$(awk -F= '$1 == "mod_version" {print $2; exit}' gradle.properties | tr -d '\r')"
 
           if [[ -z "${VERSION}" || "${VERSION}" == "${TAG_NAME}" ]]; then
-            echo "Tag must use the v<version> format; received: ${TAG_NAME}" >&2
+            echo "Tag must use the v<version>-mc1.20.1 format; received: ${TAG_NAME}" >&2
             exit 1
           fi
 
@@ -56,25 +59,29 @@ jobs:
             *beta*|*rc*) VERSION_TYPE=beta ;;
             *) VERSION_TYPE=release ;;
           esac
-          if [[ "${VERSION_TYPE}" == "release" ]]; then
-            GITHUB_VERSION_TYPE=release
-          else
-            GITHUB_VERSION_TYPE=prerelease
-          fi
 
           echo "tag_name=${TAG_NAME}" >> "${GITHUB_OUTPUT}"
           echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
           echo "version_type=${VERSION_TYPE}" >> "${GITHUB_OUTPUT}"
-          echo "github_version_type=${GITHUB_VERSION_TYPE}" >> "${GITHUB_OUTPUT}"
+
+      - name: Download the Minecraft tool chain, again if a server is briefly down
+        run: .github/scripts/gradle-retry.sh :forge:testClasses :fabric:gametestClasses :fabric:testClasses
 
       - name: Test and build all loader artifacts
         run: ./gradlew clean build
 
+      - name: Start real servers with the built jars
+        run: |
+          JAR="build/libs/itemgraph-1.20.1-${{ steps.version_data.outputs.version }}"
+          .github/scripts/server-boot.sh forge 47.4.32 "${JAR}-forge.jar" none
+          .github/scripts/server-boot.sh fabric latest "${JAR}-fabric.jar" none
+
       - name: Extract release changelog
+        id: notes
         shell: bash
         run: |
           VERSION="${{ steps.version_data.outputs.version }}"
-          SECTION="## [${VERSION}]"
+          SECTION="## [${VERSION}+mc1.20.1]"
 
           awk -v section="${SECTION}" '
             {
@@ -93,136 +100,62 @@ jobs:
             exit 1
           fi
 
-      - name: Check Modrinth project availability
-        id: modrinth_gate
-        shell: bash
-        env:
-          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
-        run: |
-          set -euo pipefail
-
-          if [[ -z "${MODRINTH_TOKEN}" ]]; then
-            echo "enabled=false" >> "${GITHUB_OUTPUT}"
-            echo "status=missing-token" >> "${GITHUB_OUTPUT}"
-            echo "Modrinth publication disabled: MODRINTH_TOKEN is not configured."
-            exit 0
-          fi
-
-          project_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
-            --header "Authorization: ${MODRINTH_TOKEN}" \
-            "https://api.modrinth.com/v2/project/itemgraph" 2>/dev/null || true)"
-          versions_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
-            --header "Authorization: ${MODRINTH_TOKEN}" \
-            "https://api.modrinth.com/v2/project/itemgraph/version" 2>/dev/null || true)"
-
-          echo "status=project:${project_status},versions:${versions_status}" >> "${GITHUB_OUTPUT}"
-          if [[ "${project_status}" =~ ^2[0-9][0-9]$ && "${versions_status}" =~ ^2[0-9][0-9]$ ]]; then
-            echo "enabled=true" >> "${GITHUB_OUTPUT}"
-            echo "Modrinth publication enabled: project and versions APIs returned successful responses."
-          else
-            echo "enabled=false" >> "${GITHUB_OUTPUT}"
-            echo "Modrinth publication disabled: project=${project_status}, versions=${versions_status}."
-          fi
-
-      - name: Publish all jars to GitHub Releases
+      - name: Publish both jars to GitHub Releases
         id: publish_github
-        uses: Kir-Antipov/mc-publish@v3.3
+        uses: softprops/action-gh-release@v2
         with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          github-tag: ${{ steps.version_data.outputs.tag_name }}
-          github-files: |
-            build/libs/itemgraph-${{ steps.version_data.outputs.version }}-fabric.jar
-            build/libs/itemgraph-${{ steps.version_data.outputs.version }}-neoforge.jar
-          github-name: ItemGraph ${{ steps.version_data.outputs.version }} (Fabric and NeoForge 1.21.1)
-          github-version: ${{ steps.version_data.outputs.version }}
-          github-version-type: ${{ steps.version_data.outputs.github_version_type }}
-          github-changelog-file: release-notes.md
+          files: |
+            build/libs/itemgraph-1.20.1-${{ steps.version_data.outputs.version }}-fabric.jar
+            build/libs/itemgraph-1.20.1-${{ steps.version_data.outputs.version }}-forge.jar
+          fail_on_unmatched_files: true
+          name: ItemGraph ${{ steps.version_data.outputs.version }} for Minecraft 1.20.1 (Fabric and Forge)
+          prerelease: ${{ steps.version_data.outputs.version_type != 'release' }}
+          # The newest 1.21.1 release stays the one GitHub shows first.
+          make_latest: false
+          body_path: release-notes.md
 
-      - name: Publish Fabric standard build
+      - name: Publish the Fabric file to CurseForge
         id: publish_fabric
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.notes.outcome == 'success' }}
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ secrets.CURSEFORGE_PROJECT_ID }}
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-          curseforge-files: build/libs/itemgraph-${{ steps.version_data.outputs.version }}-fabric.jar
-          curseforge-name: ItemGraph ${{ steps.version_data.outputs.version }} (Fabric 1.21.1)
-          curseforge-version: ${{ steps.version_data.outputs.version }}
+          curseforge-files: build/libs/itemgraph-1.20.1-${{ steps.version_data.outputs.version }}-fabric.jar
+          curseforge-name: ItemGraph ${{ steps.version_data.outputs.version }} (Fabric 1.20.1)
+          curseforge-version: ${{ steps.version_data.outputs.version }}+mc1.20.1
           version-type: ${{ steps.version_data.outputs.version_type }}
           changelog-file: release-notes.md
           game-versions: |
-            1.21.1
+            1.20.1
           loaders: |
             fabric
           environment: dedicated-server
           java: |
-            21
+            17
           dependencies: |
             grieflogger(optional){modrinth:grieflogger}{curseforge:435029}
 
-      - name: Publish Fabric standard build to Modrinth
-        id: publish_fabric_modrinth
-        if: ${{ !cancelled() && steps.modrinth_gate.outputs.enabled == 'true' }}
-        uses: Kir-Antipov/mc-publish@v3.3
-        with:
-          modrinth-id: itemgraph
-          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
-          modrinth-files: build/libs/itemgraph-${{ steps.version_data.outputs.version }}-fabric.jar
-          modrinth-name: ItemGraph ${{ steps.version_data.outputs.version }} (Fabric 1.21.1)
-          modrinth-version: '${{ steps.version_data.outputs.version }}+fabric'
-          version-type: ${{ steps.version_data.outputs.version_type }}
-          changelog-file: release-notes.md
-          game-versions: |
-            1.21.1
-          loaders: |
-            fabric
-          environment: dedicated-server
-          java: |
-            21
-          dependencies: |
-            grieflogger(optional){modrinth:grieflogger}{curseforge:435029}
-
-      - name: Publish NeoForge standard build
-        id: publish_neoforge
-        if: ${{ !cancelled() }}
+      - name: Publish the Forge file to CurseForge
+        id: publish_forge
+        if: ${{ !cancelled() && steps.notes.outcome == 'success' }}
         uses: Kir-Antipov/mc-publish@v3.3
         with:
           curseforge-id: ${{ secrets.CURSEFORGE_PROJECT_ID }}
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-          curseforge-files: build/libs/itemgraph-${{ steps.version_data.outputs.version }}-neoforge.jar
-          curseforge-name: ItemGraph ${{ steps.version_data.outputs.version }} (NeoForge 1.21.1)
-          curseforge-version: ${{ steps.version_data.outputs.version }}
+          curseforge-files: build/libs/itemgraph-1.20.1-${{ steps.version_data.outputs.version }}-forge.jar
+          curseforge-name: ItemGraph ${{ steps.version_data.outputs.version }} (Forge 1.20.1)
+          curseforge-version: ${{ steps.version_data.outputs.version }}+mc1.20.1
           version-type: ${{ steps.version_data.outputs.version_type }}
           changelog-file: release-notes.md
           game-versions: |
-            1.21.1
+            1.20.1
           loaders: |
+            forge
             neoforge
           environment: dedicated-server
           java: |
-            21
-          dependencies: |
-            grieflogger(optional){modrinth:grieflogger}{curseforge:435029}
-
-      - name: Publish NeoForge standard build to Modrinth
-        id: publish_neoforge_modrinth
-        if: ${{ !cancelled() && steps.modrinth_gate.outputs.enabled == 'true' }}
-        uses: Kir-Antipov/mc-publish@v3.3
-        with:
-          modrinth-id: itemgraph
-          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
-          modrinth-files: build/libs/itemgraph-${{ steps.version_data.outputs.version }}-neoforge.jar
-          modrinth-name: ItemGraph ${{ steps.version_data.outputs.version }} (NeoForge 1.21.1)
-          modrinth-version: '${{ steps.version_data.outputs.version }}+neoforge'
-          version-type: ${{ steps.version_data.outputs.version_type }}
-          changelog-file: release-notes.md
-          game-versions: |
-            1.21.1
-          loaders: |
-            neoforge
-          environment: dedicated-server
-          java: |
-            21
+            17
           dependencies: |
             grieflogger(optional){modrinth:grieflogger}{curseforge:435029}
 
@@ -230,20 +163,14 @@ jobs:
         if: ${{ always() }}
         shell: bash
         env:
-          GITHUB_URL: ${{ steps.publish_github.outputs.github-url }}
-          MODRINTH_STATUS: ${{ steps.modrinth_gate.outputs.status }}
+          GITHUB_URL: ${{ steps.publish_github.outputs.url }}
           FABRIC_CURSEFORGE_URL: ${{ steps.publish_fabric.outputs.curseforge-url }}
-          FABRIC_MODRINTH_URL: ${{ steps.publish_fabric_modrinth.outputs.modrinth-url }}
-          NEOFORGE_CURSEFORGE_URL: ${{ steps.publish_neoforge.outputs.curseforge-url }}
-          NEOFORGE_MODRINTH_URL: ${{ steps.publish_neoforge_modrinth.outputs.modrinth-url }}
+          FORGE_CURSEFORGE_URL: ${{ steps.publish_forge.outputs.curseforge-url }}
         run: |
           {
             echo "## Publication results"
             echo
             echo "- GitHub: ${GITHUB_URL:-not published}"
-            echo "- Modrinth gate: ${MODRINTH_STATUS:-not evaluated}"
             echo "- CurseForge Fabric: ${FABRIC_CURSEFORGE_URL:-not published}"
-            echo "- Modrinth Fabric: ${FABRIC_MODRINTH_URL:-not published}"
-            echo "- CurseForge NeoForge: ${NEOFORGE_CURSEFORGE_URL:-not published}"
-            echo "- Modrinth NeoForge: ${NEOFORGE_MODRINTH_URL:-not published}"
+            echo "- CurseForge Forge: ${FORGE_CURSEFORGE_URL:-not published}"
           } >> "${GITHUB_STEP_SUMMARY}"

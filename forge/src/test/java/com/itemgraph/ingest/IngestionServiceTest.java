@@ -246,6 +246,30 @@ class IngestionServiceTest {
     }
 
     @Test
+    void historyImportWaitsUntilGriefLoggerHasCreatedItsTables() throws Exception {
+        java.nio.file.Path firstStart = griefLoggerDbPath.resolveSibling("first-start.db");
+        java.nio.file.Files.createFile(firstStart);
+        IngestionService service = new IngestionService(new GriefLoggerAdapter(firstStart), dbManager);
+        try {
+            service.start();
+            assertTrue(service.requestHistoricalImportAsync());
+            long deadline = System.nanoTime() + java.time.Duration.ofSeconds(10).toNanos();
+            while (!service.requestHistoricalImportAsync() && System.nanoTime() < deadline) {
+                Thread.sleep(10);
+            }
+            assertNull(service.getLastHistoricalImport());
+
+            java.nio.file.Files.copy(griefLoggerDbPath, firstStart,
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            assertTrue(service.runIngestion().success());
+            assertNotNull(service.getLastHistoricalImport());
+            assertEquals("COMPLETE", service.getLastHistoricalImport().status());
+        } finally {
+            service.stop();
+        }
+    }
+
+    @Test
     void testDeduplicationWhenCheckpointRewound() throws Exception {
         ingestionService.runIngestion();
         assertEquals(1, ingestionService.getTotalObservationsCount());
