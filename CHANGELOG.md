@@ -6,6 +6,19 @@ Versions follow `MAJOR.MINOR.PATCH`. Before 1.0.0, minor versions could change b
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-25
+
+### Fixed
+
+- Fabric records the blocks that survival players place. It recorded block placement only for players
+  in creative mode; survival placements were missing unless GriefLogger ran beside it.
+- Fabric records a placement with the block's real place and type, as on NeoForge: a torch on a
+  wall is a `wall_torch`, and each scaffolding is recorded where it lands. In creative mode these
+  were missing as well.
+
+Placements that older versions missed cannot be added afterwards. What GriefLogger logged about them
+stays in the lookup.
+
 ## [1.0.4] - 2026-12-25
 
 ### Fixed
