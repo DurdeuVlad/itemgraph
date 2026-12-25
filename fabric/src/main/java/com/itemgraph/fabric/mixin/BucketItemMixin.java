@@ -11,6 +11,7 @@ import net.minecraft.world.level.block.BucketPickup;
 import net.minecraft.world.level.block.state.BlockState;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -21,19 +22,19 @@ public abstract class BucketItemMixin {
             method = "use",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/world/level/block/BucketPickup;pickupBlock(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/world/item/ItemStack;"
+                    target = "Lnet/minecraft/world/level/block/BucketPickup;pickupBlock(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/world/item/ItemStack;"
             ),
             require = 1
     )
-    private ItemStack itemgraph$recordBucketPickup(BucketPickup pickup, Player player,
+    private ItemStack itemgraph$recordBucketPickup(BucketPickup pickup,
                                                     LevelAccessor level, BlockPos pos,
                                                     BlockState sourceState,
-                                                    Operation<ItemStack> original) {
-        ItemStack result = original.call(pickup, player, level, pos, sourceState);
+                                                    Operation<ItemStack> original,
+                                                    @Local(argsOnly = true) Player player) {
+        ItemStack result = original.call(pickup, level, pos, sourceState);
         if (player instanceof ServerPlayer serverPlayer
                 && level instanceof net.minecraft.world.level.Level actualLevel) {
-            FabricNativeAuditEventListener.recordBucketPickup(
-                    serverPlayer, actualLevel, pos, sourceState, result);
+            FabricNativeAuditEventListener.recordBucketPickup(serverPlayer, actualLevel, pos, sourceState, result);
         }
         return result;
     }

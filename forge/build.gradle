@@ -13,7 +13,8 @@ version = rootProject.mod_version
 group = rootProject.mod_group_id
 
 base {
-    archivesName = rootProject.mod_id
+    // The Minecraft version keeps this file apart from the 1.21.1 one with the same mod version.
+    archivesName = "${rootProject.mod_id}-${rootProject.minecraft_version}"
 }
 
 legacyForge {
@@ -76,6 +77,7 @@ mixin {
 }
 
 sourceSets.main.java.srcDir project(':common').file('src/gametest/java')
+sourceSets.main.resources.srcDir project(':common').file('src/gametest/resources')
 
 repositories {
     mavenLocal()
@@ -149,8 +151,7 @@ tasks.named('jar', Jar) {
     from project(':common').sourceSets.main.output
     from project(':core').sourceSets.main.output
     exclude 'com/itemgraph/gametest/**'
-    exclude 'data/itemgraph/structures/empty.nbt'
-    exclude 'data/itemgraph/item_modifiers/gametest_damage.json'
+    exclude 'data/itemgraph/**'
 }
 
 // The jar players install: the same classes in the names a real Forge server uses.

@@ -26,7 +26,7 @@
       "owner_issue": 25,
       "verification": [
         {
-          "path": "neoforge/src/test/java/com/itemgraph/command/ItemGraphCommandsHelpTest.java",
+          "path": "forge/src/test/java/com/itemgraph/command/ItemGraphCommandsHelpTest.java",
           "kind": "java_method",
           "symbol": "malformedLookupFiltersReturnExactFailuresOnBothRootsAndForms"
         }
@@ -56,12 +56,12 @@
       "owner_issue": 27,
       "verification": [
         {
-          "path": "neoforge/src/test/java/com/itemgraph/query/AuditEventQueryServiceTest.java",
+          "path": "forge/src/test/java/com/itemgraph/query/AuditEventQueryServiceTest.java",
           "kind": "java_method",
           "symbol": "migrationCreatesNativeAuditLedgerAndQueriesFilters"
         },
         {
-          "path": "neoforge/src/test/java/com/itemgraph/command/QueryDispatcherTest.java",
+          "path": "forge/src/test/java/com/itemgraph/command/QueryDispatcherTest.java",
           "kind": "java_method",
           "symbol": "testTextQueryRechecksPermissionBeforeDelivery"
         },

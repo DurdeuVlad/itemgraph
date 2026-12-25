@@ -15,7 +15,7 @@ TOP_LEVEL_FIELDS = {
     "grieflogger_runtime_state", "workload", "queue", "latency", "persistence",
     "components", "memory",
 }
-LOADERS = {"fabric", "neoforge"}
+LOADERS = {"fabric", "forge"}
 BACKENDS = {"sqlite", "mysql_mariadb", "unknown"}
 WORKLOAD_FIELDS = {
     "accepted_events", "batch_count", "batch_size", "persisted_counter_delta",
@@ -63,7 +63,7 @@ def validate_report(report: Any) -> dict[str, Any]:
     if type(value["schema_version"]) is not int or value["schema_version"] != 3:
         raise ReportError("schema_version must be integer 3")
     if value["loader"] not in LOADERS:
-        raise ReportError("loader must be fabric or neoforge")
+        raise ReportError("loader must be fabric or forge")
     if value["scenario"] not in {
         "queue_burst", "queue_flush_durability",
         "backend_mariadb_matrix", "backend_mysql_matrix", "backend_fabric_mariadb_matrix",
@@ -71,8 +71,8 @@ def validate_report(report: Any) -> dict[str, Any]:
         "idle_sqlite_baseline", "idle_worker_mariadb_baseline", "idle_worker_mysql_baseline",
     }:
         raise ReportError("scenario is not a supported queue benchmark")
-    if value["minecraft_version"] != "1.21.1":
-        raise ReportError("minecraft_version must be 1.21.1")
+    if value["minecraft_version"] != "1.20.1":
+        raise ReportError("minecraft_version must be 1.20.1")
     if value["backend"] not in BACKENDS:
         raise ReportError("backend is not a supported ItemGraph backend label")
     grief_logger_state = value["grieflogger_runtime_state"]
@@ -80,7 +80,7 @@ def validate_report(report: Any) -> dict[str, Any]:
         raise ReportError("grieflogger_runtime_state must be absent, present, or unavailable")
     if grief_logger_state == "present":
         raise ReportError("isolated performance reports must not run with GriefLogger installed")
-    no_loader_runtime = value["loader"] == "neoforge" and value["scenario"] in {
+    no_loader_runtime = value["loader"] == "forge" and value["scenario"] in {
         "backend_mariadb_matrix", "backend_mysql_matrix", "shutdown_saturation",
         "idle_worker_mariadb_baseline", "idle_worker_mysql_baseline",
     }
@@ -174,8 +174,8 @@ def validate_report(report: Any) -> dict[str, Any]:
         raise ReportError("heap usage exceeds the reported JVM heap maximum")
 
     if value["scenario"] == "queue_burst":
-        if value["loader"] != "neoforge" or accepted != 8_000 or value["backend"] != "sqlite":
-            raise ReportError("queue_burst must be the pinned NeoForge SQLite 8,000-event workload")
+        if value["loader"] != "forge" or accepted != 8_000 or value["backend"] != "sqlite":
+            raise ReportError("queue_burst must be the pinned Forge SQLite 8,000-event workload")
         if durable_rows != accepted:
             raise ReportError("queue_burst ledger must contain exactly its accepted events")
         if _integer(workload.get("max_server_thread_batch_ns"), "workload.max_server_thread_batch_ns") >= 50_000_000:
@@ -188,8 +188,8 @@ def validate_report(report: Any) -> dict[str, Any]:
         if _integer(workload.get("enqueue_total_ns"), "workload.enqueue_total_ns") >= 50_000_000:
             raise ReportError("Fabric queue submission exceeded the existing 50 ms server-thread budget")
     if value["scenario"] == "shutdown_saturation":
-        if value["loader"] != "neoforge" or value["backend"] != "sqlite" or accepted != 10_000:
-            raise ReportError("shutdown_saturation must be the pinned NeoForge SQLite bounded-queue workload")
+        if value["loader"] != "forge" or value["backend"] != "sqlite" or accepted != 10_000:
+            raise ReportError("shutdown_saturation must be the pinned Forge SQLite bounded-queue workload")
         if durable_rows != accepted or dropped != 1:
             raise ReportError("shutdown_saturation must persist all 10,000 accepted events and count one rejected event")
         if _integer(workload.get("attempted_events"), "workload.attempted_events") != accepted + 1:
@@ -240,7 +240,7 @@ def validate_report(report: Any) -> dict[str, Any]:
         is_fabric = value["scenario"].startswith("backend_fabric_")
         scenario_prefix = "backend_fabric_" if is_fabric else "backend_"
         expected_flavor = value["scenario"].removeprefix(scenario_prefix).removesuffix("_matrix")
-        expected_loader = "fabric" if is_fabric else "neoforge"
+        expected_loader = "fabric" if is_fabric else "forge"
         if value["loader"] != expected_loader or value["backend"] != "mysql_mariadb" or accepted != 512:
             raise ReportError("network backend matrix must be a 512-event workload on the pinned loader")
         if durable_rows != accepted:
@@ -348,20 +348,20 @@ def _validate_idle_report(value: dict[str, Any]) -> dict[str, Any]:
 
 def validate_directory(directory: Path) -> list[dict[str, Any]]:
     expected = {
-        "itemgraph-neoforge-queue_burst.json": ("neoforge", "queue_burst"),
+        "itemgraph-forge-queue_burst.json": ("forge", "queue_burst"),
         "itemgraph-fabric-queue_flush_durability.json": ("fabric", "queue_flush_durability"),
-        "itemgraph-neoforge-backend_mariadb_matrix.json": ("neoforge", "backend_mariadb_matrix"),
-        "itemgraph-neoforge-backend_mysql_matrix.json": ("neoforge", "backend_mysql_matrix"),
+        "itemgraph-forge-backend_mariadb_matrix.json": ("forge", "backend_mariadb_matrix"),
+        "itemgraph-forge-backend_mysql_matrix.json": ("forge", "backend_mysql_matrix"),
         "itemgraph-fabric-backend_fabric_mariadb_matrix.json": ("fabric", "backend_fabric_mariadb_matrix"),
         "itemgraph-fabric-backend_fabric_mysql_matrix.json": ("fabric", "backend_fabric_mysql_matrix"),
-        "itemgraph-neoforge-shutdown_saturation.json": ("neoforge", "shutdown_saturation"),
-        "itemgraph-neoforge-correlation_burst.json": ("neoforge", "correlation_burst"),
+        "itemgraph-forge-shutdown_saturation.json": ("forge", "shutdown_saturation"),
+        "itemgraph-forge-correlation_burst.json": ("forge", "correlation_burst"),
         "itemgraph-fabric-correlation_burst.json": ("fabric", "correlation_burst"),
-        "itemgraph-neoforge-idle_worker_mariadb_baseline.json": ("neoforge", "idle_worker_mariadb_baseline"),
-        "itemgraph-neoforge-idle_worker_mysql_baseline.json": ("neoforge", "idle_worker_mysql_baseline"),
+        "itemgraph-forge-idle_worker_mariadb_baseline.json": ("forge", "idle_worker_mariadb_baseline"),
+        "itemgraph-forge-idle_worker_mysql_baseline.json": ("forge", "idle_worker_mysql_baseline"),
         "itemgraph-fabric-idle_worker_mariadb_baseline.json": ("fabric", "idle_worker_mariadb_baseline"),
         "itemgraph-fabric-idle_worker_mysql_baseline.json": ("fabric", "idle_worker_mysql_baseline"),
-        "itemgraph-neoforge-idle_sqlite_baseline.json": ("neoforge", "idle_sqlite_baseline"),
+        "itemgraph-forge-idle_sqlite_baseline.json": ("forge", "idle_sqlite_baseline"),
         "itemgraph-fabric-idle_sqlite_baseline.json": ("fabric", "idle_sqlite_baseline"),
     }
     actual = {path.name for path in directory.glob("*.json")}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate and compare redacted Fabric/NeoForge world-event replay reports."""
+"""Validate and compare redacted Fabric/Forge world-event replay reports."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ SCENARIOS = {
     "environment": {"FLUID_BLOCK_CHANGE", "FIRE_BLOCK_CHANGE", "ENDERMAN_BLOCK_MOVE",
                     "FALLING_BLOCK_CHANGE", "WORLD_EFFECT_UNRESOLVED"},
 }
-LOADERS = {"fabric", "neoforge"}
+LOADERS = {"fabric", "forge"}
 EVIDENCE_CLASSES = {"OBSERVED", "INFERRED", "AMBIGUOUS", "UNRESOLVED"}
 RELIABILITIES = {"AUTHORITATIVE_GAME_RESULT", "GAME_CALLBACK_ATTEMPT", "DIRECT_STATE_DELTA",
                  "CORRELATED_EVIDENCE", "UNRESOLVED_CAUSE"}
@@ -160,7 +160,7 @@ def compare(input_dir: Path, output_dir: Path | None = None) -> int:
                 for report in pair
             ]
             if random_contracts[0] != random_contracts[1]:
-                raise ReportError("Fabric and NeoForge random environment evidence contracts differ")
+                raise ReportError("Fabric and Forge random environment evidence contracts differ")
             deterministic_events = [
                 Counter(json.dumps({key: value for key, value in event.items()
                                     if key not in {"sequence", "cause_ref"}},
@@ -169,9 +169,9 @@ def compare(input_dir: Path, output_dir: Path | None = None) -> int:
                 for report in pair
             ]
             if deterministic_events[0] != deterministic_events[1]:
-                raise ReportError("Fabric and NeoForge deterministic environment replay differs")
+                raise ReportError("Fabric and Forge deterministic environment replay differs")
         elif pair[0]["events"] != pair[1]["events"]:
-            raise ReportError(f"Fabric and NeoForge {scenario} replay evidence differs")
+            raise ReportError(f"Fabric and Forge {scenario} replay evidence differs")
     if output_dir is not None:
         output_dir.mkdir(parents=True, exist_ok=True)
         for (loader, scenario), report in normalized.items():
@@ -193,7 +193,7 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, json.JSONDecodeError, ReportError) as exc:
         print(f"world-event replay comparison failed: {exc}", file=sys.stderr)
         return 2
-    print(f"validated Fabric/NeoForge world-event replay and conservation reports ({count} total rows)")
+    print(f"validated Fabric/Forge world-event replay and conservation reports ({count} total rows)")
     return 0
 
 

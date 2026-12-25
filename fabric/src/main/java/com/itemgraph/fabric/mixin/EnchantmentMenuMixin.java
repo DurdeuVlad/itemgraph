@@ -17,8 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Fabric has no enchant-applied event; {@code clickMenuButton} is the
- * authoritative apply boundary — the same point NeoForge's
- * {@code PlayerEnchantItemEvent} wraps. HEAD snapshots the input item and
+ * authoritative apply boundary. HEAD snapshots the input item and
  * lapis; a successful return records the consumed inputs and enchanted output.
  */
 @Mixin(EnchantmentMenu.class)
@@ -26,24 +25,22 @@ public abstract class EnchantmentMenuMixin {
 
     @Unique private ItemStack itemgraph$preItem = ItemStack.EMPTY;
     @Unique private ItemStack itemgraph$preLapis = ItemStack.EMPTY;
-    @Unique private int itemgraph$clicked = -1;
+    @Unique private int itemgraph$preLevels;
 
     @Inject(method = "clickMenuButton", at = @At("HEAD"))
     private void itemgraph$enchantHead(Player player, int button, CallbackInfoReturnable<Boolean> cir) {
         var slots = ((EnchantmentMenuAccessor) this).itemgraph$getEnchantSlots();
         itemgraph$preItem = copyOrEmpty(slots.getItem(0));
         itemgraph$preLapis = copyOrEmpty(slots.getItem(1));
-        itemgraph$clicked = button;
+        itemgraph$preLevels = player == null ? 0 : player.experienceLevel;
     }
 
     @Inject(method = "clickMenuButton", at = @At("RETURN"))
     private void itemgraph$enchantReturn(Player player, int button, CallbackInfoReturnable<Boolean> cir) {
         ItemStack preItem = itemgraph$preItem;
         ItemStack preLapis = itemgraph$preLapis;
-        int clicked = itemgraph$clicked;
         itemgraph$preItem = ItemStack.EMPTY;
         itemgraph$preLapis = ItemStack.EMPTY;
-        itemgraph$clicked = -1;
         if (!cir.getReturnValue() || player == null || player.level().isClientSide()
                 || preItem.isEmpty()) {
             return;
@@ -62,21 +59,18 @@ public abstract class EnchantmentMenuMixin {
             inputs.add(new TransformationEvidence.ItemAmount(lapisCanonical, lapisConsumed));
         }
         JsonObject extra = new JsonObject();
-        int[] costs = ((EnchantmentMenu) (Object) this).costs;
-        if (clicked >= 0 && clicked < costs.length) {
-            extra.addProperty("levels_spent", costs[clicked]);
-        }
+        extra.addProperty("levels_spent", Math.max(0, itemgraph$preLevels - player.experienceLevel));
         JsonArray applied = new JsonArray();
-        var preEnchants = EnchantmentHelper.getEnchantmentsForCrafting(preItem);
-        for (var entry : EnchantmentHelper.getEnchantmentsForCrafting(postItem).entrySet()) {
-            int preLevel = preEnchants.getLevel(entry.getKey());
-            if (entry.getIntValue() <= preLevel) {
+        var preEnchants = EnchantmentHelper.getEnchantments(preItem);
+        for (var entry : EnchantmentHelper.getEnchantments(postItem).entrySet()) {
+            int preLevel = preEnchants.getOrDefault(entry.getKey(), 0);
+            if (entry.getValue() <= preLevel) {
                 continue;
             }
             var ench = new JsonObject();
-            ench.addProperty("id", entry.getKey().unwrapKey()
-                    .map(key -> key.location().toString()).orElse("unknown"));
-            ench.addProperty("level", entry.getIntValue());
+            var id = net.minecraft.core.registries.BuiltInRegistries.ENCHANTMENT.getKey(entry.getKey());
+            ench.addProperty("id", id != null ? id.toString() : "unknown");
+            ench.addProperty("level", entry.getValue());
             applied.add(ench);
         }
         if (applied.size() > 0) {

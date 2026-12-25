@@ -283,7 +283,7 @@ class FabricNativeAuditEventListenerTest {
                 Blocks.BREWING_STAND, Blocks.REPEATER, Blocks.HOPPER, Blocks.DROPPER,
                 Blocks.SHULKER_BOX, Blocks.BARREL, Blocks.GRINDSTONE, Blocks.STONE_BUTTON,
                 Blocks.LOOM, Blocks.CRAFTING_TABLE, Blocks.CARTOGRAPHY_TABLE, Blocks.ENCHANTING_TABLE,
-                Blocks.SMITHING_TABLE, Blocks.STONECUTTER, Blocks.CRAFTER, Blocks.VAULT,
+                Blocks.SMITHING_TABLE, Blocks.STONECUTTER,
                 Blocks.DAYLIGHT_DETECTOR, Blocks.OAK_SIGN, Blocks.LECTERN, Blocks.BEACON);
         for (Block block : pinnedTargets) {
             when(level.getBlockState(pos)).thenReturn(block.defaultBlockState());

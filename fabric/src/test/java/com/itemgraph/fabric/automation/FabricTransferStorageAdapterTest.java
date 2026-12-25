@@ -16,7 +16,6 @@ import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -197,7 +196,7 @@ class FabricTransferStorageAdapterTest {
 
     private static ItemVariant namedDiamond(String name) {
         ItemStack stack = new ItemStack(Items.DIAMOND);
-        stack.set(DataComponents.CUSTOM_NAME, Component.literal(name));
+        stack.setHoverName(Component.literal(name));
         return ItemVariant.of(stack);
     }
 

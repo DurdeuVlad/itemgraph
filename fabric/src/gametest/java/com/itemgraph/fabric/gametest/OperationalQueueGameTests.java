@@ -30,7 +30,7 @@ public final class OperationalQueueGameTests implements FabricGameTest {
         ServerTickEvents.END_SERVER_TICK.register(server -> END_TICK_CALLBACKS.incrementAndGet());
     }
 
-    @GameTest(template = "fabric-gametest-api-v1:empty", batch = "zzzzzz_itemgraph_idle_baseline",
+    @GameTest(template = "itemgraph:empty", batch = "zzzzzz_itemgraph_idle_baseline",
             timeoutTicks = 300_000)
     public void idleSqliteWorkerProducesNoEvidenceWork(GameTestHelper helper) {
         boolean griefLoggerInstalled = FabricLoader.getInstance().isModLoaded("grieflogger");
@@ -38,7 +38,7 @@ public final class OperationalQueueGameTests implements FabricGameTest {
         IdlePerformanceFixture.run(helper, "fabric", griefLoggerInstalled ? "present" : "absent");
     }
 
-    @GameTest(template = "fabric-gametest-api-v1:empty", batch = "zzzz_itemgraph_correlation_burst",
+    @GameTest(template = "itemgraph:empty", batch = "zzzz_itemgraph_correlation_burst",
             timeoutTicks = 300_000)
     public void correlationThroughputUsesPersistedQuantityEvidence(GameTestHelper helper) {
         boolean griefLoggerInstalled = FabricLoader.getInstance().isModLoaded("grieflogger");
@@ -47,7 +47,7 @@ public final class OperationalQueueGameTests implements FabricGameTest {
         CorrelationPerformanceFixture.run(helper, "fabric", griefLoggerInstalled ? "present" : "absent");
     }
 
-    @GameTest(template = "fabric-gametest-api-v1:empty", batch = "zz_itemgraph_queue_flush", timeoutTicks = 300_000)
+    @GameTest(template = "itemgraph:empty", batch = "zz_itemgraph_queue_flush", timeoutTicks = 300_000)
     public void endServerTickFlushPersistsAcceptedAuditEvents(GameTestHelper helper) {
         boolean griefLoggerInstalled = FabricLoader.getInstance().isModLoaded("grieflogger");
         helper.assertFalse(griefLoggerInstalled,

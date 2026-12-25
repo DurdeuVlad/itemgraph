@@ -66,10 +66,10 @@ class FabricItemGraphCommandsParityTest {
         RootCommandNode<SharedSuggestionProvider> commandTree = (RootCommandNode) dispatcher.getRoot();
         FriendlyByteBuf encoded = new FriendlyByteBuf(Unpooled.buffer());
         try {
-            ClientboundCommandsPacket.STREAM_CODEC.encode(encoded, new ClientboundCommandsPacket(commandTree));
+            new ClientboundCommandsPacket(commandTree).write(encoded);
             assertTrue(encoded.readableBytes() > 0, "the registered command tree must produce a network payload");
 
-            ClientboundCommandsPacket decoded = ClientboundCommandsPacket.STREAM_CODEC.decode(encoded);
+            ClientboundCommandsPacket decoded = new ClientboundCommandsPacket(encoded);
             RootCommandNode<SharedSuggestionProvider> received = decoded.getRoot(
                     CommandBuildContext.simple(RegistryAccess.EMPTY, FeatureFlags.DEFAULT_FLAGS));
             var itemgraph = received.getChild("itemgraph");

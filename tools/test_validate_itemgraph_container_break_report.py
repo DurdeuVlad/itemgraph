@@ -86,8 +86,8 @@ def fixture_report(loader: str = "fabric") -> dict:
 
 
 class ContainerBreakReportValidatorTest(unittest.TestCase):
-    def test_valid_fabric_and_neoforge_reports(self) -> None:
-        for loader in ("fabric", "neoforge"):
+    def test_valid_fabric_and_forge_reports(self) -> None:
+        for loader in ("fabric", "forge"):
             with self.subTest(loader=loader):
                 result = validate(fixture_report(loader), loader)
                 self.assertEqual(loader, result["loader"])

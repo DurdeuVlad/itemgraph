@@ -78,7 +78,7 @@ class WorldEventReportTests(unittest.TestCase):
                                 "FALLING_BLOCK_CHANGE", "WORLD_EFFECT_UNRESOLVED"],
             }
             for scenario, types in expected.items():
-                for loader in ("fabric", "neoforge"):
+                for loader in ("fabric", "forge"):
                     (source_dir / f"itemgraph-world-{loader}-{scenario}.json").write_text(
                         json.dumps(report(loader, scenario, types)), encoding="utf-8")
             count = world_reports.compare(source_dir, Path(output))
@@ -133,9 +133,9 @@ class WorldEventReportTests(unittest.TestCase):
                                 "FALLING_BLOCK_CHANGE", "WORLD_EFFECT_UNRESOLVED"],
             }
             for scenario, types in scenarios.items():
-                for loader in ("fabric", "neoforge"):
+                for loader in ("fabric", "forge"):
                     current = list(types)
-                    if scenario == "explosion" and loader == "neoforge":
+                    if scenario == "explosion" and loader == "forge":
                         current.reverse()
                     (directory / f"itemgraph-world-{loader}-{scenario}.json").write_text(
                         json.dumps(report(loader, scenario, current)), encoding="utf-8")
@@ -152,10 +152,10 @@ class WorldEventReportTests(unittest.TestCase):
                                 "FALLING_BLOCK_CHANGE", "WORLD_EFFECT_UNRESOLVED"],
             }
             for scenario, types in scenarios.items():
-                for loader in ("fabric", "neoforge"):
+                for loader in ("fabric", "forge"):
                     (directory / f"itemgraph-world-{loader}-{scenario}.json").write_text(
                         json.dumps(report(loader, scenario, types)), encoding="utf-8")
-            neo_path = directory / "itemgraph-world-neoforge-environment.json"
+            neo_path = directory / "itemgraph-world-forge-environment.json"
             neo = json.loads(neo_path.read_text(encoding="utf-8"))
             extra = event(len(neo["events"]), "FIRE_BLOCK_CHANGE")
             extra["position"] = {"x": 99, "y": 5, "z": -12}
@@ -173,10 +173,10 @@ class WorldEventReportTests(unittest.TestCase):
                                 "FALLING_BLOCK_CHANGE", "WORLD_EFFECT_UNRESOLVED"],
             }
             for scenario, types in scenarios.items():
-                for loader in ("fabric", "neoforge"):
+                for loader in ("fabric", "forge"):
                     (directory / f"itemgraph-world-{loader}-{scenario}.json").write_text(
                         json.dumps(report(loader, scenario, types)), encoding="utf-8")
-            neo_path = directory / "itemgraph-world-neoforge-environment.json"
+            neo_path = directory / "itemgraph-world-forge-environment.json"
             neo = json.loads(neo_path.read_text(encoding="utf-8"))
             fluid = next(item for item in neo["events"] if item["event_type"] == "FLUID_BLOCK_CHANGE")
             fluid["position"] = {"x": 77, "y": 1, "z": -3}

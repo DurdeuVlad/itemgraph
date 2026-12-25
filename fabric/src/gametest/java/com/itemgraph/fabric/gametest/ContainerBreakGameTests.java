@@ -1,5 +1,6 @@
 package com.itemgraph.fabric.gametest;
 
+import com.itemgraph.gametest.GameTestValues;
 import com.itemgraph.gametest.ContainerBreakConformanceFixture;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
@@ -19,10 +20,10 @@ public final class ContainerBreakGameTests implements FabricGameTest {
         });
     }
 
-    @GameTest(template = "fabric-gametest-api-v1:empty", batch = "itemgraph_container_break",
+    @GameTest(template = "itemgraph:empty", batch = "itemgraph_container_break",
             timeoutTicks = 1_000)
     public void successfulPlayerBreakPersistsExactContainerContents(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = GameTestValues.mockServerPlayerInLevel(helper);
         ContainerBreakConformanceFixture.run(helper, player, "fabric",
                 ContainerBreakGameTests::attemptCanceledBreak);
     }

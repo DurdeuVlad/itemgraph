@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify NeoForge rejects invalid ItemGraph server config before DB startup."""
+"""Verify Forge rejects invalid ItemGraph server config before DB startup."""
 
 from __future__ import annotations
 
@@ -34,32 +34,17 @@ def toml_value(text: str, key: str) -> str | None:
 
 
 def run_probe(name: str, key: str, toml: str, expected_error: str) -> bool:
-    run_dir = Path(tempfile.mkdtemp(prefix=f"itemgraph-invalid-neoforge-{name}-"))
-    config_dir = run_dir / "config"
+    run_dir = Path(tempfile.mkdtemp(prefix=f"itemgraph-invalid-forge-{name}-"))
+    # Forge 1.20.1 copies missing server configs from defaultconfigs into the new world.
+    config_dir = run_dir / "defaultconfigs"
     config_dir.mkdir()
 
     # This is a fresh isolated GameTest directory. It contains no player data
     # or existing ItemGraph database; the generated files are left for inspection.
     (config_dir / "itemgraph-server.toml").write_text(toml, encoding="utf-8")
-    init_script = run_dir / "itemgraph-invalid-config.init.gradle"
-    init_script.write_text(
-        """gradle.projectsEvaluated {
-    def project = gradle.rootProject.project(':neoforge')
-    def runDirectory = System.getenv('ITEMGRAPH_INVALID_CONFIG_RUN_DIR')
-    if (runDirectory == null) {
-        throw new GradleException('Missing ITEMGRAPH_INVALID_CONFIG_RUN_DIR')
-    }
-    project.extensions.getByName('neoForge').runs.getByName('gameTestServer')
-        .gameDirectory.set(new File(runDirectory))
-}
-""",
-        encoding="utf-8",
-    )
-
-    env = os.environ.copy()
-    env["ITEMGRAPH_INVALID_CONFIG_RUN_DIR"] = str(run_dir)
     wrapper = ROOT / ("gradlew.bat" if os.name == "nt" else "gradlew")
-    command = [str(wrapper), ":neoforge:runGameTestServer", "--init-script", str(init_script), "--no-daemon"]
+    command = [str(wrapper), ":forge:runGameTestServer", "--no-daemon",
+               f"-PitemgraphGameTestDirectory={run_dir}"]
     if os.name == "nt":
         command.insert(0, "cmd.exe")
         command.insert(1, "/d")
@@ -69,7 +54,6 @@ def run_probe(name: str, key: str, toml: str, expected_error: str) -> bool:
         result = subprocess.run(
             command,
             cwd=ROOT,
-            env=env,
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -78,7 +62,7 @@ def run_probe(name: str, key: str, toml: str, expected_error: str) -> bool:
             check=False,
         )
     except subprocess.TimeoutExpired as failure:
-        print(f"NeoForge invalid-config startup check timed out; run directory: {run_dir}", file=sys.stderr)
+        print(f"Forge invalid-config startup check timed out; run directory: {run_dir}", file=sys.stderr)
         if failure.stdout:
             print(str(failure.stdout)[-12_000:], file=sys.stderr)
         if failure.stderr:
@@ -92,18 +76,18 @@ def run_probe(name: str, key: str, toml: str, expected_error: str) -> bool:
         "database startup was not reached": "ItemGraph database initialized successfully" not in output,
         "invalid backend credentials were not logged": "backend-secret" not in output,
         "invalid TOML value was not rewritten": toml_value(
-            (config_dir / "itemgraph-server.toml").read_text(encoding="utf-8"), key
+            (run_dir / "world" / "serverconfig" / "itemgraph-server.toml").read_text(encoding="utf-8"), key
         ) == toml_value(toml, key),
     }
     failed = [label for label, passed in checks.items() if not passed]
 
     if failed:
-        print("NeoForge invalid-config startup check failed: " + ", ".join(failed), file=sys.stderr)
+        print("Forge invalid-config startup check failed: " + ", ".join(failed), file=sys.stderr)
         print(f"Isolated run directory: {run_dir}", file=sys.stderr)
         print(output[-12_000:], file=sys.stderr)
         return False
 
-    print(f"NeoForge rejected {name} before database startup: {expected_error}")
+    print(f"Forge rejected {name} before database startup: {expected_error}")
     print(f"Gradle process exit code: {result.returncode}; BUILD FAILED and the validation error are required above.")
     print(f"Isolated run directory retained for inspection: {run_dir}")
     return True
@@ -113,7 +97,7 @@ def main() -> int:
     failed = [name for name, key, toml, expected_error in PROBES
               if not run_probe(name, key, toml, expected_error)]
     if failed:
-        print("NeoForge invalid-config startup probes failed: " + ", ".join(failed), file=sys.stderr)
+        print("Forge invalid-config startup probes failed: " + ", ".join(failed), file=sys.stderr)
         return 1
     return 0
 

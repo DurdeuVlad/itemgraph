@@ -1,5 +1,5 @@
 modLoader="javafml"
-loaderVersion="[1,)"
+loaderVersion="[47,)"
 license="MIT"
 
 [[mods]]
@@ -10,22 +10,22 @@ authors="ItemGraph"
 description='''Compiles against the built ItemGraph PREVIEW_3 Java API and submits one stable, directly observed fixture event.'''
 
 [[dependencies.itemgraph_api_consumer]]
-    modId="neoforge"
-    type="required"
-    versionRange="[21.1.0,)"
+    modId="forge"
+    mandatory=true
+    versionRange="[47.1.10,)"
     ordering="NONE"
     side="BOTH"
 
 [[dependencies.itemgraph_api_consumer]]
     modId="minecraft"
-    type="required"
-    versionRange="[1.21,1.22)"
+    mandatory=true
+    versionRange="[1.20.1,1.20.2)"
     ordering="NONE"
     side="BOTH"
 
 [[dependencies.itemgraph_api_consumer]]
     modId="itemgraph"
-    type="required"
+    mandatory=true
     versionRange="[${itemgraph_mod_version}]"
     ordering="AFTER"
     side="SERVER"

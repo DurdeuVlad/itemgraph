@@ -54,7 +54,7 @@ public final class ItemGraphFabric implements ModInitializer {
         ServerLifecycleEvents.SERVER_STOPPED.register(this::onServerStopped);
         ServerTickEvents.END_SERVER_TICK.register(server -> InternalObservationService.getInstance().onServerTick());
         FabricNativeAuditEventListener.register();
-        LOGGER.info("ItemGraph Fabric adapter initialized for Minecraft 1.21.1");
+        LOGGER.info("ItemGraph Fabric adapter initialized for Minecraft 1.20.1");
     }
 
     private void onServerStarting(MinecraftServer server) {

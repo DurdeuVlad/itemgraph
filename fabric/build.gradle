@@ -3,7 +3,8 @@ plugins {
 }
 
 base {
-    archivesName = rootProject.mod_id
+    // The Minecraft version keeps this file apart from the 1.21.1 one with the same mod version.
+    archivesName = "${rootProject.mod_id}-${rootProject.minecraft_version}"
 }
 
 dependencies {
@@ -69,6 +70,9 @@ fabricApi {
     }
 }
 
+// Shared with the Forge tests: a template large enough that neighbouring tests do not overlap.
+sourceSets.gametest.resources.srcDir project(':common').file('src/gametest/resources')
+
 tasks.named('compileGametestJava') {
     source project(':common').fileTree('src/gametest/java')
 }
@@ -126,7 +130,7 @@ tasks.register('verifyFabricJar') {
 
     doLast {
         def artifact = tasks.named('remapJar').get().archiveFile.get().asFile
-        def expectedName = "${rootProject.mod_id}-${rootProject.mod_version}-fabric.jar"
+        def expectedName = "${rootProject.mod_id}-${rootProject.minecraft_version}-${rootProject.mod_version}-fabric.jar"
         if (artifact.name != expectedName) {
             throw new GradleException("Expected Fabric jar ${expectedName}; got ${artifact.name}")
         }
@@ -142,7 +146,7 @@ tasks.register('verifyFabricJar') {
             def nestedMariaDb = names.any { it.startsWith('META-INF/jars/mariadb-java-client-') }
             if (!names.contains('fabric.mod.json')
                     || !names.contains('itemgraph.mixins.json')
-                    || names.contains('META-INF/neoforge.mods.toml')
+                    || names.contains('META-INF/mods.toml')
                     || !names.contains('com/itemgraph/fabric/ItemGraphFabric.class')
                     || !names.contains('com/itemgraph/fabric/mixin/ProjectileMixin.class')
                     || !names.contains('com/itemgraph/fabric/mixin/CommandsMixin.class')
@@ -156,6 +160,8 @@ tasks.register('verifyFabricJar') {
                     || !names.contains('com/itemgraph/fabric/mixin/HopperBlockEntityMixin.class')
                     || !names.contains('com/itemgraph/fabric/mixin/ResultSlotMixin.class')
                     || !names.contains('com/itemgraph/fabric/mixin/FurnaceResultSlotMixin.class')
+                    || !names.contains('com/itemgraph/fabric/mixin/ShiftClickedResultMixin.class')
+                    || !names.contains('com/itemgraph/fabric/mixin/LootDataManagerMixin.class')
                     || !names.contains('com/itemgraph/fabric/mixin/AnvilMenuMixin.class')
                     || !names.contains('com/itemgraph/fabric/mixin/ItemCombinerMenuAccessor.class')
                     || !names.contains('com/itemgraph/query/TraceQueryService.class')

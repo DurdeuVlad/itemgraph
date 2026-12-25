@@ -11,6 +11,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.EnchantmentMenu;
 import net.minecraft.world.inventory.GrindstoneMenu;
 import net.minecraft.world.inventory.SmithingMenu;
@@ -21,7 +22,9 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.FurnaceBlockEntity;
 
+import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,7 +33,8 @@ import java.util.Map;
 /**
  * Uses an enchanting table, a grindstone, a smithing table and an anvil through their real menus,
  * taking results with a normal click and with a shift-click. Each use must store one
- * transformation with exactly the items the station consumed and produced.
+ * transformation with exactly the items the station consumed and produced. Crafted and smelted
+ * results store the amount taken.
  */
 public final class WorkstationConformanceFixture {
     private static final int LEVELS = 50;
@@ -78,6 +82,29 @@ public final class WorkstationConformanceFixture {
         helper.assertTrue(anvil.getSlot(0).getItem().isEmpty(), "the anvil must consume its input");
         close(player);
 
+        long auditWatermark = BucketPickupConformanceFixture.auditWatermark();
+        BlockPos craftingPos = place(helper, new BlockPos(15, 1, 3), Blocks.CRAFTING_TABLE);
+        CraftingMenu crafting = open(player, new CraftingMenu(
+                105, player.getInventory(), ContainerLevelAccess.create(helper.getLevel(), craftingPos)));
+        for (ClickType click : List.of(ClickType.PICKUP, ClickType.QUICK_MOVE)) {
+            crafting.getSlot(1).set(new ItemStack(Items.OAK_LOG));
+            crafting.clicked(0, 0, click, player);
+            helper.assertTrue(crafting.getSlot(1).getItem().isEmpty(), "the crafting table must consume its log");
+            crafting.setCarried(ItemStack.EMPTY);
+        }
+        close(player);
+
+        BlockPos furnacePos = place(helper, new BlockPos(17, 1, 3), Blocks.FURNACE);
+        FurnaceBlockEntity furnace = (FurnaceBlockEntity) helper.getLevel().getBlockEntity(furnacePos);
+        AbstractContainerMenu smelting = open(player, furnace.createMenu(106, player.getInventory(), player));
+        for (ClickType click : List.of(ClickType.PICKUP, ClickType.QUICK_MOVE)) {
+            furnace.setItem(2, new ItemStack(Items.IRON_INGOT, 3));
+            smelting.clicked(2, 0, click, player);
+            helper.assertTrue(furnace.getItem(2).isEmpty(), "the player must take the smelted ingots");
+            smelting.setCarried(ItemStack.EMPTY);
+        }
+        close(player);
+
         String playerUuid = player.getUUID().toString();
         StoredEvidenceWait.awaitStored(() -> {
             JsonObject enchanted = onlyDetail(helper, watermark, playerUuid, "ENCHANTING", enchantingPos);
@@ -104,6 +131,11 @@ public final class WorkstationConformanceFixture {
 
             GameTestValues.assertValueEqual(helper, List.of("Renamed 'minecraft:golden_sword' -> 'Shift Blade'"),
                     details(watermark, playerUuid, "ANVIL_RENAME", null), "recorded anvil rename");
+
+            GameTestValues.assertValueEqual(helper, List.of("minecraft:oak_planks x4", "minecraft:oak_planks x4"),
+                    takenOutputs(auditWatermark, playerUuid, "CRAFT_OUTPUT_UNRESOLVED"), "recorded crafts");
+            GameTestValues.assertValueEqual(helper, List.of("minecraft:iron_ingot x3", "minecraft:iron_ingot x3"),
+                    takenOutputs(auditWatermark, playerUuid, "SMELT_OUTPUT_UNRESOLVED"), "recorded smelts");
         });
         helper.succeed();
     }
@@ -169,6 +201,30 @@ public final class WorkstationConformanceFixture {
             return stored;
         } catch (SQLException failure) {
             throw new IllegalStateException("Could not read " + type + " evidence", failure);
+        }
+    }
+
+    private static List<String> takenOutputs(long watermark, String playerUuid, String eventType) {
+        try (var connection = DatabaseManager.getInstance().openReadOnlyConnection();
+             var statement = connection.prepareStatement("""
+                     SELECT raw_data FROM ig_audit_events
+                     WHERE id > ? AND player_uuid = ? AND event_type = ? ORDER BY id
+                     """)) {
+            statement.setLong(1, watermark);
+            statement.setString(2, playerUuid);
+            statement.setString(3, eventType);
+            List<String> stored = new ArrayList<>();
+            try (var rows = statement.executeQuery()) {
+                while (rows.next()) {
+                    JsonObject output = JsonParser.parseString(
+                                    new String(rows.getBytes("raw_data"), StandardCharsets.UTF_8)).getAsJsonObject()
+                            .getAsJsonObject("observed_output");
+                    stored.add(output.get("item_id").getAsString() + " x" + output.get("quantity").getAsInt());
+                }
+            }
+            return stored;
+        } catch (SQLException failure) {
+            throw new IllegalStateException("Could not read " + eventType + " evidence", failure);
         }
     }
 

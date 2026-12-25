@@ -1,5 +1,6 @@
 package com.itemgraph.fabric.gametest;
 
+import com.itemgraph.gametest.GameTestValues;
 import com.itemgraph.db.DatabaseManager;
 import com.itemgraph.fabric.FabricNativeAuditEventListener;
 import com.itemgraph.gametest.EntityInteractionConformanceFixture;
@@ -14,7 +15,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
-import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
@@ -42,15 +42,15 @@ import net.minecraft.world.InteractionResult;
 import java.sql.SQLException;
 import java.util.Map;
 
-/** Fabric server GameTest exercises the same server packet and ledger boundary as NeoForge. */
+/** Fabric server GameTest exercises the same server packet and ledger boundary as Forge. */
 public final class EntityInteractionGameTests implements FabricGameTest {
-    @GameTest(template = "fabric-gametest-api-v1:empty", timeoutTicks = 6_000)
+    @GameTest(template = "itemgraph:empty", timeoutTicks = 6_000)
     public void serverInteractPacketPersistsEntityAttemptAndArmorStandOutcome(GameTestHelper helper) {
         long replayAuditWatermark = BucketPickupConformanceFixture.auditWatermark();
         long replayTransformationWatermark = ItemGraphReplayReportFixture.transformationWatermark();
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        ServerPlayer fluidPlayer = helper.makeMockServerPlayerInLevel();
-        ServerPlayer movementPlayer = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = GameTestValues.mockServerPlayerInLevel(helper);
+        ServerPlayer fluidPlayer = GameTestValues.mockServerPlayerInLevel(helper);
+        ServerPlayer movementPlayer = GameTestValues.mockServerPlayerInLevel(helper);
         FabricNativeAuditEventListener.recordChatMessage(player, "itemgraph_replay_chat");
         InternalObservationService observations = InternalObservationService.getInstance();
         long droppedBefore = observations.getTotalDropped();
@@ -104,7 +104,7 @@ public final class EntityInteractionGameTests implements FabricGameTest {
         snowball.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0F, 1.5F, 0.0F);
         helper.assertTrue(helper.getLevel().addFreshEntity(snowball),
                 "server rejected the player-owned snowball used by the projectile replay");
-        Arrow arrow = new Arrow(helper.getLevel(), player, new ItemStack(Items.ARROW), new ItemStack(Items.BOW));
+        Arrow arrow = new Arrow(helper.getLevel(), player);
         arrow.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0F, 2.5F, 0.0F);
         helper.assertTrue(helper.getLevel().addFreshEntity(arrow),
                 "server rejected the player-owned arrow used by the projectile replay");
@@ -139,13 +139,13 @@ public final class EntityInteractionGameTests implements FabricGameTest {
                 "armor stand interaction packet did not unequip the boots with an empty hand");
 
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-        helper.assertValueEqual(net.minecraft.world.InteractionResult.PASS,
+        GameTestValues.assertValueEqual(helper, net.minecraft.world.InteractionResult.PASS,
                 armorStand.interact(player, InteractionHand.MAIN_HAND),
                 "direct inherited Entity.interact call must return PASS for an ordinary armor stand");
 
         // An inspector's entity attack packet must not damage or pop the
         // inspected entity; the denial persists as ATTACK_ENTITY_DENIED.
-        ServerPlayer inspectorPlayer = helper.makeMockServerPlayerInLevel();
+        ServerPlayer inspectorPlayer = GameTestValues.mockServerPlayerInLevel(helper);
         inspectorPlayer.teleportTo(armorStandPos.getX() + 1.0, armorStandPos.getY(), armorStandPos.getZ() + 0.5);
         com.itemgraph.command.InspectionService.getInstance().setEnabled(inspectorPlayer.getUUID(), true);
         inspectorPlayer.connection.handleInteract(ServerboundInteractPacket.createAttackPacket(
@@ -229,12 +229,12 @@ public final class EntityInteractionGameTests implements FabricGameTest {
         craftMatrix.setItem(0, new ItemStack(Items.PAPER));
         FabricNativeAuditEventListener.onCrafted(player, craftMatrix, new ItemStack(Items.BOOK));
         FabricNativeAuditEventListener.onDisconnect(fluidPlayer);
-        player.connection.handleChatCommand(new ServerboundChatCommandPacket("say itemgraph_replay_command"));
+        player.connection.handleChatCommand(GameTestValues.commandPacket("say itemgraph_replay_command"));
 
         observations.stop();
         helper.assertTrue(observations.getQueueSize() == 0,
                 "ItemGraph queues must be empty after the worker stops and flushes");
-        helper.assertValueEqual(droppedBefore, observations.getTotalDropped(),
+        GameTestValues.assertValueEqual(helper, droppedBefore, observations.getTotalDropped(),
                 "the interactions must not lose evidence to a full or failed queue");
         // Fabric GameTests share one server lifecycle across batches. Restore the
         // process-wide service after proving stop-and-flush so later fixtures can
@@ -273,7 +273,7 @@ public final class EntityInteractionGameTests implements FabricGameTest {
                     Map.of("PLACE_BLOCK", placedBlock,
                             "INTERACT_BLOCK_ATTEMPT", interactionChest,
                             "KILL_ENTITY", killedCowPos));
-            helper.assertValueEqual(droppedBefore, observations.getTotalDropped(),
+            GameTestValues.assertValueEqual(helper, droppedBefore, observations.getTotalDropped(),
                     "the interactions must not lose evidence to a full or failed queue");
         });
     }
@@ -311,7 +311,7 @@ public final class EntityInteractionGameTests implements FabricGameTest {
             statement.setString(2, "%target_uuid=" + targetUuid + "%");
             try (var rows = statement.executeQuery()) {
                 helper.assertTrue(rows.next(), "cow packet did not persist an interaction attempt");
-                helper.assertValueEqual("INTERACT_ENTITY", rows.getString("event_type"),
+                GameTestValues.assertValueEqual(helper, "INTERACT_ENTITY", rows.getString("event_type"),
                         "unsupported entity interaction must remain an attempt");
                 String detail = rows.getString("detail");
                 helper.assertTrue(detail.contains("hand=main_hand"), "attempt must retain the hand used");
@@ -376,13 +376,13 @@ public final class EntityInteractionGameTests implements FabricGameTest {
                     }
                 }
             }
-            helper.assertValueEqual(2, attempts, "equip and unequip packets must each produce one attempt");
-            helper.assertValueEqual(1, bootsAttempts,
+            GameTestValues.assertValueEqual(helper, 2, attempts, "equip and unequip packets must each produce one attempt");
+            GameTestValues.assertValueEqual(helper, 1, bootsAttempts,
                     "equip attempt must retain the one diamond-boot stack held before interaction");
-            helper.assertValueEqual(1, emptyHandAttempts,
+            GameTestValues.assertValueEqual(helper, 1, emptyHandAttempts,
                     "unequip attempt must retain the empty hand state");
-            helper.assertValueEqual(2, completed, "equip and unequip must each produce one completion");
-            helper.assertValueEqual(1, unresolvedFallbacks,
+            GameTestValues.assertValueEqual(helper, 2, completed, "equip and unequip must each produce one completion");
+            GameTestValues.assertValueEqual(helper, 1, unresolvedFallbacks,
                     "direct inherited Entity.interact call must produce one PASS result");
         } catch (SQLException e) {
             throw new IllegalStateException("Could not read ItemGraph's armor stand evidence", e);

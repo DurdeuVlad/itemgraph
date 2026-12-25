@@ -22,7 +22,7 @@ import java.util.ArrayList;
 
 /**
  * Fabric has no trade event; {@link MerchantResultSlot#onTake} is the
- * authoritative take boundary — the same point NeoForge's
+ * authoritative take boundary — the same point Forge's
  * {@code TradeWithVillagerEvent} wraps. The active offer supplies the
  * costA/costB/result contract.
  */

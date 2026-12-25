@@ -209,7 +209,7 @@ for pattern in architecture_routes:
 parser_corpus_path = "docs/test-evidence/m9-admin-ux/quick-start-command-corpus.txt"
 parser_corpus = read(parser_corpus_path)
 example_tests = (
-    "neoforge/src/test/java/com/itemgraph/command/ItemGraphCommandsHelpTest.java",
+    "forge/src/test/java/com/itemgraph/command/ItemGraphCommandsHelpTest.java",
     "fabric/src/test/java/com/itemgraph/fabric/FabricItemGraphCommandsParityTest.java",
 )
 for relative in example_tests:
@@ -229,7 +229,7 @@ for stateful in ("/ig inspect on", "/ig ingest history", "00000000-0000-0000-000
         fail(f"first read-only walkthrough contains unrelated or stateful command: {stateful}")
 
 for relative in (
-    "neoforge/src/main/java/com/itemgraph/command/InspectionListener.java",
+    "forge/src/main/java/com/itemgraph/command/InspectionListener.java",
     "fabric/src/main/java/com/itemgraph/fabric/FabricNativeAuditEventListener.java",
 ):
     implementation = read(relative)

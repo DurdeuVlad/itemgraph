@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.itemgraph.audit.TransformationCapture;
 import com.itemgraph.audit.TransformationEvidence;
 import com.itemgraph.canon.ItemCanonicalizer;
+import com.itemgraph.fabric.capture.LootTableIds;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.world.entity.Entity;
@@ -13,7 +14,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
-import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 
 import java.util.ArrayList;
@@ -25,7 +25,7 @@ import java.util.function.Consumer;
  * Records loot-table generation at the single funnel every public
  * {@code getRandomItems*}/{@code getRandomItemsRaw} entry point delegates to.
  * Neither loader exposes a documented generation event carrying level, table
- * identity, and rolled items (NeoForge {@code BlockDropsEvent} covers only the
+ * identity, and rolled items (Forge {@code BlockDropsEvent} covers only the
  * block-break subset; Fabric's {@code LootTableEvents} are load-time), so the
  * mixin wraps the shared {@code getRandomItemsRaw(LootContext, Consumer)}
  * boundary with a collecting consumer.
@@ -66,7 +66,7 @@ public abstract class LootTableMixin {
         Vec3 origin = context.getParamOrNull(LootContextParams.ORIGIN);
         Entity thisEntity = context.getParamOrNull(LootContextParams.THIS_ENTITY);
         Player lastDamagePlayer = context.getParamOrNull(LootContextParams.LAST_DAMAGE_PLAYER);
-        Entity attacker = context.getParamOrNull(LootContextParams.ATTACKING_ENTITY);
+        Entity attacker = context.getParamOrNull(LootContextParams.KILLER_ENTITY);
         Player player = lastDamagePlayer;
         if (player == null && thisEntity instanceof FishingHook hook && hook.getPlayerOwner() != null) {
             player = hook.getPlayerOwner();
@@ -116,7 +116,8 @@ public abstract class LootTableMixin {
                 outputList.get(0).item(), totalQty);
 
         JsonObject extra = new JsonObject();
-        var tableId = tableId(context.getLevel(), (LootTable) (Object) this);
+        var tableId = ((LootTableIds) context.getLevel().getServer().getLootData())
+                .itemgraph$idOf((LootTable) (Object) this);
         if (tableId != null) {
             extra.addProperty("loot_table", tableId.toString());
         }
@@ -166,27 +167,5 @@ public abstract class LootTableMixin {
                 List.of(), true, primaryOutput, false,
                 TransformationEvidence.Outcome.COMPLETED, "loot_table",
                 "Fabric mixin LootTable.getRandomItemsRaw", extra);
-    }
-
-    /**
-     * Resolves the loot table's registry key through the reloadable loot-table
-     * registry. Vanilla {@code LootTable} does not store its own id, and
-     * {@code LootContext.getQueriedLootTableId} is not present on every
-     * loader's mapped classpath, so the id comes from the registry's own
-     * value-to-key reverse lookup.
-     */
-    private static net.minecraft.resources.ResourceLocation tableId(
-            net.minecraft.server.level.ServerLevel level, LootTable self) {
-        if (level == null || level.getServer() == null) {
-            return null;
-        }
-        try {
-            return level.getServer().reloadableRegistries().get()
-                    .registry(net.minecraft.core.registries.Registries.LOOT_TABLE)
-                    .map(registry -> registry.getKey(self))
-                    .orElse(null);
-        } catch (RuntimeException lookupFailure) {
-            return null;
-        }
     }
 }

@@ -1,6 +1,7 @@
 package com.itemgraph.fabric.mixin;
 
 import com.google.gson.JsonObject;
+import com.itemgraph.audit.ShiftClickedResult;
 import com.itemgraph.audit.TransformationCapture;
 import com.itemgraph.audit.TransformationEvidence;
 import com.itemgraph.canon.ItemCanonicalizer;
@@ -17,14 +18,14 @@ import java.util.ArrayList;
 /**
  * Fabric has no grindstone event; the anonymous result slot's
  * {@code onTake} is the authoritative take boundary — the same point
- * NeoForge's {@code GrindstoneEvent.OnTakeItem} wraps. At HEAD the repair
+ * Forge's {@code GrindstoneEvent.OnTakeItem} wraps. At HEAD the repair
  * slots still hold the consumed inputs.
  */
 @Mixin(targets = "net.minecraft.world.inventory.GrindstoneMenu$4")
 public abstract class GrindstoneResultSlotMixin {
 
     @Inject(method = "onTake", at = @At("HEAD"))
-    private void itemgraph$recordGrindstone(Player player, ItemStack resultStack, CallbackInfo ci) {
+    private void itemgraph$recordGrindstone(Player player, ItemStack onTakeStack, CallbackInfo ci) {
         if (player == null || player.level().isClientSide()) {
             return;
         }
@@ -47,6 +48,7 @@ public abstract class GrindstoneResultSlotMixin {
         if (inputs.isEmpty()) {
             return;
         }
+        ItemStack resultStack = ShiftClickedResult.taken(player, onTakeStack);
         double[] position = {player.getX(), player.getY(), player.getZ()};
         String[] level = {player.level().dimension().location().toString()};
         // ContainerLevelAccess.evaluate() wraps the BiFunction's return in
@@ -60,17 +62,15 @@ public abstract class GrindstoneResultSlotMixin {
             level[0] = lvl.dimension().location().toString();
             return Boolean.TRUE;
         });
-        // The result slot's onTake clears the inputs; the output stack the
-        // player receives is passed as the argument and is fully observable.
         TransformationCapture.submit("GRINDSTONE",
                 player.getUUID().toString(), player.getGameProfile().getName(),
                 level[0], position[0], position[1], position[2],
                 inputs, false,
-                resultStack != null && !resultStack.isEmpty()
+                !resultStack.isEmpty()
                         ? new TransformationEvidence.ItemAmount(
                                 ItemCanonicalizer.canonicalizeStack(resultStack), resultStack.getCount())
                         : null,
-                resultStack == null || resultStack.isEmpty(),
+                resultStack.isEmpty(),
                 TransformationEvidence.Outcome.COMPLETED, "grindstone",
                 "Fabric mixin GrindstoneMenu$4.onTake", new JsonObject());
     }
