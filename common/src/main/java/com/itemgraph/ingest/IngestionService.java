@@ -31,7 +31,7 @@ public class IngestionService {
     public static final String SOURCE_ITEMS = "grieflogger_items";
     public static final String SOURCE_CONTAINERS = "grieflogger_containers";
     public static final String SOURCE_TYPE_GRIEFLOGGER = "GRIEFLOGGER";
-    private static final long CONTAINER_EVENT_ID_OFFSET = 10_000_000_000L;
+    public static final long CONTAINER_EVENT_ID_OFFSET = 10_000_000_000L;
     private static final int BATCH_SIZE = 500;
 
     private volatile GriefLoggerAdapter adapter;
@@ -51,6 +51,10 @@ public class IngestionService {
     private final AtomicBoolean manualIngestionQueued = new AtomicBoolean(false);
     private final AtomicBoolean historicalImportQueued = new AtomicBoolean(false);
     private volatile boolean historicalImportWaiting;
+    private final NativeCaptureCoverage coverage = new NativeCaptureCoverage();
+    private volatile java.util.function.LongSupplier captureStart =
+            InternalObservationService.getInstance()::captureStartedMs;
+    private volatile long skippedSourceRows;
 
     private volatile IngestionResult lastResult = null;
     private volatile GriefLoggerHistoricalImporter.ImportReport lastHistoricalImport = null;
@@ -82,6 +86,16 @@ public class IngestionService {
         this.nodeManager = nodeManager;
         this.correlationEngine = correlationEngine;
         this.cleanup = new EvidenceCleanup(dbManager);
+    }
+
+    /** Replaces the running capture as the source of the session start. */
+    void setCaptureStart(java.util.function.LongSupplier captureStart) {
+        this.captureStart = captureStart;
+    }
+
+    /** GriefLogger rows left out since the server started, because ItemGraph recorded the same events. */
+    public long getSkippedSourceRows() {
+        return skippedSourceRows;
     }
 
     public static IngestionService getInstance() {
@@ -145,12 +159,16 @@ public class IngestionService {
             historicalImportQueued.set(false);
             lastResult = null;
             historicalImportWaiting = false;
+            skippedSourceRows = 0;
+            coverage.reset();
             running.set(true);
             try {
                 cleanup.loadHistory();
             } catch (Exception e) {
                 LOGGER.warn("ItemGraph could not read its cleanup history", e);
             }
+            // First, so that no import runs before it is known what ItemGraph recorded itself.
+            executor.execute(this::openCoverageSafely);
             // Schedule every 60 seconds, with an initial delay of 5 seconds
             executor.scheduleWithFixedDelay(this::runIngestionSafely, 5, 60, TimeUnit.SECONDS);
             LOGGER.info("ItemGraph worker started (native correlation every 60s, GriefLogger read-only sync {}, ground bridge window {}s).",
@@ -202,6 +220,7 @@ public class IngestionService {
      * shared database connection.
      */
     void runIngestionSafely() {
+        openCoverageSafely();
         if (adapter.isIntegrationEnabled()) {
             try {
                 runIngestion();
@@ -211,6 +230,22 @@ public class IngestionService {
         }
         runCorrelationSafely();
         runScheduledCleanupSafely();
+    }
+
+    private void openCoverageSafely() {
+        try {
+            openCoverage();
+        } catch (Throwable t) {
+            LOGGER.error("ItemGraph could not store the start of this recording session; it is retried on the next cycle", t);
+        }
+    }
+
+    /** Notes since when ItemGraph records, and removes GriefLogger copies of its own records once. */
+    private synchronized void openCoverage() throws SQLException {
+        if (dbManager.isInitialized() && coverage.open(dbManager.getConnection(), captureStart.getAsLong())) {
+            new GriefLoggerDuplicateCleanup(dbManager, coverage, correlationEngine.getWindowSeconds() * 1000L)
+                    .run(() -> !Thread.currentThread().isInterrupted() && (executor == null || running.get()));
+        }
     }
 
     private void runCorrelationSafely() {
@@ -326,6 +361,15 @@ public class IngestionService {
 
     /** Queues one complete read-only import of the eleven GriefLogger source tables. */
     public boolean requestHistoricalImportAsync() {
+        return requestHistoricalImportAsync(false);
+    }
+
+    /** Like {@link #requestHistoricalImportAsync()}, but only if GriefLogger holds events that are not stored yet. */
+    public boolean requestNewHistoryImportAsync() {
+        return requestHistoricalImportAsync(true);
+    }
+
+    private boolean requestHistoricalImportAsync(boolean onlyIfNew) {
         ScheduledExecutorService current = executor;
         if (!adapter.isIntegrationEnabled() || !running.get() || current == null
                 || !historicalImportQueued.compareAndSet(false, true)) {
@@ -334,7 +378,7 @@ public class IngestionService {
         try {
             current.execute(() -> {
                 try {
-                    importHistoryWhenReady();
+                    importHistoryWhenReady(onlyIfNew);
                 } finally {
                     historicalImportQueued.set(false);
                 }
@@ -350,7 +394,7 @@ public class IngestionService {
      * On its first start GriefLogger 1.2 creates its tables only after ItemGraph asks for the import.
      * The request then waits for the first ingestion cycle that finds those tables.
      */
-    private void importHistoryWhenReady() {
+    private void importHistoryWhenReady(boolean onlyIfNew) {
         if (adapter.isDatabaseAvailable() && !adapter.isSupportedSchemaAvailable()) {
             historicalImportWaiting = true;
             LOGGER.info("GriefLogger has not created its tables yet in {}; the history import waits for them.",
@@ -359,6 +403,10 @@ public class IngestionService {
         }
         historicalImportWaiting = false;
         try {
+            if (onlyIfNew && !hasNewHistory()) {
+                LOGGER.info("GriefLogger holds no history that ItemGraph does not have yet; nothing to import.");
+                return;
+            }
             lastHistoricalImport = runHistoricalImport();
         } catch (Throwable t) {
             LOGGER.error("Historical GriefLogger import failed", t);
@@ -369,13 +417,19 @@ public class IngestionService {
         return lastHistoricalImport;
     }
 
+    private synchronized boolean hasNewHistory() throws SQLException {
+        openCoverage();
+        return new GriefLoggerHistoricalImporter(adapter, dbManager, coverage).hasNewHistory();
+    }
+
     /** Runs the historical import on the caller's worker thread; never call from a tick handler. */
     public synchronized GriefLoggerHistoricalImporter.ImportReport runHistoricalImport()
             throws java.io.IOException, SQLException {
         if (!adapter.isIntegrationEnabled()) {
             throw new java.io.IOException("GriefLogger source integration is disabled; enable it in ItemGraph config first");
         }
-        return new GriefLoggerHistoricalImporter(adapter, dbManager).importAll();
+        openCoverage();
+        return new GriefLoggerHistoricalImporter(adapter, dbManager, coverage).importAll();
     }
 
     public CorrelationEngine getCorrelationEngine() {
@@ -417,13 +471,14 @@ public class IngestionService {
         // GL DB is available (again) — reset so re-disappearance is also logged
         glUnavailableLoggedOnce = false;
         if (historicalImportWaiting) {
-            importHistoryWhenReady();
+            importHistoryWhenReady(false);
         }
 
         int totalItems = 0;
         int totalContainers = 0;
 
         try {
+            openCoverage();
             Connection igConn = dbManager.getConnection();
 
             // Ingest items table
@@ -505,6 +560,12 @@ public class IngestionService {
                 try (PreparedStatement pstmt = igConn.prepareStatement(insertObsSql)) {
                     for (GriefLoggerRawEvent event : events) {
                         try {
+                            if (alreadyRecorded(igConn, tableName, event)) {
+                                skippedSourceRows++;
+                                maxRowId = Math.max(maxRowId, event.rowid());
+                                maxTimestamp = Math.max(maxTimestamp, event.timestampMs());
+                                continue;
+                            }
                             long sourceEventId = isContainerTable ? (CONTAINER_EVENT_ID_OFFSET + event.rowid()) : event.rowid();
                             long fingerprintId = getOrCreateFingerprint(igConn, event.materialName(), event.rawData());
                             String actionType = ItemActionMapping.getActionName(event.actionId());
@@ -569,6 +630,11 @@ public class IngestionService {
             }
             return new GriefLoggerBatch(ingestedCount, maxRowId, maxTimestamp);
         }
+    }
+
+    private boolean alreadyRecorded(Connection conn, String tableName, GriefLoggerRawEvent event) throws SQLException {
+        return coverage.alreadyRecorded(conn, new NativeCaptureCoverage.Event(tableName, event.timestampMs(),
+                ItemActionMapping.getActionName(event.actionId()), event.userUuid(), event.materialName(), event.amount()));
     }
 
     /** Resolved (origin, destination) node pair for a single observation. */
@@ -712,6 +778,10 @@ public class IngestionService {
     }
 
     public SourceCheckpoint getCheckpoint(Connection conn, String sourceName) throws SQLException {
+        return readCheckpoint(conn, sourceName);
+    }
+
+    static SourceCheckpoint readCheckpoint(Connection conn, String sourceName) throws SQLException {
         String sql = "SELECT last_source_rowid, last_timestamp, updated_at FROM ig_source_checkpoints WHERE source_name = ?";
         synchronized (conn) {
             try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
@@ -732,6 +802,10 @@ public class IngestionService {
     }
 
     private void updateCheckpoint(Connection conn, String sourceName, long lastRowId, long lastTimestamp) throws SQLException {
+        writeCheckpoint(conn, new SourceCheckpoint(sourceName, lastRowId, lastTimestamp, 0));
+    }
+
+    static void writeCheckpoint(Connection conn, SourceCheckpoint checkpoint) throws SQLException {
         String sql = """
             INSERT INTO ig_source_checkpoints (source_name, last_source_rowid, last_timestamp, updated_at)
             VALUES (?, ?, ?, ?)
@@ -741,9 +815,9 @@ public class IngestionService {
                 updated_at = excluded.updated_at
         """;
         try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setString(1, sourceName);
-            pstmt.setLong(2, lastRowId);
-            pstmt.setLong(3, lastTimestamp);
+            pstmt.setString(1, checkpoint.sourceName());
+            pstmt.setLong(2, checkpoint.lastSourceRowid());
+            pstmt.setLong(3, checkpoint.lastTimestamp());
             pstmt.setLong(4, System.currentTimeMillis());
             pstmt.executeUpdate();
         }

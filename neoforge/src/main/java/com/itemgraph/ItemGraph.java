@@ -117,7 +117,7 @@ public class ItemGraph {
                 && java.nio.file.Files.isRegularFile(migration.databasePath())) {
             LOGGER.info("GriefLogger source found at {} — queuing read-only historical import; "
                     + "incremental sync follows on the ingestion worker", migration.databasePath());
-            com.itemgraph.ingest.IngestionService.getInstance().requestHistoricalImportAsync();
+            com.itemgraph.ingest.IngestionService.getInstance().requestNewHistoryImportAsync();
         }
         if (migration.liveMySql()) {
             LOGGER.warn("GriefLogger is configured with useMysql=true; its live rows are in MySQL, "

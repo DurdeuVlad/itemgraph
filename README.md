@@ -88,18 +88,14 @@ file.
 
 1. Install the standard ItemGraph jar for the loader — beside GriefLogger or
    after removing it. If GriefLogger is removed, **keep its `database.db`
-   file** (`config/grieflogger/`).
-   GriefLogger 1.2 writes that file to the server folder instead. While that mod is
-   installed, ItemGraph does not look there by itself: set `grieflogger_database_path`
-   to `./database.db` (with the `./`) to import its history.
+   file** (`config/grieflogger/`, or the server folder for GriefLogger 1.2).
 2. With GriefLogger still installed: restart; ItemGraph detects the mod,
-   resolves the source to `config/grieflogger/database.db`, queues the
-   historical import, and keeps polling new rows — no config change needed.
+   finds its database, and imports the history from before ItemGraph. While both
+   run, ItemGraph leaves out what GriefLogger logs a second time — no config change needed.
 3. With GriefLogger already removed: set NeoForge
    `general.grieflogger_integration_enabled=true` or Fabric
    `grieflogger_integration_enabled=true`; the default
-   `grieflogger_database_path` already resolves to
-   `config/grieflogger/database.db`. Restart — the import is queued at startup,
+   `grieflogger_database_path` finds the file in either folder. Restart — the import is queued at startup,
    or run `/ig ingest history` manually.
 4. The source database stays read-only; ItemGraph writes imported rows and
    reports only to its own database. `/ig status` shows the source state and

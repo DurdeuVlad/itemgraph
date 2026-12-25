@@ -82,6 +82,36 @@ class GriefLoggerMigrationTest {
     }
 
     @Test
+    void databaseInTheServerFolderIsFoundForGriefLoggerOnePointTwo(@TempDir Path dir) throws Exception {
+        Path gameDir = dir.resolve("game");
+        Path configDir = dir.resolve("config");
+        Files.createDirectories(gameDir);
+        Path serverFolder = Files.writeString(gameDir.resolve("database.db"), "GriefLogger 1.2");
+
+        assertEquals(serverFolder, GriefLoggerMigration.decide(
+                false, true, true, "database.db", gameDir, configDir).databasePath());
+
+        Path current = configDir.resolve("grieflogger").resolve("database.db");
+        Files.createDirectories(current.getParent());
+        Files.writeString(current, "GriefLogger 9");
+        assertEquals(current, GriefLoggerMigration.decide(
+                false, true, true, "database.db", gameDir, configDir).databasePath(),
+                "the location GriefLogger 9 writes to must win once it exists");
+    }
+
+    @Test
+    void mysqlIsRecognisedInEveryGriefLoggerConfigFormat(@TempDir Path dir) throws Exception {
+        Path folder = Files.createDirectories(dir.resolve("grieflogger"));
+        Files.writeString(folder.resolve("grieflogger.toml"), "[database]\n    # MySQL or SQLite\n    useMysql = true\n");
+        assertTrue(GriefLoggerMigration.readsUseMysql(dir));
+        String yaml = "database:\n  useMysql:\n    #Whether to use MySQL or SQLite\n    %s\n  mysqlHost:\n    #MySQL host\n    true\n";
+        Files.writeString(folder.resolve("grieflogger-server.yaml"), yaml.formatted("false"));
+        assertFalse(GriefLoggerMigration.readsUseMysql(dir));
+        Files.writeString(folder.resolve("grieflogger-server.yaml"), yaml.formatted("true"));
+        assertTrue(GriefLoggerMigration.readsUseMysql(dir));
+    }
+
+    @Test
     void defaultWithoutModOrFileKeepsTheLegacyGameDirPath(@TempDir Path dir) {
         Path gameDir = dir.resolve("game");
         Path configDir = dir.resolve("config");

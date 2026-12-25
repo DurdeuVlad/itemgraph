@@ -1978,7 +1978,9 @@ public final class ItemGraphCommands {
                             + " totalObservations=" + totalObservations
                             + " nativeAuditEvents=" + totalAuditEvents
                             + " checkpoints=" + checkpoints
-                            + " historicalImport=" + historicalImport);
+                            + " historicalImport=" + historicalImport
+                            + (ingestion.getSkippedSourceRows() == 0 ? "" : " griefLoggerRowsSkipped="
+                            + ingestion.getSkippedSourceRows() + " (already recorded by ItemGraph)"));
             statusLines.add("[ItemGraph] inference ledger: activeEdges=" + activeEdges + " supersededEdges=" + supersededEdges);
             int retentionDays = ingestion.retentionDays();
             long deletedBefore = EvidenceCleanup.deletedBeforeMs();
