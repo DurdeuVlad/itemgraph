@@ -17,9 +17,11 @@ import java.util.stream.Collectors;
  * <p>Beside GriefLogger both mods see every chest move, drop and block change. Counting both would
  * double each amount, and drops could no longer be linked to pickups. Two rules decide:
  * <ol>
- *   <li>The event falls into a capture session: a server run in which ItemGraph recorded.</li>
- *   <li>Before sessions were stored (schema 26), ItemGraph's own record of the same action, player,
- *       item and amount at the same time has to exist.</li>
+ *   <li>An item movement falls into a capture session: a server run in which ItemGraph recorded.</li>
+ *   <li>For movements before sessions were stored (schema 26), and always for blocks, chat, commands
+ *       and logins, ItemGraph's own record of the same action, player and subject at the same time
+ *       has to exist. ItemGraph does not record all of those: Fabric reports survival block
+ *       placement to it only through GriefLogger.</li>
  * </ol>
  * GriefLogger rows from any other time are the only evidence there is and are kept.
  *
@@ -66,6 +68,9 @@ final class NativeCaptureCoverage {
             playerNodes.clear();
             fingerprintsByItem = null;
             firstNativeRecordMs = firstNativeRecord(connection);
+            if (captureStartedMs != 0) {
+                firstNativeRecordMs = Math.min(firstNativeRecordMs, captureStartedMs - SESSION_EDGE_MS);
+            }
             currentSessionMs = captureStartedMs;
             opened = true;
             return true;
@@ -83,7 +88,8 @@ final class NativeCaptureCoverage {
     }
 
     boolean alreadyRecorded(Connection connection, Event event) throws SQLException {
-        return duringSession(event.timestampMs()) || hasNativeTwin(connection, event);
+        boolean movement = event.table().equals("items") || event.table().equals("containers");
+        return movement && duringSession(event.timestampMs()) || hasNativeTwin(connection, event);
     }
 
     private boolean duringSession(long timestampMs) {
@@ -113,6 +119,7 @@ final class NativeCaptureCoverage {
     }
 
     private boolean hasMovementTwin(Connection connection, Event event) throws SQLException {
+        // ItemGraph stores one sum per chest visit, GriefLogger 9 one row per stack.
         boolean container = event.table().equals("containers");
         List<String> actions = event.action().equals("DROP_ITEM")
                 ? List.of("DROP_ITEM", "DROP_UNRESOLVED", "DROP_CANCELLED") : List.of(event.action());
@@ -132,7 +139,7 @@ final class NativeCaptureCoverage {
             String sql = "SELECT 1 FROM ig_observations o WHERE o." + (fromPlayer ? "node_id" : "target_node_id")
                     + " IN " + in(players) + " AND o.fingerprint_id IN " + ids
                     + " AND o.timestamp_ms BETWEEN ? AND ? AND COALESCE(o.timestamp_end_ms, o.timestamp_ms) >= ?"
-                    + " AND o.amount = ? AND o.source_type IN " + NATIVE + " AND o.action_type IN "
+                    + " AND o.amount " + (container ? ">=" : "=") + " ? AND o.source_type IN " + NATIVE + " AND o.action_type IN "
                     + actions.stream().collect(Collectors.joining("', '", "('", "')")) + " LIMIT 1";
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
                 statement.setLong(1, event.timestampMs() - (container ? LONGEST_VISIT_MS : TWIN_WINDOW_MS));

@@ -104,12 +104,14 @@ class NativeCaptureCoverageTest {
                         + " (3, 'CONTAINER', NULL, 'minecraft:overworld', 1, 2, 3, NULL),"
                         + " (4, 'GROUND', NULL, 'minecraft:overworld', 5, 2, 3, NULL)",
                 "INSERT INTO ig_item_fingerprints (id, item_id, fingerprint_hash) VALUES (1, 'minecraft:emerald', 'e')");
-        // ItemGraph's own chest visit, drop and pickup, then GriefLogger's copies of all three.
+        // ItemGraph's own chest visit, drop and pickup, then GriefLogger's copies of all three, the
+        // chest visit split into its stacks.
         stored(1, "ITEMGRAPH_INTERNAL", null, t, 1, 3, "ADD_ITEM", 5, "PENDING", null);
         inTarget("UPDATE ig_observations SET timestamp_end_ms = " + (t + 60_000) + " WHERE id = 1");
         stored(2, "ITEMGRAPH_INTERNAL", null, t + 70_000, 1, 4, "DROP_ITEM", 10, "CLOSED_UNRESOLVED", "'entity'");
         stored(3, "ITEMGRAPH_INTERNAL", null, t + 75_000, 4, 2, "PICKUP_ITEM", 10, "SOURCE_AMBIGUOUS", "'entity'");
-        stored(4, "GRIEFLOGGER", IngestionService.CONTAINER_EVENT_ID_OFFSET + 1, t + 60_002, 1, 3, "ADD_ITEM", 5, "PENDING", null);
+        stored(4, "GRIEFLOGGER", IngestionService.CONTAINER_EVENT_ID_OFFSET + 1, t + 60_002, 1, 3, "ADD_ITEM", 3, "PENDING", null);
+        stored(8, "GRIEFLOGGER", IngestionService.CONTAINER_EVENT_ID_OFFSET + 2, t + 60_002, 1, 3, "ADD_ITEM", 2, "PENDING", null);
         stored(5, "GRIEFLOGGER", 1L, t + 70_040, 1, 4, "DROP_ITEM", 10, "CLOSED_UNRESOLVED", null);
         stored(6, "GRIEFLOGGER", 2L, t + 75_050, 4, 2, "PICKUP_ITEM", 10, "SOURCE_AMBIGUOUS", null);
         // Nothing of ItemGraph's own matches this one.
@@ -124,7 +126,7 @@ class NativeCaptureCoverageTest {
         assertTrue(service.runCorrelation().success());
 
         assertEquals(List.of("DROP_ITEM 3"), griefLoggerCopies());
-        assertEquals(List.of("4", "5", "6"), strings(
+        assertEquals(List.of("4", "5", "6", "8"), strings(
                 "SELECT original_observation_id FROM ig_legacy_observation_evidence ORDER BY 1"));
         assertEquals(List.of("1->2 10"), strings("SELECT from_node_id || '->' || to_node_id || ' ' || amount"
                 + " FROM ig_inferred_edges WHERE edge_state = 'ACTIVE'"));
@@ -135,6 +137,7 @@ class NativeCaptureCoverageTest {
         captureStart = NOW - HOUR;
         inSource("INSERT INTO blocks VALUES (" + (NOW - 2 * HOUR) + ", 1, 1, 0, 0, 0, 2, 0)",
                 "INSERT INTO blocks VALUES (" + (NOW - 1_000) + ", 1, 1, 0, 0, 0, 2, 0)");
+        audit("BREAK_BLOCK", NOW - 1_000);
         IngestionService service = service();
         ingest(service);
         GriefLoggerHistoricalImporter importer = importer();
@@ -144,12 +147,12 @@ class NativeCaptureCoverageTest {
         assertEquals(List.of(Long.toString(NOW - 2 * HOUR)), strings("SELECT timestamp_ms FROM ig_grieflogger_lookup"));
         assertFalse(importer().hasNewHistory());
 
-        inSource("INSERT INTO blocks VALUES (" + System.currentTimeMillis() + ", 1, 1, 0, 0, 0, 2, 1)");
+        audit("PLACE_BLOCK", NOW);
+        inSource("INSERT INTO blocks VALUES (" + NOW + ", 1, 1, 0, 0, 0, 2, 1)");
         assertFalse(importer().hasNewHistory(), "ItemGraph recorded this block itself");
 
-        captureStart = 0;
-        inSource("INSERT INTO blocks VALUES (" + System.currentTimeMillis() + ", 1, 1, 9, 0, 0, 2, 1)");
-        assertTrue(importer().hasNewHistory(), "nobody else recorded this block");
+        inSource("INSERT INTO blocks VALUES (" + (NOW + 5_000) + ", 1, 1, 9, 0, 0, 2, 1)");
+        assertTrue(importer().hasNewHistory(), "ItemGraph ran but did not record this block");
     }
 
     @Test

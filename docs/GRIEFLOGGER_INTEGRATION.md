@@ -123,14 +123,18 @@ ItemGraph records. Storing both would double every amount, and a drop could no l
 pickup. So `NativeCaptureCoverage` decides for each GriefLogger row, in the 60-second sync and in the
 history import, whether ItemGraph already has the event:
 
-1. **Capture sessions.** `ig_capture_sessions` (schema 26) holds one row per server run in which
+1. **Item movements in a capture session.** `ig_capture_sessions` (schema 26) holds one row per server run in which
    ItemGraph recorded. A run ends with the last event ItemGraph stored, so the time after a crash is
-   not claimed. Rows inside a run, with a tolerance of 5 seconds, are left out.
-2. **Same event before schema 26.** Older versions stored no sessions. There a row is left out only
-   if ItemGraph's own record exists: same player, action, item and amount within 1 second. A chest
-   visit is compared by the time the chest was closed.
+   not claimed. Rows of `items` and `containers` inside a run, with a tolerance of 5 seconds, are
+   left out.
+2. **Same event.** Older versions stored no sessions. There a movement is left out only if
+   ItemGraph's own record exists: same player, action, item and amount within 1 second. A chest
+   visit is compared by the time the chest was closed, and GriefLogger may split its amount into stacks.
+   Blocks, chats, commands and logins always need such a record, because ItemGraph does not record
+   all of them. On Fabric it records block placement only for creative players, so GriefLogger's row
+   of a survival placement stays.
 
-Every other row is kept: from before ItemGraph was installed, from days without it, and from servers
+Every other row is kept, also from before ItemGraph was installed, from days without it, and from servers
 that turned native capture off. `/ig status full` counts the rows left out as `griefLoggerRowsSkipped`.
 
 `GriefLoggerDuplicateCleanup` applies the same rules once to records that older versions stored twice.
