@@ -6,21 +6,16 @@ import com.itemgraph.automation.HopperTransferCapture.Slots;
 import com.itemgraph.canon.ItemCanonicalizer;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponentPatch;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
-import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.neoforged.fml.loading.LoadingModList;
+import net.minecraftforge.fml.loading.LoadingModList;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -46,7 +41,7 @@ class HopperTransferCaptureTest {
     @BeforeAll
     static void bootstrap() {
         if (LoadingModList.get() == null) {
-            LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
+            LoadingModList.of(List.of(), List.of(), null);
         }
         SharedConstants.tryDetectVersion();
         try {
@@ -58,16 +53,16 @@ class HopperTransferCaptureTest {
 
     private static Slots slots(ItemStack... stacks) {
         Item[] items = new Item[stacks.length];
-        DataComponentPatch[] patches = new DataComponentPatch[stacks.length];
+        CompoundTag[] tags = new CompoundTag[stacks.length];
         int[] counts = new int[stacks.length];
         for (int slot = 0; slot < stacks.length; slot++) {
             if (!stacks[slot].isEmpty()) {
                 items[slot] = stacks[slot].getItem();
-                patches[slot] = stacks[slot].getComponentsPatch();
+                tags[slot] = stacks[slot].getTag() == null ? null : stacks[slot].getTag().copy();
                 counts[slot] = stacks[slot].getCount();
             }
         }
-        return new Slots(items, patches, counts);
+        return new Slots(items, tags, counts);
     }
 
     private static ItemStack dirt(int count) {
@@ -103,9 +98,9 @@ class HopperTransferCaptureTest {
     }
 
     @Test
-    void itemsWithDifferentComponentsStayDistinct() {
+    void itemsWithDifferentTagsStayDistinct() {
         ItemStack named = dirt(3);
-        named.set(DataComponents.CUSTOM_NAME, Component.literal("Evidence"));
+        named.setHoverName(Component.literal("Evidence"));
         List<Delta> deltas = HopperTransferCapture.deltas(
                 Map.of(TARGET, slots(dirt(3))), Map.of(TARGET, slots(named)));
         assertEquals(2, deltas.size(), "same item and count, but the name changed");
@@ -140,11 +135,11 @@ class HopperTransferCaptureTest {
     @Test
     void anUnopenedLootChestIsNeverRead() {
         ServerLevel level = mock(ServerLevel.class);
-        BlockEntity chest = mock(BlockEntity.class, withSettings().extraInterfaces(RandomizableContainer.class));
+        BlockEntity chest = mock(BlockEntity.class, withSettings().extraInterfaces(
+                Container.class, PendingLoot.class));
         when(level.hasChunkAt(TARGET)).thenReturn(true);
         when(level.getBlockEntity(TARGET)).thenReturn(chest);
-        when(((RandomizableContainer) chest).getLootTable()).thenReturn(ResourceKey.create(
-                Registries.LOOT_TABLE, ResourceLocation.withDefaultNamespace("chests/simple_dungeon")));
+        when(((PendingLoot) chest).itemgraph$hasPendingLoot()).thenReturn(true);
 
         assertEquals(Map.of(), HopperTransferCapture.snapshot(level, List.of(TARGET), false));
         verify((Container) chest, never()).getItem(anyInt());

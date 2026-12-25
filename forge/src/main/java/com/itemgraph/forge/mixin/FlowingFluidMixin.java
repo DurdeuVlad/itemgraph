@@ -1,4 +1,4 @@
-package com.itemgraph.neoforge.mixin;
+package com.itemgraph.forge.mixin;
 
 import com.itemgraph.audit.WorldEventCapture;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;

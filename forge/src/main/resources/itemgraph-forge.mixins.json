@@ -1,8 +1,9 @@
 {
   "required": true,
   "minVersion": "0.8",
-  "package": "com.itemgraph.neoforge.mixin",
-  "compatibilityLevel": "JAVA_21",
+  "package": "com.itemgraph.forge.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "itemgraph-forge.refmap.json",
   "mixins": [
     "ArmorStandInteractionMixin",
     "EntityInteractionMixin",
@@ -27,13 +28,23 @@
     "BucketItemAccessor",
     "ServerLevelMixin",
     "HopperBlockEntityMixin",
+    "PendingLootMixin",
     "DispenserBlockMixin",
     "DropperBlockMixin",
     "DefaultDispenseItemBehaviorMixin",
     "SmithingMenuMixin",
+    "ShiftClickedResultMixin",
     "ItemCombinerMenuAccessor",
     "BrewingStandMixin",
-    "LootTableMixin"
+    "LootTableMixin",
+    "BlockEntityObservedHandlersMixin",
+    "ContainerCapabilityMixin",
+    "ItemEntityAccessor",
+    "AbstractArrowAccessor",
+    "EnchantmentMenuMixin",
+    "EnchantmentMenuAccessor",
+    "GrindstoneResultSlotMixin",
+    "GrindstoneMenuAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

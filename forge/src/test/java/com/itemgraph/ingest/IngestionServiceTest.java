@@ -7,7 +7,7 @@ import com.itemgraph.graph.NodeManager;
 import com.itemgraph.metrics.OperationalMetrics;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
-import net.neoforged.fml.loading.LoadingModList;
+import net.minecraftforge.fml.loading.LoadingModList;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,7 +42,7 @@ class IngestionServiceTest {
     @BeforeAll
     static void initMinecraftRegistries() {
         if (LoadingModList.get() == null) {
-            LoadingModList.of(java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.List.of(), java.util.Map.of());
+            LoadingModList.of(java.util.List.of(), java.util.List.of(), null);
         }
         SharedConstants.tryDetectVersion();
         try {

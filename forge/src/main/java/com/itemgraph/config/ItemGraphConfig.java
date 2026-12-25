@@ -3,39 +3,39 @@ package com.itemgraph.config;
 import com.itemgraph.db.DatabaseManager;
 import com.itemgraph.db.DatabaseSettings;
 import com.itemgraph.i18n.ItemGraphLanguage;
-import net.neoforged.neoforge.common.ModConfigSpec;
+import net.minecraftforge.common.ForgeConfigSpec;
 
 public class ItemGraphConfig {
-    private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
+    private static final ForgeConfigSpec.Builder BUILDER = new ForgeConfigSpec.Builder();
 
-    public static final ModConfigSpec.ConfigValue<String> DATABASE_PATH;
-    public static final ModConfigSpec.ConfigValue<String> LANGUAGE;
-    public static final ModConfigSpec.ConfigValue<String> DATABASE_BACKEND;
-    public static final ModConfigSpec.ConfigValue<String> DATABASE_HOST;
-    public static final ModConfigSpec.ConfigValue<Integer> DATABASE_PORT;
-    public static final ModConfigSpec.ConfigValue<String> DATABASE_NAME;
-    public static final ModConfigSpec.ConfigValue<String> DATABASE_USERNAME;
-    public static final ModConfigSpec.ConfigValue<String> DATABASE_PASSWORD;
-    public static final ModConfigSpec.ConfigValue<String> DATABASE_SSL_MODE;
-    public static final ModConfigSpec.ConfigValue<Integer> DATABASE_CONNECTION_TIMEOUT_MS;
-    public static final ModConfigSpec.ConfigValue<Boolean> USE_INDEXES;
-    public static final ModConfigSpec.ConfigValue<Boolean> GRIEFLOGGER_INTEGRATION_ENABLED;
-    public static final ModConfigSpec.ConfigValue<Boolean> GRIEFLOGGER_AUTO_MIGRATE;
-    public static final ModConfigSpec.ConfigValue<String> GRIEFLOGGER_DATABASE_PATH;
-    public static final ModConfigSpec.ConfigValue<Integer> GROUND_BRIDGE_MAX_SECONDS;
-    public static final ModConfigSpec.ConfigValue<Integer> MAX_PAGE_SIZE;
-    public static final ModConfigSpec.ConfigValue<Boolean> SERVER_SIDE_ONLY;
-    public static final ModConfigSpec.ConfigValue<String> RAW_EVIDENCE_RETENTION;
-    public static final ModConfigSpec.ConfigValue<Integer> QUEUE_POLL_INTERVAL_MS;
-    public static final ModConfigSpec.ConfigValue<Integer> QUEUE_FREQUENCY_TICKS;
-    public static final ModConfigSpec.ConfigValue<Integer> MAX_BATCH_SIZE;
-    public static final ModConfigSpec.ConfigValue<Integer> DATABASE_HEARTBEAT_INTERVAL_MS;
-    public static final ModConfigSpec.ConfigValue<Boolean> CAPTURE_ENABLED;
-    public static final ModConfigSpec.ConfigValue<Integer> MERGE_AUTOMATION_SECONDS;
-    public static final ModConfigSpec.ConfigValue<Boolean> AMBIENT_EVENTS;
+    public static final ForgeConfigSpec.ConfigValue<String> DATABASE_PATH;
+    public static final ForgeConfigSpec.ConfigValue<String> LANGUAGE;
+    public static final ForgeConfigSpec.ConfigValue<String> DATABASE_BACKEND;
+    public static final ForgeConfigSpec.ConfigValue<String> DATABASE_HOST;
+    public static final ForgeConfigSpec.ConfigValue<Integer> DATABASE_PORT;
+    public static final ForgeConfigSpec.ConfigValue<String> DATABASE_NAME;
+    public static final ForgeConfigSpec.ConfigValue<String> DATABASE_USERNAME;
+    public static final ForgeConfigSpec.ConfigValue<String> DATABASE_PASSWORD;
+    public static final ForgeConfigSpec.ConfigValue<String> DATABASE_SSL_MODE;
+    public static final ForgeConfigSpec.ConfigValue<Integer> DATABASE_CONNECTION_TIMEOUT_MS;
+    public static final ForgeConfigSpec.ConfigValue<Boolean> USE_INDEXES;
+    public static final ForgeConfigSpec.ConfigValue<Boolean> GRIEFLOGGER_INTEGRATION_ENABLED;
+    public static final ForgeConfigSpec.ConfigValue<Boolean> GRIEFLOGGER_AUTO_MIGRATE;
+    public static final ForgeConfigSpec.ConfigValue<String> GRIEFLOGGER_DATABASE_PATH;
+    public static final ForgeConfigSpec.ConfigValue<Integer> GROUND_BRIDGE_MAX_SECONDS;
+    public static final ForgeConfigSpec.ConfigValue<Integer> MAX_PAGE_SIZE;
+    public static final ForgeConfigSpec.ConfigValue<Boolean> SERVER_SIDE_ONLY;
+    public static final ForgeConfigSpec.ConfigValue<String> RAW_EVIDENCE_RETENTION;
+    public static final ForgeConfigSpec.ConfigValue<Integer> QUEUE_POLL_INTERVAL_MS;
+    public static final ForgeConfigSpec.ConfigValue<Integer> QUEUE_FREQUENCY_TICKS;
+    public static final ForgeConfigSpec.ConfigValue<Integer> MAX_BATCH_SIZE;
+    public static final ForgeConfigSpec.ConfigValue<Integer> DATABASE_HEARTBEAT_INTERVAL_MS;
+    public static final ForgeConfigSpec.ConfigValue<Boolean> CAPTURE_ENABLED;
+    public static final ForgeConfigSpec.ConfigValue<Integer> MERGE_AUTOMATION_SECONDS;
+    public static final ForgeConfigSpec.ConfigValue<Boolean> AMBIENT_EVENTS;
 
     /**
-     * Fallback used when the NeoForge config spec is not loaded (unit tests, or a
+     * Fallback used when the Forge config spec is not loaded (unit tests, or a
      * correlation pass that somehow runs before config load).
      */
     public static final int DEFAULT_GROUND_BRIDGE_MAX_SECONDS = 300;
@@ -165,9 +165,9 @@ public class ItemGraphConfig {
         BUILDER.pop();
     }
 
-    public static final ModConfigSpec SPEC = BUILDER.build();
+    public static final ForgeConfigSpec SPEC = BUILDER.build();
 
-    private static ModConfigSpec.ConfigValue<String> defineString(ModConfigSpec.Builder builder, String path,
+    private static ForgeConfigSpec.ConfigValue<String> defineString(ForgeConfigSpec.Builder builder, String path,
             String key, String defaultValue) {
         return builder.define(java.util.List.of(path), () -> defaultValue, value -> {
             if (value == null) {
@@ -180,7 +180,7 @@ public class ItemGraphConfig {
         }, String.class);
     }
 
-    private static ModConfigSpec.ConfigValue<Boolean> defineBoolean(ModConfigSpec.Builder builder, String path,
+    private static ForgeConfigSpec.ConfigValue<Boolean> defineBoolean(ForgeConfigSpec.Builder builder, String path,
             String key, boolean defaultValue) {
         return builder.define(java.util.List.of(path), () -> defaultValue, value -> {
             if (value == null) {
@@ -193,7 +193,7 @@ public class ItemGraphConfig {
         }, Boolean.class);
     }
 
-    private static ModConfigSpec.ConfigValue<Integer> defineInteger(ModConfigSpec.Builder builder, String path,
+    private static ForgeConfigSpec.ConfigValue<Integer> defineInteger(ForgeConfigSpec.Builder builder, String path,
             String key, int defaultValue, int minimum, int maximum) {
         return builder.define(java.util.List.of(path), () -> defaultValue, value -> {
             if (value == null) {

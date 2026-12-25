@@ -5,10 +5,10 @@ import com.itemgraph.gametest.VanillaHopperConformanceFixture;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.block.Blocks;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
-/** NeoForge live vanilla dispenser/dropper evidence replay. */
+/** Forge live vanilla dispenser/dropper evidence replay. */
 @GameTestHolder("itemgraph")
 @PrefixGameTestTemplate(false)
 public final class VanillaAutomationGameTests {

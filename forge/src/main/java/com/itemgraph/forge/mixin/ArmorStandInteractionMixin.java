@@ -1,4 +1,4 @@
-package com.itemgraph.neoforge.mixin;
+package com.itemgraph.forge.mixin;
 
 import com.itemgraph.ingest.EntityInteractionEvidence;
 import net.minecraft.server.level.ServerPlayer;
@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Captures the ArmorStand override result; the NeoForge callback only sees pre-use state. */
+/** Captures the ArmorStand override result; the Forge callback only sees pre-use state. */
 @Mixin(ArmorStand.class)
 public abstract class ArmorStandInteractionMixin {
     @Inject(method = "interactAt", at = @At("RETURN"), require = 1)

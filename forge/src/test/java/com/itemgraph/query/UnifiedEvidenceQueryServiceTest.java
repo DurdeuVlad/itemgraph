@@ -539,9 +539,9 @@ class UnifiedEvidenceQueryServiceTest {
                 "minecraft:overworld", 10, 64, 10, 100, 0);
 
         assertEquals(1, unresolved.size());
-        assertEquals("ITEM_FINGERPRINT_UNRESOLVED", unresolved.getFirst().reasonCode());
-        assertEquals(8, unresolved.getFirst().quantity());
-        assertEquals(0, unresolved.getFirst().quantityImpact());
+        assertEquals("ITEM_FINGERPRINT_UNRESOLVED", unresolved.get(0).reasonCode());
+        assertEquals(8, unresolved.get(0).quantity());
+        assertEquals(0, unresolved.get(0).quantityImpact());
         assertTrue(service.findFiltered(conn, AuditLookupFilters.parse("state.observed radius.100", 10_000L),
                 "minecraft:overworld", 10, 64, 10, 100, 0).isEmpty());
     }
@@ -571,9 +571,9 @@ class UnifiedEvidenceQueryServiceTest {
                 "minecraft:overworld", 10, 64, 10, 100, 0);
 
         assertEquals(1, rows.size());
-        assertEquals("UNRESOLVED", rows.getFirst().evidenceClass());
-        assertEquals("ITEM_FINGERPRINT_UNRESOLVED", rows.getFirst().reasonCode());
-        assertEquals(0, rows.getFirst().quantityImpact());
+        assertEquals("UNRESOLVED", rows.get(0).evidenceClass());
+        assertEquals("ITEM_FINGERPRINT_UNRESOLVED", rows.get(0).reasonCode());
+        assertEquals(0, rows.get(0).quantityImpact());
     }
 
     @Test

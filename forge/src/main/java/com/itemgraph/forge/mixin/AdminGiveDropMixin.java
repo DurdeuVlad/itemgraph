@@ -1,4 +1,4 @@
-package com.itemgraph.neoforge.mixin;
+package com.itemgraph.forge.mixin;
 
 import com.itemgraph.audit.AdminMutationCapture;
 import net.minecraft.server.level.ServerPlayer;
@@ -22,7 +22,7 @@ public abstract class AdminGiveDropMixin {
 
     private void itemgraph$captureAcceptedDrop(ItemEntity entity) {
         ServerPlayer player = (ServerPlayer) (Object) this;
-        boolean accepted = entity != null && entity.isAddedToLevel();
+        boolean accepted = entity != null && entity.isAddedToWorld();
         AdminMutationCapture.captureCreativeDrop(player, entity, accepted);
     }
 }

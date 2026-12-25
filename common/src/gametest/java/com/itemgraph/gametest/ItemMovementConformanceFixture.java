@@ -39,7 +39,7 @@ public final class ItemMovementConformanceFixture {
 
         assertOnlyMovementObservations(helper, priorObservationId, playerUuid);
         Map<String, MovementRow> rows = readMovementRows(priorObservationId, playerUuid);
-        helper.assertValueEqual(List.of("ADD_ITEM", "DROP_ITEM", "PICKUP_ITEM", "REMOVE_ITEM"),
+        GameTestValues.assertValueEqual(helper, List.of("ADD_ITEM", "DROP_ITEM", "PICKUP_ITEM", "REMOVE_ITEM"),
                 rows.keySet().stream().sorted().toList(),
                 "container deposits/withdrawals and one dropped-then-picked-up stack require four distinct rows");
         assertRow(helper, rows, "ADD_ITEM", "minecraft:dirt", 2, "PLAYER", "CONTAINER",
@@ -56,11 +56,11 @@ public final class ItemMovementConformanceFixture {
         assertEndpointTypes(helper, pickup, "GROUND", "PLAYER", playerUuid, "PICKUP_ITEM");
         helper.assertTrue(drop.itemEntityUuid() != null && !drop.itemEntityUuid().isBlank(),
                 "DROP_ITEM must retain the ground entity UUID");
-        helper.assertValueEqual(expectedItemEntityUuid, drop.itemEntityUuid(),
+        GameTestValues.assertValueEqual(helper, expectedItemEntityUuid, drop.itemEntityUuid(),
                 "DROP_ITEM must reference the exact ItemEntity created by the replay");
-        helper.assertValueEqual(drop.itemEntityUuid(), pickup.itemEntityUuid(),
+        GameTestValues.assertValueEqual(helper, drop.itemEntityUuid(), pickup.itemEntityUuid(),
                 "PICKUP_ITEM must reference the same ground entity as its preceding drop");
-        helper.assertValueEqual(expectedItemEntityUuid, pickup.itemEntityUuid(),
+        GameTestValues.assertValueEqual(helper, expectedItemEntityUuid, pickup.itemEntityUuid(),
                 "PICKUP_ITEM must reference the exact ItemEntity created by the replay");
         helper.assertTrue(drop.ingestEventUuid() != null && !drop.ingestEventUuid().isBlank()
                         && pickup.ingestEventUuid() != null && !pickup.ingestEventUuid().isBlank(),
@@ -68,7 +68,7 @@ public final class ItemMovementConformanceFixture {
         helper.assertTrue(!drop.ingestEventUuid().equals(pickup.ingestEventUuid()),
                 "drop and pickup are distinct events even when they share a ground entity");
         assertGroundContinuity(helper, drop, pickup);
-        helper.assertValueEqual(drop.fingerprintHash(), pickup.fingerprintHash(),
+        GameTestValues.assertValueEqual(helper, drop.fingerprintHash(), pickup.fingerprintHash(),
                 "drop and pickup must preserve the same canonical item fingerprint");
         for (String action : List.of("ADD_ITEM", "REMOVE_ITEM")) {
             MovementRow row = rows.get(action);
@@ -87,24 +87,24 @@ public final class ItemMovementConformanceFixture {
         helper.assertTrue(row != null, "missing persisted " + action + " row");
         assertItemAndCount(helper, row, itemId, amount, action);
         assertEndpointTypes(helper, row, sourceType, targetType, playerUuid, action);
-        helper.assertValueEqual((double) containerPos.getX(),
+        GameTestValues.assertValueEqual(helper, (double) containerPos.getX(),
                 "CONTAINER".equals(sourceType) ? row.sourceX() : row.targetX(),
                 action + " container X coordinate changed");
-        helper.assertValueEqual((double) containerPos.getY(),
+        GameTestValues.assertValueEqual(helper, (double) containerPos.getY(),
                 "CONTAINER".equals(sourceType) ? row.sourceY() : row.targetY(),
                 action + " container Y coordinate changed");
-        helper.assertValueEqual((double) containerPos.getZ(),
+        GameTestValues.assertValueEqual(helper, (double) containerPos.getZ(),
                 "CONTAINER".equals(sourceType) ? row.sourceZ() : row.targetZ(),
                 action + " container Z coordinate changed");
-        helper.assertValueEqual("minecraft:overworld",
+        GameTestValues.assertValueEqual(helper, "minecraft:overworld",
                 "CONTAINER".equals(sourceType) ? row.sourceLevel() : row.targetLevel(),
                 action + " container dimension changed");
     }
 
     private static void assertItemAndCount(GameTestHelper helper, MovementRow row,
                                           String itemId, int amount, String action) {
-        helper.assertValueEqual(itemId, row.itemId(), action + " item registry ID changed");
-        helper.assertValueEqual(amount, row.amount(), action + " moved quantity changed");
+        GameTestValues.assertValueEqual(helper, itemId, row.itemId(), action + " item registry ID changed");
+        GameTestValues.assertValueEqual(helper, amount, row.amount(), action + " moved quantity changed");
         helper.assertTrue(row.fingerprintHash() != null && !row.fingerprintHash().isBlank(),
                 action + " must retain canonical metadata fingerprint");
     }
@@ -112,18 +112,18 @@ public final class ItemMovementConformanceFixture {
     private static void assertEndpointTypes(GameTestHelper helper, MovementRow row,
                                             String sourceType, String targetType,
                                             String playerUuid, String action) {
-        helper.assertValueEqual(sourceType, row.sourceType(), action + " source endpoint changed");
-        helper.assertValueEqual(targetType, row.targetType(), action + " target endpoint changed");
+        GameTestValues.assertValueEqual(helper, sourceType, row.sourceType(), action + " source endpoint changed");
+        GameTestValues.assertValueEqual(helper, targetType, row.targetType(), action + " target endpoint changed");
         if ("PLAYER".equals(sourceType)) {
-            helper.assertValueEqual(playerUuid, row.sourceOwnerUuid(), action + " source player changed");
+            GameTestValues.assertValueEqual(helper, playerUuid, row.sourceOwnerUuid(), action + " source player changed");
         }
         if ("PLAYER".equals(targetType)) {
-            helper.assertValueEqual(playerUuid, row.targetOwnerUuid(), action + " target player changed");
+            GameTestValues.assertValueEqual(helper, playerUuid, row.targetOwnerUuid(), action + " target player changed");
         }
     }
 
     private static void assertGroundContinuity(GameTestHelper helper, MovementRow drop, MovementRow pickup) {
-        helper.assertValueEqual(drop.targetLevel(), pickup.sourceLevel(),
+        GameTestValues.assertValueEqual(helper, drop.targetLevel(), pickup.sourceLevel(),
                 "drop and pickup must remain in the same dimension");
         double blockDistance = Math.abs(drop.targetX() - pickup.sourceX())
                 + Math.abs(drop.targetY() - pickup.sourceY())
@@ -151,11 +151,11 @@ public final class ItemMovementConformanceFixture {
                 List<String> actions = new ArrayList<>();
                 while (result.next()) {
                     actions.add(result.getString("action_type"));
-                    helper.assertValueEqual("ITEMGRAPH_INTERNAL", result.getString("source_type"),
+                    GameTestValues.assertValueEqual(helper, "ITEMGRAPH_INTERNAL", result.getString("source_type"),
                             "movement replay must not create a non-native observation for its player");
                 }
                 List<String> expected = List.of("ADD_ITEM", "DROP_ITEM", "PICKUP_ITEM", "REMOVE_ITEM");
-                helper.assertValueEqual(expected, actions.stream().sorted().toList(),
+                GameTestValues.assertValueEqual(helper, expected, actions.stream().sorted().toList(),
                         "the replay player must have exactly the four expected new quantity observations");
             }
         } catch (SQLException failure) {

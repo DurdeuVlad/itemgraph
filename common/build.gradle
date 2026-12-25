@@ -1,5 +1,10 @@
 plugins {
-    id 'fabric-loom' version '1.10.5'
+    id 'net.neoforged.moddev.legacyforge' version '2.0.148'
+}
+
+// Plain Minecraft in Mojang names, with no loader on the classpath.
+legacyForge {
+    mcpVersion = rootProject.minecraft_version
 }
 
 configurations {
@@ -14,8 +19,6 @@ configurations {
 }
 
 dependencies {
-    minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
-    mappings loom.officialMojangMappings()
     implementation project(':core')
     sqliteBundle "org.xerial:sqlite-jdbc:${rootProject.sqlite_jdbc_version}"
 }
@@ -30,27 +33,18 @@ tasks.named('processResources', ProcessResources) {
     }
 }
 
-loom {
-    runs {
-        server {
-            server()
-            runDir '../run/common-server'
-        }
-    }
-}
-
 tasks.named('jar') {
     enabled = false
 }
-tasks.named('remapJar') {
+tasks.named('reobfJar') {
     enabled = false
 }
 
 tasks.register('verifySharedLoaderBoundary') {
     group = 'verification'
-    description = 'Rejects direct Fabric and NeoForge API imports from shared runtime code.'
+    description = 'Rejects direct Fabric and Forge API imports from shared runtime code.'
     doLast {
-        def forbidden = ~/^\s*import\s+(net\.neoforged\.|com\.neoforged\.|net\.fabricmc\.)/
+        def forbidden = ~/^\s*import\s+(net\.neoforged\.|net\.minecraftforge\.|net\.fabricmc\.)/
         def offenders = fileTree('src/main/java').matching { include '**/*.java' }.files.findAll { source ->
             source.readLines().any { it ==~ forbidden }
         }

@@ -1,4 +1,4 @@
-package com.itemgraph.neoforge.mixin;
+package com.itemgraph.forge.mixin;
 
 import com.google.gson.JsonObject;
 import com.itemgraph.audit.TransformationCapture;
@@ -17,7 +17,7 @@ import java.util.ArrayList;
 
 /**
  * Records completed brewing cycles at the same authoritative boundary on both
- * loaders. NeoForge's {@code PotionBrewEvent.Post} carries only the item list —
+ * loaders. Forge's {@code PotionBrewEvent.Post} carries only the item list —
  * no level or position — and {@code PlayerBrewedPotionEvent} fires when a
  * player takes a potion out, not when the transformation happens. The shared
  * {@code doBrew} boundary supplies level, position, pre/post slot states, and
@@ -51,7 +51,7 @@ public abstract class BrewingStandMixin {
             ItemStack post = items.get(slot);
             ItemStack before = pre[slot] != null ? pre[slot] : ItemStack.EMPTY;
             if (post != null && !post.isEmpty()
-                    && (before.isEmpty() || !ItemStack.isSameItemSameComponents(before, post))) {
+                    && (before.isEmpty() || !ItemStack.isSameItemSameTags(before, post))) {
                 outputs.add(new TransformationEvidence.ItemAmount(
                         ItemCanonicalizer.canonicalizeStack(post), post.getCount()));
             }
@@ -73,7 +73,7 @@ public abstract class BrewingStandMixin {
                 pos.getX(), pos.getY(), pos.getZ(),
                 inputs, inputs.isEmpty(), outputs.get(0), false,
                 TransformationEvidence.Outcome.COMPLETED, "brewing_stand",
-                "NeoForge mixin BrewingStandBlockEntity.doBrew", withOutputs(extra, outputs));
+                "Forge mixin BrewingStandBlockEntity.doBrew", withOutputs(extra, outputs));
     }
 
     private static ItemStack[] snapshot(NonNullList<ItemStack> items) {

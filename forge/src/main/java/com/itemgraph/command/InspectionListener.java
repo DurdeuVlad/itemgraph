@@ -14,17 +14,17 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.Leashable;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import java.util.ArrayList;
 import java.util.List;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.event.entity.player.AttackEntityEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 
 /**
  * Opens the read-only history views when inspection mode is active.
@@ -252,7 +252,7 @@ public class InspectionListener {
     private void denyEntityInteraction(ServerPlayer player, Level level, Entity target) {
         // Multipart entities are not networked under their part id; resync the
         // parent instead (the audit row still names the packet's actual target).
-        Entity resyncTarget = target instanceof net.neoforged.neoforge.entity.PartEntity<?> part
+        Entity resyncTarget = target instanceof net.minecraftforge.entity.PartEntity<?> part
                 ? part.getParent() : target;
         // Mark the consume: a predicted non-consuming entity interact can emit a
         // useItem twin packet, which must stay covered if the mode clears first.
@@ -276,7 +276,7 @@ public class InspectionListener {
             }
             player.connection.send(new ClientboundSetEquipmentPacket(resyncTarget.getId(), equipment));
         }
-        if (resyncTarget instanceof Leashable leashable) {
+        if (resyncTarget instanceof Mob leashable) {
             player.connection.send(new ClientboundSetEntityLinkPacket(resyncTarget, leashable.getLeashHolder()));
         }
         player.connection.send(new ClientboundSetPassengersPacket(resyncTarget));

@@ -4,19 +4,19 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.level.BlockEvent;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
-/** NeoForge live-server acceptance for player-broken inventory blocks. */
+/** Forge live-server acceptance for player-broken inventory blocks. */
 @GameTestHolder("itemgraph")
 @PrefixGameTestTemplate(false)
 public final class ContainerBreakGameTests {
     private static final ThreadLocal<BlockPos> CANCELED_BREAK_POSITION = new ThreadLocal<>();
 
     static {
-        NeoForge.EVENT_BUS.addListener(ContainerBreakGameTests::cancelSelectedBreak);
+        MinecraftForge.EVENT_BUS.addListener(ContainerBreakGameTests::cancelSelectedBreak);
     }
 
     private ContainerBreakGameTests() { }
@@ -24,8 +24,8 @@ public final class ContainerBreakGameTests {
     @GameTest(templateNamespace = "itemgraph", template = "empty", batch = "itemgraph_container_break",
             timeoutTicks = 1_000)
     public static void successfulPlayerBreakPersistsExactContainerContents(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        ContainerBreakConformanceFixture.run(helper, player, "neoforge",
+        ServerPlayer player = GameTestValues.mockServerPlayerInLevel(helper);
+        ContainerBreakConformanceFixture.run(helper, player, "forge",
                 ContainerBreakGameTests::attemptCanceledBreak);
     }
 

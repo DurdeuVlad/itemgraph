@@ -52,9 +52,9 @@ final class ApiValidation {
             return new ValidationFailure("INVALID_INPUT", "registration must not be null");
         }
         if (!validModId(registration.modId())
-                || Set.of("itemgraph", "minecraft", "neoforge").contains(registration.modId())) {
+                || Set.of("itemgraph", "minecraft", "forge").contains(registration.modId())) {
             return new ValidationFailure("INVALID_MOD_ID",
-                    "modId must be a valid consumer NeoForge mod id");
+                    "modId must be a valid consumer Forge mod id");
         }
         if (!validDisplayName(registration.displayName())) {
             return new ValidationFailure("INVALID_DISPLAY_NAME",

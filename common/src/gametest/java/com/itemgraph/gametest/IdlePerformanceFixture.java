@@ -62,6 +62,7 @@ public final class IdlePerformanceFixture {
         }
 
         private long stopObservationServiceAndCountDurableRows() {
+            awaitEmptyQueue();
             int queuedBeforeStop = service.getQueueSize();
             long droppedBeforeStop = service.getTotalDropped();
             long unknownBeforeStop = service.getTotalPersistenceOutcomeUnknown();
@@ -76,6 +77,22 @@ public final class IdlePerformanceFixture {
                         - unknownBeforeStop));
             }
             return countDurableEvidenceRows();
+        }
+
+        /**
+         * The previous GameTest batch can end a moment before the writer stores its last
+         * events, and Minecraft 1.20.1 starts the next batch in the same tick.
+         */
+        private void awaitEmptyQueue() {
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            while (service.getQueueSize() != 0 && System.nanoTime() < deadline) {
+                try {
+                    Thread.sleep(50);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
         }
 
         /**

@@ -37,7 +37,7 @@ class RoutineTransferMergerTest {
 
         List<InternalObservation> summaries = merger.drain(61_000, false);
         assertEquals(1, summaries.size());
-        InternalObservation summary = summaries.getFirst();
+        InternalObservation summary = summaries.get(0);
         assertEquals(4, summary.amount());
         assertEquals(1_400, summary.timestampMs());
         assertEquals(1_800L, summary.timestampEndMs());

@@ -42,17 +42,17 @@ public final class BucketPickupConformanceFixture {
             statement.setDouble(5, fluidPos.getZ());
             try (var rows = statement.executeQuery()) {
                 helper.assertTrue(rows.next(), "successful water-bucket pickup must persist fluid evidence");
-                helper.assertValueEqual("BREAK_BLOCK", rows.getString("event_type"),
+                GameTestValues.assertValueEqual(helper, "BREAK_BLOCK", rows.getString("event_type"),
                         "fluid pickup must preserve GriefLogger's source-fluid removal action");
-                helper.assertValueEqual("minecraft:overworld", rows.getString("level_id"),
+                GameTestValues.assertValueEqual(helper, "minecraft:overworld", rows.getString("level_id"),
                         "fluid evidence dimension changed");
-                helper.assertValueEqual((double) fluidPos.getX(), rows.getDouble("x"),
+                GameTestValues.assertValueEqual(helper, (double) fluidPos.getX(), rows.getDouble("x"),
                         "fluid evidence X changed");
-                helper.assertValueEqual((double) fluidPos.getY(), rows.getDouble("y"),
+                GameTestValues.assertValueEqual(helper, (double) fluidPos.getY(), rows.getDouble("y"),
                         "fluid evidence Y changed");
-                helper.assertValueEqual((double) fluidPos.getZ(), rows.getDouble("z"),
+                GameTestValues.assertValueEqual(helper, (double) fluidPos.getZ(), rows.getDouble("z"),
                         "fluid evidence Z changed");
-                helper.assertValueEqual("minecraft:water", rows.getString("subject_id"),
+                GameTestValues.assertValueEqual(helper, "minecraft:water", rows.getString("subject_id"),
                         "fluid evidence must name the captured source-fluid block");
                 helper.assertTrue(rows.getString("detail") == null,
                         "fluid block evidence must not attach invented item or outcome data");
@@ -100,9 +100,9 @@ public final class BucketPickupConformanceFixture {
             statement.setDouble(5, fluidPos.getZ());
             try (var rows = statement.executeQuery()) {
                 helper.assertTrue(rows.next(), "bucket pickup result must persist fluid evidence at its source position");
-                helper.assertValueEqual("BREAK_BLOCK", rows.getString("event_type"),
+                GameTestValues.assertValueEqual(helper, "BREAK_BLOCK", rows.getString("event_type"),
                         "bucket pickup result must remain block audit evidence");
-                helper.assertValueEqual(subjectId, rows.getString("subject_id"),
+                GameTestValues.assertValueEqual(helper, subjectId, rows.getString("subject_id"),
                         "fluid evidence must use the returned bucket's fluid content");
                 helper.assertFalse(rows.next(), "one bucket pickup result must not duplicate fluid evidence");
             }

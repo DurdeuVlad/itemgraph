@@ -1,4 +1,4 @@
-package com.itemgraph.neoforge.mixin;
+package com.itemgraph.forge.mixin;
 
 import com.itemgraph.audit.AdminMutationCapture;
 import com.itemgraph.audit.ContainerBreakCapture;
@@ -14,9 +14,9 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 
 /**
- * NeoForge's BreakEvent runs before block removal. This return hook pairs the
+ * Forge's BreakEvent runs before block removal. This return hook pairs the
  * creative break callback with vanilla's actual success result. This wrap is a
- * last resort because NeoForge exposes no post-result block-break event in
+ * last resort because Forge exposes no post-result block-break event in
  * 1.21.1; the event alone cannot distinguish a canceled or failed mutation.
  */
 @Mixin(ServerPlayerGameMode.class)

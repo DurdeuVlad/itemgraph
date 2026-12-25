@@ -13,7 +13,7 @@ class ItemMetadataSqlTest {
     @Test
     void exactComponentPredicateIsBoundAndRetainsLegacyUnknownCandidates() {
         ItemMetadataPredicate predicate = AuditLookupFilters.parse(
-                "radius.1 component.example:relic={\"charge\":2}", 0L).itemPredicates().getFirst();
+                "radius.1 component.example:relic={\"charge\":2}", 0L).itemPredicates().get(0);
         StringBuilder sql = new StringBuilder("SELECT id FROM ig_item_fingerprints f WHERE 1=1");
         List<Object> args = new ArrayList<>();
 
@@ -31,7 +31,7 @@ class ItemMetadataSqlTest {
     @Test
     void transformationPredicateRequiresEitherTheSourceOrResultFingerprint() {
         ItemMetadataPredicate predicate = AuditLookupFilters.parse(
-                "radius.1 damage.8", 0L).itemPredicates().getFirst();
+                "radius.1 damage.8", 0L).itemPredicates().get(0);
         StringBuilder sql = new StringBuilder("SELECT id FROM ig_item_transformations t WHERE 1=1");
         List<Object> args = new ArrayList<>();
 
@@ -48,7 +48,7 @@ class ItemMetadataSqlTest {
     @Test
     void customNamePredicateTargetsCanonicalPlainTextAlias() {
         ItemMetadataPredicate predicate = AuditLookupFilters.parse(
-                "radius.1 name.\"Named relic\"", 0L).itemPredicates().getFirst();
+                "radius.1 name.\"Named relic\"", 0L).itemPredicates().get(0);
         StringBuilder sql = new StringBuilder("SELECT id FROM ig_item_fingerprints f WHERE 1=1");
         List<Object> args = new ArrayList<>();
 

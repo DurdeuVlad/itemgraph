@@ -3,7 +3,7 @@ package com.itemgraph.config;
 import com.electronwill.nightconfig.core.CommentedConfig;
 import com.itemgraph.db.DatabaseManager;
 import com.itemgraph.db.DatabaseSettings;
-import net.neoforged.neoforge.common.ModConfigSpec;
+import net.minecraftforge.common.ForgeConfigSpec;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -95,7 +95,7 @@ class ItemGraphConfigTest {
 
     @Test
     void testGroundBridgeMaxSecondsRangeValidation() {
-        var spec = ItemGraphConfig.GROUND_BRIDGE_MAX_SECONDS.getSpec();
+        var spec = specOf(ItemGraphConfig.GROUND_BRIDGE_MAX_SECONDS);
 
         // Valid values
         assertTrue(spec.test(300), "Default 300s must be valid");
@@ -109,7 +109,7 @@ class ItemGraphConfigTest {
     }
 
     @Test
-    void rejectsOutOfRangeIntegersBeforeNeoForgeCanNormalizeThem() {
+    void rejectsOutOfRangeIntegersBeforeForgeCanNormalizeThem() {
         assertAcceptedRange(ItemGraphConfig.DATABASE_PORT, 1, 65_535);
         assertAcceptedRange(ItemGraphConfig.DATABASE_CONNECTION_TIMEOUT_MS, 250, 120_000);
         assertAcceptedRange(ItemGraphConfig.GROUND_BRIDGE_MAX_SECONDS, 1, 86_400);
@@ -210,7 +210,7 @@ class ItemGraphConfigTest {
     }
 
     @Test
-    void configValuesRetainNeoForgeTypeMetadata() {
+    void configValuesRetainForgeTypeMetadata() {
         assertConfigType(String.class, ItemGraphConfig.DATABASE_PATH, ItemGraphConfig.DATABASE_BACKEND,
                 ItemGraphConfig.DATABASE_HOST, ItemGraphConfig.DATABASE_NAME, ItemGraphConfig.DATABASE_USERNAME,
                 ItemGraphConfig.DATABASE_PASSWORD, ItemGraphConfig.DATABASE_SSL_MODE,
@@ -224,9 +224,9 @@ class ItemGraphConfigTest {
                 ItemGraphConfig.GRIEFLOGGER_INTEGRATION_ENABLED);
     }
 
-    private static void assertConfigType(Class<?> expected, ModConfigSpec.ConfigValue<?>... configValues) {
-        for (ModConfigSpec.ConfigValue<?> configValue : configValues) {
-            assertEquals(expected, configValue.getSpec().getClazz(), String.join(".", configValue.getPath()));
+    private static void assertConfigType(Class<?> expected, ForgeConfigSpec.ConfigValue<?>... configValues) {
+        for (ForgeConfigSpec.ConfigValue<?> configValue : configValues) {
+            assertEquals(expected, specOf(configValue).getClazz(), String.join(".", configValue.getPath()));
         }
     }
 
@@ -270,7 +270,7 @@ class ItemGraphConfigTest {
         config.set(List.of("correlation", "ground_bridge_max_seconds"), 600);
         assertTrue(ItemGraphConfig.SPEC.isCorrect(config), "Custom in-range value must be correct");
 
-        // Invalid ranges fail before ModConfigSpec can normalize them to a bound/default.
+        // Invalid ranges fail before ForgeConfigSpec can normalize them to a bound/default.
         config.set(List.of("correlation", "ground_bridge_max_seconds"), -999);
         IllegalArgumentException underflow = assertThrows(IllegalArgumentException.class,
                 () -> ItemGraphConfig.SPEC.correct(config));
@@ -286,14 +286,19 @@ class ItemGraphConfigTest {
         assertEquals(100_000, config.getInt(List.of("correlation", "ground_bridge_max_seconds")));
     }
 
-    private static void assertRejectedValue(ModConfigSpec.ConfigValue<?> configValue, Object value, String key) {
+    private static void assertRejectedValue(ForgeConfigSpec.ConfigValue<?> configValue, Object value, String key) {
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
-                () -> configValue.getSpec().test(value), key + " must reject " + value);
+                () -> specOf(configValue).test(value), key + " must reject " + value);
         assertTrue(error.getMessage().contains(key), key + " error should identify the full config key");
     }
 
-    private static void assertAcceptedRange(ModConfigSpec.ConfigValue<Integer> configValue, int minimum, int maximum) {
-        assertTrue(configValue.getSpec().test(minimum), String.join(".", configValue.getPath()) + " minimum");
-        assertTrue(configValue.getSpec().test(maximum), String.join(".", configValue.getPath()) + " maximum");
+    private static void assertAcceptedRange(ForgeConfigSpec.ConfigValue<Integer> configValue, int minimum, int maximum) {
+        assertTrue(specOf(configValue).test(minimum), String.join(".", configValue.getPath()) + " minimum");
+        assertTrue(specOf(configValue).test(maximum), String.join(".", configValue.getPath()) + " maximum");
+    }
+
+    /** Forge 1.20.1 keeps the value specs on the config spec, not on the values. */
+    private static ForgeConfigSpec.ValueSpec specOf(ForgeConfigSpec.ConfigValue<?> configValue) {
+        return ItemGraphConfig.SPEC.get(configValue.getPath());
     }
 }

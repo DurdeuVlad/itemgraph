@@ -926,8 +926,7 @@ public final class ItemGraphCommands {
             case "enchantment" -> ctx.getSource().getServer().registryAccess()
                     .registryOrThrow(Registries.ENCHANTMENT).keySet().stream()
                     .map(ResourceLocation::toString).toList();
-            case "component" -> BuiltInRegistries.DATA_COMPONENT_TYPE.keySet().stream()
-                    .map(ResourceLocation::toString).toList();
+            case "component" -> com.itemgraph.canon.ItemTagComponents.knownIds();
             case "damage" -> List.of("0", "1", "10");
             default -> List.of();
         };
@@ -1112,7 +1111,7 @@ public final class ItemGraphCommands {
             List<String> lines = QueryFormatter.formatTrace(result);
             Map<Integer, QueryDispatcher.ChatHoverDetail> hovers = traceHovers(result, lines);
             if (!TraceQueryService.isNamedBy(fp, query)) {
-                lines.addFirst(QueryFormatter.traceClosest(query, fp));
+                lines.add(0, QueryFormatter.traceClosest(query, fp));
                 hovers = shiftedByOne(hovers);
             }
             return QueryDispatcher.QueryOutput.found(lines, locationsForHops(result), List.of(), hovers);
@@ -1992,7 +1991,7 @@ public final class ItemGraphCommands {
                     ItemGraphLanguage.text("status.short_counts",
                             "[ItemGraph] {0}: {1} item movements, {2} other events, and {3} inferred links recorded.",
                             modVersion, totalObservations, totalAuditEvents, activeEdges),
-                    statusLines.getLast(),
+                    statusLines.get(statusLines.size() - 1),
                     ItemGraphLanguage.text("status.short_more", "[ItemGraph] All diagnostics: /ig status full")));
         });
     }

@@ -141,7 +141,7 @@ class InternalObservationServiceTest {
         assertEquals(List.of(602.5, 602.5, 603.0, 602.0), there.stream().map(UnifiedEvidenceDetail::x).toList());
         List<UnifiedEvidenceDetail> spawn = queries.findFiltered(conn, near, level, 0, 64, 0, 20, 0);
         assertEquals(1, spawn.size());
-        assertEquals(0.0, spawn.getFirst().x());
+        assertEquals(0.0, spawn.get(0).x());
 
         // Records from before schema 25 stay findable, but no longer claim a place they never had.
         try (Statement statement = conn.createStatement()) {
@@ -793,7 +793,7 @@ class InternalObservationServiceTest {
                     "any event reported accepted during the race must be present in overflow recovery");
             PendingEvidenceSpool.Snapshot overflow = PendingEvidenceSpool.read(overflowPath);
             assertEquals(1, overflow.auditEvents().size());
-            assertEquals("race-with-corrupt-recovery", overflow.auditEvents().getFirst().detail());
+            assertEquals("race-with-corrupt-recovery", overflow.auditEvents().get(0).detail());
         } else {
             assertTrue(service.getTotalDropped() > 0,
                     "a producer blocked behind the failed recovery gate must be counted as rejected");
@@ -1315,7 +1315,7 @@ class InternalObservationServiceTest {
         assertTrue(metrics.largestBatchSize() <= service.getMaxBatchSize(),
                 "shutdown persistence must honor the configured batch bound");
 
-        PerformanceReportFixture.writeIfRequested("neoforge", "shutdown_saturation", java.util.Map.of(
+        PerformanceReportFixture.writeIfRequested("forge", "shutdown_saturation", java.util.Map.of(
                 "accepted_events", 10_000L,
                 "attempted_events", 10_001L,
                 "persisted_counter_delta", service.getTotalPersisted(),
@@ -1323,7 +1323,7 @@ class InternalObservationServiceTest {
                 "durable_rows", durableRows,
                 "queue_remaining", (long) service.getQueueSize(),
                 "elapsed_ms", elapsedMillis),
-                neoForgeGriefLoggerRuntimeState());
+                forgeGriefLoggerRuntimeState());
     }
 
     @Test
@@ -1346,8 +1346,8 @@ class InternalObservationServiceTest {
         service.clear();
     }
 
-    private static String neoForgeGriefLoggerRuntimeState() {
-        net.neoforged.fml.ModList modList = net.neoforged.fml.ModList.get();
+    private static String forgeGriefLoggerRuntimeState() {
+        net.minecraftforge.fml.ModList modList = net.minecraftforge.fml.ModList.get();
         return modList == null ? "unavailable" : modList.isLoaded("grieflogger") ? "present" : "absent";
     }
 

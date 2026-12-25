@@ -23,7 +23,7 @@ public final class PerformanceReportFixture {
         if (configuredDirectory == null || configuredDirectory.isBlank()) {
             return;
         }
-        if (!Set.of("fabric", "neoforge").contains(loader)) {
+        if (!Set.of("fabric", "forge").contains(loader)) {
             throw new IllegalArgumentException("unsupported performance-report loader: " + loader);
         }
         if (scenario == null || !scenario.matches("[a-z0-9_-]{1,64}")) {

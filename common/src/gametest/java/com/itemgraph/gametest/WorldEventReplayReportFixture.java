@@ -70,7 +70,7 @@ public final class WorldEventReplayReportFixture {
 
     public static boolean writeIfRequested(GameTestHelper helper, String loader, String scenario,
                                            long watermark, long cutoffWatermark) {
-        if (!Set.of("fabric", "neoforge").contains(loader)) {
+        if (!Set.of("fabric", "forge").contains(loader)) {
             throw new IllegalArgumentException("unsupported world-event report loader: " + loader);
         }
         Set<String> allowedTypes = SCENARIO_TYPES.get(scenario);

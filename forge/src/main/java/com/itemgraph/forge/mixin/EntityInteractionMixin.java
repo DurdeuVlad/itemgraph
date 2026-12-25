@@ -1,4 +1,4 @@
-package com.itemgraph.neoforge.mixin;
+package com.itemgraph.forge.mixin;
 
 import com.itemgraph.ingest.EntityInteractionEvidence;
 import net.minecraft.server.level.ServerPlayer;

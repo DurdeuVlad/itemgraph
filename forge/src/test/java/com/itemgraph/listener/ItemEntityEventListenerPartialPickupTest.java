@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * Unit tests for {@link ItemEntityEventListener#resolvePendingPickup} (partial-pickup
  * Pre/Post pairing).
  *
- * <p>NeoForge 21.1.248 gates {@code ItemEntityPickupEvent.Post} on
+ * <p>Forge 21.1.248 gates {@code ItemEntityPickupEvent.Post} on
  * {@code Inventory.add()} returning true, which is false for a partial absorb, so a
  * reduced-but-alive item entity after a Pre is the only observable signal of a
  * partial pickup.

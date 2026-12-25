@@ -12,11 +12,11 @@ import net.minecraft.world.entity.projectile.ThrowableItemProjectile;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.UseAnim;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerDestroyItemEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.event.entity.living.LivingEntityUseItemEvent;
+import net.minecraftforge.event.entity.player.PlayerDestroyItemEvent;
 
-/** Native NeoForge coverage for GriefLogger's item consume, break, throw, and projectile actions. */
+/** Native Forge coverage for GriefLogger's item consume, break, throw, and projectile actions. */
 public final class NativeItemActionEventListener {
 
     @SubscribeEvent
@@ -40,7 +40,7 @@ public final class NativeItemActionEventListener {
         }
         boolean consumed = result.isEmpty()
                 || result.getCount() < original.getCount()
-                || !ItemStack.isSameItemSameComponents(original, result);
+                || !ItemStack.isSameItemSameTags(original, result);
         if (consumed) {
             submitUnknown(player, "CONSUME_ITEM", original.copy(), 1);
         }
@@ -72,7 +72,7 @@ public final class NativeItemActionEventListener {
         ItemStack stack = projectile instanceof ThrowableItemProjectile throwable
                 ? throwable.getItem()
                 : projectile instanceof AbstractArrow arrow
-                ? arrow.getPickupItemStackOrigin()
+                ? ((com.itemgraph.forge.mixin.AbstractArrowAccessor) arrow).itemgraph$getPickupItem()
                 : ItemStack.EMPTY;
         if (stack == null || stack.isEmpty()) {
             return;
@@ -107,7 +107,7 @@ public final class NativeItemActionEventListener {
             return;
         }
         ItemStack stack = projectile instanceof AbstractArrow arrow
-                ? arrow.getPickupItemStackOrigin()
+                ? ((com.itemgraph.forge.mixin.AbstractArrowAccessor) arrow).itemgraph$getPickupItem()
                 : projectile instanceof ItemSupplier supplier ? supplier.getItem() : ItemStack.EMPTY;
         if (stack == null || stack.isEmpty()) {
             return;

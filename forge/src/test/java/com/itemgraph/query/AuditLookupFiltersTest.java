@@ -76,7 +76,7 @@ class AuditLookupFiltersTest {
         AuditLookupFilters filters = AuditLookupFilters.parse(
                 "radius.1 component.example:text={\"text\":\"line\\nnext\"}", 0L);
 
-        assertEquals("{\"text\":\"line\\nnext\"}", filters.itemPredicates().getFirst().value());
+        assertEquals("{\"text\":\"line\\nnext\"}", filters.itemPredicates().get(0).value());
     }
 
     @Test

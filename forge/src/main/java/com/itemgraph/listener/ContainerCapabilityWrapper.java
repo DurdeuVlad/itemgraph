@@ -8,7 +8,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.items.IItemHandlerModifiable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -48,6 +49,13 @@ public class ContainerCapabilityWrapper implements IItemHandler {
         this.delegate = delegate;
         this.pos = pos;
         this.dimension = dimension;
+    }
+
+    /** Wraps {@code delegate}, keeping {@link IItemHandlerModifiable} when it has it. */
+    static ContainerCapabilityWrapper of(IItemHandler delegate, BlockPos pos, ResourceKey<Level> dimension) {
+        return delegate instanceof IItemHandlerModifiable modifiable
+                ? new ContainerCapabilityObserver.Modifiable(modifiable, pos, dimension)
+                : new ContainerCapabilityWrapper(delegate, pos, dimension);
     }
 
     // -------------------------------------------------------------------------
@@ -107,6 +115,23 @@ public class ContainerCapabilityWrapper implements IItemHandler {
      */
     static boolean shouldEmit(boolean simulate, int requestedCount, int remainderCount) {
         return !simulate && requestedCount != remainderCount;
+    }
+
+    /** Observes a slot overwritten through {@link IItemHandlerModifiable#setStackInSlot}. */
+    final void emitReplacement(ItemStack before, ItemStack after) {
+        if (ItemStack.isSameItemSameTags(before, after)) {
+            int change = after.getCount() - before.getCount();
+            if (change != 0) {
+                emitObservation(change > 0 ? "INSERT" : "EXTRACT", after.copyWithCount(Math.abs(change)));
+            }
+            return;
+        }
+        if (!before.isEmpty()) {
+            emitObservation("EXTRACT", before);
+        }
+        if (!after.isEmpty()) {
+            emitObservation("INSERT", after);
+        }
     }
 
     private void emitObservation(String direction, ItemStack stack) {

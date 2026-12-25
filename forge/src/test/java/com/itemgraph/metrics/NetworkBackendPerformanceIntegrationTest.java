@@ -92,13 +92,13 @@ class NetworkBackendPerformanceIntegrationTest {
     @Test
     void mariadbQueueAndConcurrentLookupProbe() throws Exception {
         runBackendProbe("ITEMGRAPH_TEST_MARIADB_URL", "ITEMGRAPH_TEST_MARIADB_USER",
-                "ITEMGRAPH_TEST_MARIADB_PASSWORD", "mariadb", "disable", "neoforge");
+                "ITEMGRAPH_TEST_MARIADB_PASSWORD", "mariadb", "disable", "forge");
     }
 
     @Test
     void mysqlQueueAndConcurrentLookupProbe() throws Exception {
         runBackendProbe("ITEMGRAPH_TEST_MYSQL_URL", "ITEMGRAPH_TEST_MYSQL_USER",
-                "ITEMGRAPH_TEST_MYSQL_PASSWORD", "mysql", "trust", "neoforge");
+                "ITEMGRAPH_TEST_MYSQL_PASSWORD", "mysql", "trust", "forge");
     }
 
     private static void runBackendProbe(String urlKey, String userKey, String passwordKey,
@@ -336,7 +336,7 @@ class NetworkBackendPerformanceIntegrationTest {
             assertEquals(0, commandCallbackFailures.sum(), "registered command callbacks must not fail");
             assertTrue(overlappingRegisteredCommands > 0,
                     "a registered lookup callback must complete while events are being submitted");
-            PerformanceReportFixture.writeIfRequested("neoforge", "backend_" + flavor + "_matrix",
+            PerformanceReportFixture.writeIfRequested("forge", "backend_" + flavor + "_matrix",
                     Map.ofEntries(
                             Map.entry("accepted_events", (long) EVENT_COUNT),
                             Map.entry("persisted_counter_delta", persisted),
@@ -357,7 +357,7 @@ class NetworkBackendPerformanceIntegrationTest {
                             Map.entry("modded_inventory_events", (long) (EVENT_COUNT / 3 + 1)),
                             Map.entry("enqueue_total_ns", enqueueNanos),
                             Map.entry("elapsed_ms", elapsedMillis)),
-                    neoForgeGriefLoggerRuntimeState());
+                    forgeGriefLoggerRuntimeState());
         } finally {
             try {
                 beginReadersCleanup(readers);
@@ -436,7 +436,7 @@ class NetworkBackendPerformanceIntegrationTest {
                 Map.entry("correlation_samples", after.correlation().count() - before.correlation().count()),
                 Map.entry("heap_used_before_bytes", before.heapUsedBytes()),
                 Map.entry("heap_used_after_bytes", after.heapUsedBytes())),
-                "neoforge".equals(loader) ? neoForgeGriefLoggerRuntimeState() : "absent");
+                "forge".equals(loader) ? forgeGriefLoggerRuntimeState() : "absent");
     }
 
     private static long countDurableEvidenceRows(DatabaseManager database) {
@@ -454,8 +454,8 @@ class NetworkBackendPerformanceIntegrationTest {
         }
     }
 
-    private static String neoForgeGriefLoggerRuntimeState() {
-        net.neoforged.fml.ModList modList = net.neoforged.fml.ModList.get();
+    private static String forgeGriefLoggerRuntimeState() {
+        net.minecraftforge.fml.ModList modList = net.minecraftforge.fml.ModList.get();
         return modList == null ? "unavailable" : modList.isLoaded("grieflogger") ? "present" : "absent";
     }
 

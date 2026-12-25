@@ -31,8 +31,10 @@ public record TracePage(
 
     /** The same page with its newest step first; "next" then leads to older steps. */
     public TracePage newestFirst() {
+        List<TraceHop> newestFirst = new java.util.ArrayList<>(hops);
+        java.util.Collections.reverse(newestFirst);
         return new TracePage(targetDescription, resolution, fingerprint, targetNode, candidates, nodeCandidates,
-                hops.reversed(), window, pageSize, nextCursor, hasNext, previousCursor, hasPrevious);
+                newestFirst, window, pageSize, nextCursor, hasNext, previousCursor, hasPrevious);
     }
 
     public TracePage {

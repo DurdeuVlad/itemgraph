@@ -303,20 +303,20 @@ public final class EnvironmentalWorldEventConformanceFixture {
                 helper.assertTrue(rows.getString("player_uuid") == null,
                         "a world callback attempt must not fabricate a player actor");
                 String detail = rows.getString("detail");
-                helper.assertValueEqual(detail, new String(rows.getBytes("raw_data"), StandardCharsets.UTF_8),
+                GameTestValues.assertValueEqual(helper, detail, new String(rows.getBytes("raw_data"), StandardCharsets.UTF_8),
                         "failed fire-write raw and formatted evidence differ");
                 var payload = JsonParser.parseString(detail).getAsJsonObject();
-                helper.assertValueEqual("OBSERVED", payload.get("evidence_class").getAsString(),
+                GameTestValues.assertValueEqual(helper, "OBSERVED", payload.get("evidence_class").getAsString(),
                         "the callback result is observed evidence");
-                helper.assertValueEqual("GAME_CALLBACK_ATTEMPT", payload.get("source_reliability").getAsString(),
+                GameTestValues.assertValueEqual(helper, "GAME_CALLBACK_ATTEMPT", payload.get("source_reliability").getAsString(),
                         "a false write result must not be represented as a direct state delta");
-                helper.assertValueEqual("UNCHANGED", payload.get("outcome").getAsString(),
+                GameTestValues.assertValueEqual(helper, "UNCHANGED", payload.get("outcome").getAsString(),
                         "a false write result must be recorded as unchanged");
-                helper.assertValueEqual("NONE", payload.get("quantity_semantics").getAsString(),
+                GameTestValues.assertValueEqual(helper, "NONE", payload.get("quantity_semantics").getAsString(),
                         "a failed block write must not claim item quantity");
                 helper.assertFalse(payload.has("before_state"), "the failed write must not claim a state delta");
                 helper.assertFalse(payload.has("after_state"), "the failed write must not claim a state delta");
-                helper.assertValueEqual("RETURNED_FALSE", payload.getAsJsonObject("metadata")
+                GameTestValues.assertValueEqual(helper, "RETURNED_FALSE", payload.getAsJsonObject("metadata")
                         .get("callback_result").getAsString(), "the callback return value must be retained");
                 helper.assertFalse(rows.next(), "one fixture callback must emit exactly one attempt row");
             }
@@ -344,28 +344,28 @@ public final class EnvironmentalWorldEventConformanceFixture {
                 while (rows.next()) {
                     String eventType = rows.getString("event_type");
                     String detail = rows.getString("detail");
-                    helper.assertValueEqual(detail, new String(rows.getBytes("raw_data"), StandardCharsets.UTF_8),
+                    GameTestValues.assertValueEqual(helper, detail, new String(rows.getBytes("raw_data"), StandardCharsets.UTF_8),
                             family + " exceptional raw and formatted evidence differ");
                     var payload = JsonParser.parseString(detail).getAsJsonObject();
-                    helper.assertValueEqual("NONE", payload.get("quantity_semantics").getAsString(),
+                    GameTestValues.assertValueEqual(helper, "NONE", payload.get("quantity_semantics").getAsString(),
                             family + " exceptional evidence must not invent item quantity");
                     var metadata = payload.getAsJsonObject("metadata");
-                    helper.assertValueEqual("THREW", metadata.get("callback_result").getAsString(),
+                    GameTestValues.assertValueEqual(helper, "THREW", metadata.get("callback_result").getAsString(),
                             family + " exceptional evidence must preserve the throw result");
-                    helper.assertValueEqual(family, metadata.get("cause_family").getAsString(),
+                    GameTestValues.assertValueEqual(helper, family, metadata.get("cause_family").getAsString(),
                             family + " exceptional evidence changed cause family");
                     String rowCauseId = metadata.get("cause_event_id").getAsString();
                     if (causeId == null) {
                         causeId = rowCauseId;
                     } else {
-                        helper.assertValueEqual(causeId, rowCauseId,
+                        GameTestValues.assertValueEqual(helper, causeId, rowCauseId,
                                 family + " observed delta and unresolved marker must share a cause ID");
                     }
                     if (observedEventType.equals(eventType)) {
                         foundObserved = true;
-                        helper.assertValueEqual("OBSERVED", payload.get("evidence_class").getAsString(),
+                        GameTestValues.assertValueEqual(helper, "OBSERVED", payload.get("evidence_class").getAsString(),
                                 family + " actual state delta must remain observed evidence");
-                        helper.assertValueEqual("CONFIRMED_CHANGE", payload.get("outcome").getAsString(),
+                        GameTestValues.assertValueEqual(helper, "CONFIRMED_CHANGE", payload.get("outcome").getAsString(),
                                 family + " actual state delta must remain confirmed");
                         if ("falling_block".equals(family)) {
                             helper.assertFalse(metadata.has("entity_uuid"),
@@ -373,11 +373,11 @@ public final class EnvironmentalWorldEventConformanceFixture {
                         }
                     } else {
                         foundUnresolved = true;
-                        helper.assertValueEqual("UNRESOLVED", payload.get("evidence_class").getAsString(),
+                        GameTestValues.assertValueEqual(helper, "UNRESOLVED", payload.get("evidence_class").getAsString(),
                                 family + " exceptional completion must be unresolved");
-                        helper.assertValueEqual("WORLD_EFFECT_PARTIAL", payload.get("reason_code").getAsString(),
+                        GameTestValues.assertValueEqual(helper, "WORLD_EFFECT_PARTIAL", payload.get("reason_code").getAsString(),
                                 family + " exceptional completion must use the partial reason");
-                        helper.assertValueEqual("1", metadata.get("callback_exception_count").getAsString(),
+                        GameTestValues.assertValueEqual(helper, "1", metadata.get("callback_exception_count").getAsString(),
                                 family + " exceptional completion must count its exception");
                     }
                 }
@@ -403,25 +403,25 @@ public final class EnvironmentalWorldEventConformanceFixture {
                 int rowCount = 0;
                 while (rows.next()) {
                     rowCount++;
-                    helper.assertValueEqual("WORLD_EFFECT_UNRESOLVED", rows.getString("event_type"),
+                    GameTestValues.assertValueEqual(helper, "WORLD_EFFECT_UNRESOLVED", rows.getString("event_type"),
                             "falling-block throw before source removal must not claim an observed delta");
                     String detail = rows.getString("detail");
-                    helper.assertValueEqual(detail, new String(rows.getBytes("raw_data"), StandardCharsets.UTF_8),
+                    GameTestValues.assertValueEqual(helper, detail, new String(rows.getBytes("raw_data"), StandardCharsets.UTF_8),
                             "early falling throw raw and formatted evidence differ");
                     var payload = JsonParser.parseString(detail).getAsJsonObject();
-                    helper.assertValueEqual("UNRESOLVED", payload.get("evidence_class").getAsString(),
+                    GameTestValues.assertValueEqual(helper, "UNRESOLVED", payload.get("evidence_class").getAsString(),
                             "early falling throw must remain unresolved");
-                    helper.assertValueEqual("WORLD_EFFECT_PARTIAL", payload.get("reason_code").getAsString(),
+                    GameTestValues.assertValueEqual(helper, "WORLD_EFFECT_PARTIAL", payload.get("reason_code").getAsString(),
                             "early falling throw must use the partial reason");
                     var metadata = payload.getAsJsonObject("metadata");
-                    helper.assertValueEqual("THREW", metadata.get("callback_result").getAsString(),
+                    GameTestValues.assertValueEqual(helper, "THREW", metadata.get("callback_result").getAsString(),
                             "early falling throw must retain the exceptional result");
                     helper.assertFalse(metadata.has("movement"),
                             "early falling throw must not claim that the source was removed");
                     helper.assertFalse(metadata.has("entity_uuid"),
                             "early falling throw must not invent an entity UUID");
                 }
-                helper.assertValueEqual(1, rowCount,
+                GameTestValues.assertValueEqual(helper, 1, rowCount,
                         "early falling throw must persist one unresolved row and no source delta");
             }
         } catch (SQLException failure) {
@@ -445,33 +445,33 @@ public final class EnvironmentalWorldEventConformanceFixture {
                 helper.assertTrue(rows.getString("player_uuid") == null,
                         movement + " must not fabricate a player actor");
                 String detail = rows.getString("detail");
-                helper.assertValueEqual(detail, new String(rows.getBytes("raw_data"), StandardCharsets.UTF_8),
+                GameTestValues.assertValueEqual(helper, detail, new String(rows.getBytes("raw_data"), StandardCharsets.UTF_8),
                         movement + " raw and formatted evidence differ");
                 var payload = JsonParser.parseString(detail).getAsJsonObject();
-                helper.assertValueEqual("OBSERVED", payload.get("evidence_class").getAsString(),
+                GameTestValues.assertValueEqual(helper, "OBSERVED", payload.get("evidence_class").getAsString(),
                         movement + " must remain observed evidence");
-                helper.assertValueEqual("NONE", payload.get("quantity_semantics").getAsString(),
+                GameTestValues.assertValueEqual(helper, "NONE", payload.get("quantity_semantics").getAsString(),
                         movement + " must not claim item quantity");
                 helper.assertTrue(!payload.get("before_state").getAsString()
                                 .equals(payload.get("after_state").getAsString()),
                         movement + " must contain an exact state delta");
                 var metadata = payload.getAsJsonObject("metadata");
-                helper.assertValueEqual(entityId, metadata.get("entity_uuid").getAsString(),
+                GameTestValues.assertValueEqual(helper, entityId, metadata.get("entity_uuid").getAsString(),
                         movement + " must identify the fixture Enderman");
-                helper.assertValueEqual("ENTITY", payload.getAsJsonObject("actor").get("kind").getAsString(),
+                GameTestValues.assertValueEqual(helper, "ENTITY", payload.getAsJsonObject("actor").get("kind").getAsString(),
                         movement + " must preserve actor kind separately from a player actor");
-                helper.assertValueEqual(entityId,
+                GameTestValues.assertValueEqual(helper, entityId,
                         payload.getAsJsonObject("actor").get("entity_uuid").getAsString(),
                         movement + " must preserve the Enderman's typed actor identity");
-                helper.assertValueEqual("minecraft:enderman",
+                GameTestValues.assertValueEqual(helper, "minecraft:enderman",
                         payload.getAsJsonObject("actor").get("entity_type").getAsString(),
                         movement + " must preserve the entity type");
-                helper.assertValueEqual("NOT_APPLICABLE",
+                GameTestValues.assertValueEqual(helper, "NOT_APPLICABLE",
                         payload.getAsJsonObject("owner_provenance").get("status").getAsString(),
                         movement + " must keep owner provenance distinct from actor identity");
-                helper.assertValueEqual(movement, metadata.get("movement").getAsString(),
+                GameTestValues.assertValueEqual(helper, movement, metadata.get("movement").getAsString(),
                         "Enderman direction metadata changed");
-                helper.assertValueEqual(captureBoundary, metadata.get("capture_boundary").getAsString(),
+                GameTestValues.assertValueEqual(helper, captureBoundary, metadata.get("capture_boundary").getAsString(),
                         "Enderman evidence came from the wrong write boundary");
                 helper.assertTrue(rows.getString("ingest_event_uuid") != null,
                         movement + " must have a durable ItemGraph evidence ID");
@@ -497,30 +497,30 @@ public final class EnvironmentalWorldEventConformanceFixture {
                 helper.assertTrue(rows.getString("player_uuid") == null,
                         movement + " attempt must not fabricate a player actor");
                 String detail = rows.getString("detail");
-                helper.assertValueEqual(detail, new String(rows.getBytes("raw_data"), StandardCharsets.UTF_8),
+                GameTestValues.assertValueEqual(helper, detail, new String(rows.getBytes("raw_data"), StandardCharsets.UTF_8),
                         movement + " attempt raw and formatted evidence differ");
                 var payload = JsonParser.parseString(detail).getAsJsonObject();
-                helper.assertValueEqual("OBSERVED", payload.get("evidence_class").getAsString(),
+                GameTestValues.assertValueEqual(helper, "OBSERVED", payload.get("evidence_class").getAsString(),
                         movement + " false callback must remain a directly observed attempt");
-                helper.assertValueEqual("UNCHANGED", payload.get("outcome").getAsString(),
+                GameTestValues.assertValueEqual(helper, "UNCHANGED", payload.get("outcome").getAsString(),
                         movement + " false callback must not claim a block change");
-                helper.assertValueEqual("NONE", payload.get("quantity_semantics").getAsString(),
+                GameTestValues.assertValueEqual(helper, "NONE", payload.get("quantity_semantics").getAsString(),
                         movement + " false callback must not claim item quantity");
                 helper.assertFalse(payload.has("before_state"), "failed callback must not claim a state delta");
                 helper.assertFalse(payload.has("after_state"), "failed callback must not claim a state delta");
-                helper.assertValueEqual("ENTITY", payload.getAsJsonObject("actor").get("kind").getAsString(),
+                GameTestValues.assertValueEqual(helper, "ENTITY", payload.getAsJsonObject("actor").get("kind").getAsString(),
                         movement + " attempt must preserve entity actor kind");
-                helper.assertValueEqual(entityId,
+                GameTestValues.assertValueEqual(helper, entityId,
                         payload.getAsJsonObject("actor").get("entity_uuid").getAsString(),
                         movement + " attempt must preserve Enderman identity");
                 var metadata = payload.getAsJsonObject("metadata");
-                helper.assertValueEqual("RETURNED_FALSE", metadata.get("callback_result").getAsString(),
+                GameTestValues.assertValueEqual(helper, "RETURNED_FALSE", metadata.get("callback_result").getAsString(),
                         movement + " attempt must preserve callback result");
-                helper.assertValueEqual(entityId, metadata.get("entity_uuid").getAsString(),
+                GameTestValues.assertValueEqual(helper, entityId, metadata.get("entity_uuid").getAsString(),
                         movement + " attempt metadata must preserve Enderman identity");
-                helper.assertValueEqual(movement, metadata.get("movement").getAsString(),
+                GameTestValues.assertValueEqual(helper, movement, metadata.get("movement").getAsString(),
                         movement + " attempt metadata must preserve direction");
-                helper.assertValueEqual(captureBoundary, metadata.get("capture_boundary").getAsString(),
+                GameTestValues.assertValueEqual(helper, captureBoundary, metadata.get("capture_boundary").getAsString(),
                         movement + " attempt came from the wrong write boundary");
                 helper.assertFalse(rows.next(), movement + " failed callback must emit exactly one attempt row");
             }
@@ -545,10 +545,10 @@ public final class EnvironmentalWorldEventConformanceFixture {
                 helper.assertTrue(sourceRows.next(), "falling-block source removal was not persisted at " + source);
                 var sourcePayload = parseVerifiedPayload(helper, sourceRows, "falling-block source");
                 var sourceMetadata = sourcePayload.getAsJsonObject("metadata");
-                helper.assertValueEqual("SOURCE_REMOVED", sourceMetadata.get("movement").getAsString(),
+                GameTestValues.assertValueEqual(helper, "SOURCE_REMOVED", sourceMetadata.get("movement").getAsString(),
                         "falling-block source movement changed");
                 String entityId = sourceMetadata.get("entity_uuid").getAsString();
-                helper.assertValueEqual(entityId, sourceMetadata.get("cause_event_id").getAsString(),
+                GameTestValues.assertValueEqual(helper, entityId, sourceMetadata.get("cause_event_id").getAsString(),
                         "falling-block cause identity must be its entity UUID");
 
                 try (var landingStatement = connection.prepareStatement("""
@@ -568,14 +568,14 @@ public final class EnvironmentalWorldEventConformanceFixture {
                                 + " has no persisted landing at " + landing);
                         var landingPayload = parseVerifiedPayload(helper, landingRows, "falling-block landing");
                         var landingMetadata = landingPayload.getAsJsonObject("metadata");
-                        helper.assertValueEqual("LANDING", landingMetadata.get("movement").getAsString(),
+                        GameTestValues.assertValueEqual(helper, "LANDING", landingMetadata.get("movement").getAsString(),
                                 "falling-block landing movement changed");
-                        helper.assertValueEqual(entityId, landingMetadata.get("cause_event_id").getAsString(),
+                        GameTestValues.assertValueEqual(helper, entityId, landingMetadata.get("cause_event_id").getAsString(),
                                 "falling-block landing must retain its source entity identity");
                         helper.assertTrue(!landingPayload.get("before_state").getAsString()
                                         .equals(landingPayload.get("after_state").getAsString()),
                                 "falling-block landing must contain an actual state delta");
-                        helper.assertValueEqual("Block{minecraft:sand}",
+                        GameTestValues.assertValueEqual(helper, "Block{minecraft:sand}",
                                 landingPayload.get("after_state").getAsString(),
                                 "falling-block landing recorded the wrong resulting block");
                     }
@@ -600,14 +600,14 @@ public final class EnvironmentalWorldEventConformanceFixture {
                                                                     java.sql.ResultSet rows,
                                                                     String label) throws SQLException {
         String detail = rows.getString("detail");
-        helper.assertValueEqual(detail, new String(rows.getBytes("raw_data"), StandardCharsets.UTF_8),
+        GameTestValues.assertValueEqual(helper, detail, new String(rows.getBytes("raw_data"), StandardCharsets.UTF_8),
                 label + " raw and formatted evidence differ");
         var payload = JsonParser.parseString(detail).getAsJsonObject();
-        helper.assertValueEqual(rows.getString("ingest_event_uuid"), payload.get("event_id").getAsString(),
+        GameTestValues.assertValueEqual(helper, rows.getString("ingest_event_uuid"), payload.get("event_id").getAsString(),
                 label + " evidence identity changed");
-        helper.assertValueEqual("OBSERVED", payload.get("evidence_class").getAsString(),
+        GameTestValues.assertValueEqual(helper, "OBSERVED", payload.get("evidence_class").getAsString(),
                 label + " must remain observed evidence");
-        helper.assertValueEqual("NONE", payload.get("quantity_semantics").getAsString(),
+        GameTestValues.assertValueEqual(helper, "NONE", payload.get("quantity_semantics").getAsString(),
                 label + " must not invent item quantity");
         helper.assertTrue(payload.get("before_state").getAsString()
                         .equals("Block{minecraft:sand}") || payload.get("after_state").getAsString()
@@ -655,16 +655,16 @@ public final class EnvironmentalWorldEventConformanceFixture {
                     helper.assertTrue(rows.getString("player_uuid") == null,
                             type + " must not invent a player actor");
                     String detail = rows.getString("detail");
-                    helper.assertValueEqual(detail, new String(rows.getBytes("raw_data"), StandardCharsets.UTF_8),
+                    GameTestValues.assertValueEqual(helper, detail, new String(rows.getBytes("raw_data"), StandardCharsets.UTF_8),
                             type + " raw and formatted evidence differ");
                     var payload = JsonParser.parseString(detail).getAsJsonObject();
-                    helper.assertValueEqual("OBSERVED", payload.get("evidence_class").getAsString(),
+                    GameTestValues.assertValueEqual(helper, "OBSERVED", payload.get("evidence_class").getAsString(),
                             type + " must retain observed evidence classification");
-                    helper.assertValueEqual("NONE", payload.get("quantity_semantics").getAsString(),
+                    GameTestValues.assertValueEqual(helper, "NONE", payload.get("quantity_semantics").getAsString(),
                             type + " must not claim item quantity");
-                    helper.assertValueEqual(rows.getString("ingest_event_uuid"),
+                    GameTestValues.assertValueEqual(helper, rows.getString("ingest_event_uuid"),
                             payload.get("event_id").getAsString(), type + " evidence identity changed");
-                    helper.assertValueEqual(family,
+                    GameTestValues.assertValueEqual(helper, family,
                             payload.getAsJsonObject("metadata").get("cause_family").getAsString(),
                             type + " cause family changed");
                     helper.assertTrue(!payload.get("before_state").getAsString()

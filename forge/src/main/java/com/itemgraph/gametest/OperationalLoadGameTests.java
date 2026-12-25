@@ -8,9 +8,9 @@ import com.itemgraph.gametest.PerformanceReportFixture;
 import com.itemgraph.ingest.InternalObservationService;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 import java.sql.SQLException;
 import java.util.Map;
@@ -19,7 +19,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** Development-only operational checks. NeoForge release jar tasks exclude this package. */
+/** Development-only operational checks. Forge release jar tasks exclude this package. */
 @GameTestHolder("itemgraph")
 @PrefixGameTestTemplate(false)
 public final class OperationalLoadGameTests {
@@ -35,7 +35,7 @@ public final class OperationalLoadGameTests {
     public static void idleSqliteWorkerProducesNoEvidenceWork(GameTestHelper helper) {
         boolean griefLoggerInstalled = ModList.get().isLoaded("grieflogger");
         helper.assertFalse(griefLoggerInstalled, "The isolated idle probe must run without GriefLogger installed");
-        IdlePerformanceFixture.run(helper, "neoforge", griefLoggerInstalled ? "present" : "absent");
+        IdlePerformanceFixture.run(helper, "forge", griefLoggerInstalled ? "present" : "absent");
     }
 
     @GameTest(templateNamespace = "itemgraph", template = "empty", batch = "zzzzz_itemgraph_correlation_burst",
@@ -44,7 +44,7 @@ public final class OperationalLoadGameTests {
         boolean griefLoggerInstalled = ModList.get().isLoaded("grieflogger");
         helper.assertFalse(griefLoggerInstalled,
                 "The isolated correlation probe must run without GriefLogger installed");
-        CorrelationPerformanceFixture.run(helper, "neoforge", griefLoggerInstalled ? "present" : "absent");
+        CorrelationPerformanceFixture.run(helper, "forge", griefLoggerInstalled ? "present" : "absent");
     }
 
     @GameTest(templateNamespace = "itemgraph", template = "empty", batch = "zz_itemgraph_queue_burst",
@@ -92,7 +92,7 @@ public final class OperationalLoadGameTests {
                 peakQueueSize[0] = Math.max(peakQueueSize[0], observations.getQueueSize());
                 if (batchNumber == BATCH_COUNT - 1) {
                     ItemGraph.LOGGER.info(
-                            "Issue #30 local NeoForge probe: loader=NeoForge 21.1.248 mc=1.21.1 "
+                            "Issue #30 local Forge probe: loader=Forge 21.1.248 mc=1.21.1 "
                                     + "grieflogger=false accepted={} batches={} batchSize={} "
                                     + "totalEnqueueMs={} maxServerThreadBatchMs={} peakQueue={} "
                                     + "queueCapacityPerType=10000 flushEveryTicks={} idlePollMs={} maxBatchSize={}",
@@ -191,14 +191,14 @@ public final class OperationalLoadGameTests {
                                              long persistedDelta, long droppedDelta, int queueRemaining,
                                              long durableRows) {
         ItemGraph.LOGGER.info(
-                "Issue #30 local NeoForge probe after worker drain: persistedDelta={} "
+                "Issue #30 local Forge probe after worker drain: persistedDelta={} "
                         + "droppedDelta={} queueRemaining={} durableProbeRows={}",
                 persistedDelta, droppedDelta, queueRemaining, durableRows);
         helper.assertTrue(maxBatchDurationNanos[0] < SERVER_TICK_BUDGET_NANOS,
                 "one batch of bounded queue submissions exceeded the 50 ms server tick budget");
-        helper.assertValueEqual((long) EVENT_COUNT, durableRows,
+        GameTestValues.assertValueEqual(helper, (long) EVENT_COUNT, durableRows,
                 "all accepted load-probe rows must be durable in ItemGraph's SQLite ledger");
-        PerformanceReportFixture.writeIfRequested("neoforge", "queue_burst", Map.of(
+        PerformanceReportFixture.writeIfRequested("forge", "queue_burst", Map.of(
                 "accepted_events", (long) EVENT_COUNT,
                 "batch_count", (long) BATCH_COUNT,
                 "batch_size", (long) EVENTS_PER_BATCH,

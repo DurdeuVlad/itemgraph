@@ -28,7 +28,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.flag.FeatureFlags;
-import net.neoforged.fml.loading.LoadingModList;
+import net.minecraftforge.fml.loading.LoadingModList;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -113,7 +113,7 @@ class ItemGraphCommandsHelpTest {
     @Test
     void commandOverviewFitsNarrowMinecraftChatAndRoutesByTask() {
         List<String> overview = CommandHelp.overviewLines();
-        assertTrue(overview.getFirst().contains("/ig near"),
+        assertTrue(overview.get(0).contains("/ig near"),
                 "the first-time overview must lead with the most common investigation task");
         assertTrue(overview.size() <= 5,
                 "first-time help should fit the existing five-line overview layout");
@@ -281,7 +281,7 @@ class ItemGraphCommandsHelpTest {
         assertTrue(catalogue.contains("| Craft, smelt, and anvil transformations |"));
         assertTrue(catalogue.contains("| Broken-container slot-removal observations |"));
         assertTrue(catalogue.contains("| Player-broken container break audit event |"));
-        assertTrue(catalogue.contains("Unregistered NeoForge modded inventories, backpacks, pipes"));
+        assertTrue(catalogue.contains("Unregistered Forge modded inventories, backpacks, pipes"));
         assertFalse(catalogue.contains("PR CI pending"));
         assertFalse(catalogue.contains("local tests passed"));
     }
@@ -555,7 +555,7 @@ class ItemGraphCommandsHelpTest {
     @BeforeAll
     static void initMinecraftRegistries() {
         if (LoadingModList.get() == null) {
-            LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
+            LoadingModList.of(List.of(), List.of(), null);
         }
         SharedConstants.tryDetectVersion();
         try {
@@ -656,10 +656,10 @@ class ItemGraphCommandsHelpTest {
         RootCommandNode<SharedSuggestionProvider> commandTree = (RootCommandNode) dispatcher.getRoot();
         FriendlyByteBuf encoded = new FriendlyByteBuf(Unpooled.buffer());
         try {
-            ClientboundCommandsPacket.STREAM_CODEC.encode(encoded, new ClientboundCommandsPacket(commandTree));
+            new ClientboundCommandsPacket(commandTree).write(encoded);
             assertTrue(encoded.readableBytes() > 0, "the registered command tree must produce a network payload");
 
-            ClientboundCommandsPacket decoded = ClientboundCommandsPacket.STREAM_CODEC.decode(encoded);
+            ClientboundCommandsPacket decoded = new ClientboundCommandsPacket(encoded);
             RootCommandNode<SharedSuggestionProvider> received = decoded.getRoot(
                     CommandBuildContext.simple(RegistryAccess.EMPTY, FeatureFlags.DEFAULT_FLAGS));
             var itemgraph = received.getChild("itemgraph");
@@ -1474,7 +1474,7 @@ class ItemGraphCommandsHelpTest {
                 Blocks.BREWING_STAND, Blocks.REPEATER, Blocks.HOPPER, Blocks.DROPPER,
                 Blocks.SHULKER_BOX, Blocks.BARREL, Blocks.GRINDSTONE, Blocks.STONE_BUTTON,
                 Blocks.LOOM, Blocks.CRAFTING_TABLE, Blocks.CARTOGRAPHY_TABLE, Blocks.ENCHANTING_TABLE,
-                Blocks.SMITHING_TABLE, Blocks.STONECUTTER, Blocks.CRAFTER, Blocks.VAULT,
+                Blocks.SMITHING_TABLE, Blocks.STONECUTTER,
                 Blocks.DAYLIGHT_DETECTOR, Blocks.OAK_SIGN, Blocks.LECTERN, Blocks.BEACON);
         for (net.minecraft.world.level.block.Block block : pinnedTargets) {
             when(level.getBlockState(target)).thenReturn(block.defaultBlockState());

@@ -1,4 +1,4 @@
-package com.itemgraph.neoforge.mixin;
+package com.itemgraph.forge.mixin;
 
 import net.minecraft.world.Container;
 import net.minecraft.world.inventory.ContainerLevelAccess;

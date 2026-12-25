@@ -19,7 +19,11 @@ plugins {
 
 rootProject.name = 'itemgraph'
 
-include 'core', 'common', 'fabric', 'neoforge'
+include 'core', 'common', 'forge'
+// -PskipFabric builds only the Forge side, for machines that cannot reach maven.fabricmc.net.
+if (!gradle.startParameter.projectProperties.containsKey('skipFabric')) {
+    include 'fabric'
+}
 
 // These binary consumer fixtures intentionally compile against built mod JARs.
 // Keep them out of unrelated unit-test configuration, and include them when a

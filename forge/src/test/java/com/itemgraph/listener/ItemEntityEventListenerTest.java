@@ -13,11 +13,12 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
-import net.neoforged.fml.loading.LoadingModList;
-import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
-import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
-import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.minecraftforge.fml.loading.LoadingModList;
+import net.minecraftforge.event.entity.item.ItemTossEvent;
+import net.minecraftforge.event.entity.living.LivingDropsEvent;
+import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.TickEvent;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,7 +42,7 @@ class ItemEntityEventListenerTest {
     @BeforeAll
     static void initMinecraft() {
         if (LoadingModList.get() == null) {
-            LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
+            LoadingModList.of(List.of(), List.of(), null);
         }
         SharedConstants.tryDetectVersion();
         try {
@@ -67,7 +68,7 @@ class ItemEntityEventListenerTest {
         Level level = mock(Level.class);
         when(player.level()).thenReturn(level);
 
-        ResourceKey<Level> dimKey = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse("minecraft:overworld"));
+        ResourceKey<Level> dimKey = ResourceKey.create(Registries.DIMENSION, new ResourceLocation("minecraft:overworld"));
         when(level.dimension()).thenReturn(dimKey);
 
         when(player.getUUID()).thenReturn(uuid);
@@ -76,7 +77,9 @@ class ItemEntityEventListenerTest {
     }
 
     private ItemEntity createMockItemEntity(UUID uuid, ItemStack stack, double x, double y, double z) {
-        ItemEntity entity = mock(ItemEntity.class);
+        // The accessor interface is added to the real class by a mixin, which unit tests do not run.
+        ItemEntity entity = mock(ItemEntity.class, withSettings().extraInterfaces(
+                com.itemgraph.forge.mixin.ItemEntityAccessor.class));
         when(entity.getUUID()).thenReturn(uuid);
         when(entity.getItem()).thenReturn(stack);
         when(entity.getX()).thenReturn(x);
@@ -98,11 +101,11 @@ class ItemEntityEventListenerTest {
         ItemTossEvent event = mock(ItemTossEvent.class);
         when(event.getPlayer()).thenReturn(player);
         when(event.getEntity()).thenReturn(entity);
-        when(entity.isAddedToLevel()).thenReturn(true);
+        when(entity.isAddedToWorld()).thenReturn(true);
 
         listener.onItemToss(event);
         verifyNoInteractions(mockTracker);
-        listener.onServerTick(mock(ServerTickEvent.Post.class));
+        listener.onServerTick(serverTickEnd());
 
         verify(mockTracker).recordDrop(
                 eq(itemUuid),
@@ -164,13 +167,13 @@ class ItemEntityEventListenerTest {
         ItemEntity entity = createMockItemEntity(itemUuid, new ItemStack(Items.DIAMOND, 5), 15, 65, -20);
         when(entity.onGround()).thenReturn(false);
         when(entity.getDeltaMovement()).thenReturn(new net.minecraft.world.phys.Vec3(0, -0.4, 0));
-        when(entity.isAddedToLevel()).thenReturn(true);
+        when(entity.isAddedToWorld()).thenReturn(true);
         ItemTossEvent event = mock(ItemTossEvent.class);
         when(event.getPlayer()).thenReturn(player);
         when(event.getEntity()).thenReturn(entity);
 
         listener.onItemToss(event);
-        listener.onServerTick(mock(ServerTickEvent.Post.class));
+        listener.onServerTick(serverTickEnd());
 
         verifyNoInteractions(mockTracker);
         assertTrue(pendingObservations().isEmpty(),
@@ -178,7 +181,7 @@ class ItemEntityEventListenerTest {
 
         when(entity.onGround()).thenReturn(true);
         when(entity.getY()).thenReturn(64.0);
-        listener.onServerTick(mock(ServerTickEvent.Post.class));
+        listener.onServerTick(serverTickEnd());
 
         verify(mockTracker).recordDrop(
                 eq(itemUuid),
@@ -194,7 +197,7 @@ class ItemEntityEventListenerTest {
         UUID itemUuid = UUID.randomUUID();
         Player player = createMockPlayer(playerUuid);
         ItemEntity entity = createMockItemEntity(itemUuid, new ItemStack(Items.DIAMOND, 5), 15, 65, -20);
-        when(entity.isAddedToLevel()).thenReturn(true);
+        when(entity.isAddedToWorld()).thenReturn(true);
         when(entity.onGround()).thenReturn(false);
         when(entity.getDeltaMovement()).thenReturn(new net.minecraft.world.phys.Vec3(0, -0.4, 0));
         ItemTossEvent event = mock(ItemTossEvent.class);
@@ -202,12 +205,12 @@ class ItemEntityEventListenerTest {
         when(event.getEntity()).thenReturn(entity);
 
         listener.onItemToss(event);
-        listener.onServerTick(mock(ServerTickEvent.Post.class));
+        listener.onServerTick(serverTickEnd());
         verifyNoInteractions(mockTracker);
 
         when(entity.isRemoved()).thenReturn(true);
         when(entity.getY()).thenReturn(64.0);
-        listener.onServerTick(mock(ServerTickEvent.Post.class));
+        listener.onServerTick(serverTickEnd());
 
         verify(mockTracker).recordDrop(
                 eq(itemUuid), eq(playerUuid), eq("minecraft:overworld"),
@@ -222,14 +225,14 @@ class ItemEntityEventListenerTest {
     void removedBeforeAddStaysUnresolved() {
         Player player = createMockPlayer(UUID.randomUUID());
         ItemEntity entity = createMockItemEntity(UUID.randomUUID(), new ItemStack(Items.DIAMOND, 5), 15, 64, -20);
-        when(entity.isAddedToLevel()).thenReturn(false);
+        when(entity.isAddedToWorld()).thenReturn(false);
         when(entity.isRemoved()).thenReturn(true);
         ItemTossEvent event = mock(ItemTossEvent.class);
         when(event.getPlayer()).thenReturn(player);
         when(event.getEntity()).thenReturn(entity);
 
         listener.onItemToss(event);
-        listener.onServerTick(mock(ServerTickEvent.Post.class));
+        listener.onServerTick(serverTickEnd());
 
         InternalObservationService.InternalObservation observation = pendingObservations().poll();
         assertNotNull(observation);
@@ -301,11 +304,10 @@ class ItemEntityEventListenerTest {
         ItemStack stack = new ItemStack(Items.EMERALD, 12);
         ItemEntity entity = createMockItemEntity(itemUuid, stack, 30.1, 70.0, 40.9);
 
-        ItemEntityPickupEvent.Post event = mock(ItemEntityPickupEvent.Post.class);
-        when(event.getPlayer()).thenReturn(player);
-        when(event.getItemEntity()).thenReturn(entity);
-        when(event.getOriginalStack()).thenReturn(stack);
-        when(event.getCurrentStack()).thenReturn(ItemStack.EMPTY);
+        PlayerEvent.ItemPickupEvent event = mock(PlayerEvent.ItemPickupEvent.class);
+        when(event.getEntity()).thenReturn(player);
+        when(event.getOriginalEntity()).thenReturn(entity);
+        when(event.getStack()).thenReturn(stack);
 
         listener.onItemPickup(event);
 
@@ -327,15 +329,13 @@ class ItemEntityEventListenerTest {
         UUID playerUuid = UUID.randomUUID();
         Player player = createMockPlayer(playerUuid);
         UUID itemUuid = UUID.randomUUID();
-        ItemStack originalStack = new ItemStack(Items.EMERALD, 12);
         ItemStack remainder = new ItemStack(Items.EMERALD, 5);
-        ItemEntity entity = createMockItemEntity(itemUuid, originalStack, 30.1, 70.0, 40.9);
+        ItemEntity entity = createMockItemEntity(itemUuid, remainder, 30.1, 70.0, 40.9);
 
-        ItemEntityPickupEvent.Post event = mock(ItemEntityPickupEvent.Post.class);
-        when(event.getPlayer()).thenReturn(player);
-        when(event.getItemEntity()).thenReturn(entity);
-        when(event.getOriginalStack()).thenReturn(originalStack);
-        when(event.getCurrentStack()).thenReturn(remainder);
+        PlayerEvent.ItemPickupEvent event = mock(PlayerEvent.ItemPickupEvent.class);
+        when(event.getEntity()).thenReturn(player);
+        when(event.getOriginalEntity()).thenReturn(entity);
+        when(event.getStack()).thenReturn(new ItemStack(Items.EMERALD, 7));
 
         listener.onItemPickup(event);
 
@@ -358,13 +358,65 @@ class ItemEntityEventListenerTest {
         Player player = createMockPlayer(playerUuid);
         ItemEntity entity = createMockItemEntity(UUID.randomUUID(), ItemStack.EMPTY, 0, 0, 0);
 
-        ItemEntityPickupEvent.Post event = mock(ItemEntityPickupEvent.Post.class);
-        when(event.getPlayer()).thenReturn(player);
-        when(event.getItemEntity()).thenReturn(entity);
-        when(event.getOriginalStack()).thenReturn(ItemStack.EMPTY);
+        PlayerEvent.ItemPickupEvent event = mock(PlayerEvent.ItemPickupEvent.class);
+        when(event.getEntity()).thenReturn(player);
+        when(event.getOriginalEntity()).thenReturn(entity);
+        when(event.getStack()).thenReturn(ItemStack.EMPTY);
 
         listener.onItemPickup(event);
         verifyNoInteractions(mockTracker);
+    }
+
+    @Test
+    void pickupHandledByAnotherModStillCountsTheItemsThatLeftTheGround() {
+        UUID playerUuid = UUID.randomUUID();
+        Player player = createMockPlayer(playerUuid);
+        UUID itemUuid = UUID.randomUUID();
+        ItemStack live = new ItemStack(Items.EMERALD, 12);
+        ItemEntity entity = createMockItemEntity(itemUuid, live, 30.1, 70.0, 40.9);
+
+        EntityItemPickupEvent before = mock(EntityItemPickupEvent.class);
+        when(before.getEntity()).thenReturn(player);
+        when(before.getItem()).thenReturn(entity);
+        listener.onItemPickupPre(before);
+
+        // A backpack handler takes 9 of 12 and answers ALLOW. Forge then reports only what its
+        // own inventory step moved after that, which is nothing.
+        live.shrink(9);
+        PlayerEvent.ItemPickupEvent event = mock(PlayerEvent.ItemPickupEvent.class);
+        when(event.getEntity()).thenReturn(player);
+        when(event.getOriginalEntity()).thenReturn(entity);
+        when(event.getStack()).thenReturn(ItemStack.EMPTY);
+        listener.onItemPickup(event);
+
+        verify(mockTracker).recordPickup(eq(itemUuid), eq(playerUuid), eq("minecraft:overworld"),
+                eq(30), eq(70), eq(40), eq("minecraft:emerald"), eq(9), anyLong());
+        InternalObservationService.InternalObservation observation = pendingObservations().poll();
+        assertNotNull(observation);
+        assertEquals("PICKUP_ITEM", observation.actionType());
+        assertEquals(9, observation.amount());
+
+        listener.onServerTick(serverTickEnd());
+        assertTrue(pendingObservations().isEmpty(), "the tick sweep must not count the same pickup again");
+    }
+
+    @Test
+    void serverTickStartDoesNothing() {
+        Player player = createMockPlayer(UUID.randomUUID());
+        ItemEntity entity = createMockItemEntity(UUID.randomUUID(), new ItemStack(Items.DIAMOND, 5), 15, 64, -20);
+        when(entity.isAddedToWorld()).thenReturn(true);
+        ItemTossEvent event = mock(ItemTossEvent.class);
+        when(event.getPlayer()).thenReturn(player);
+        when(event.getEntity()).thenReturn(entity);
+        listener.onItemToss(event);
+
+        listener.onServerTick(new TickEvent.ServerTickEvent(TickEvent.Phase.START, () -> true, null));
+
+        assertTrue(pendingObservations().isEmpty(), "Forge fires the tick event twice; only the end counts");
+    }
+
+    private static TickEvent.ServerTickEvent serverTickEnd() {
+        return new TickEvent.ServerTickEvent(TickEvent.Phase.END, () -> true, null);
     }
 
     @SuppressWarnings("unchecked")

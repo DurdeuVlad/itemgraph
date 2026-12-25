@@ -1,5 +1,6 @@
 package com.itemgraph.listener;
 
+import com.itemgraph.audit.ShiftClickedResult;
 import com.itemgraph.audit.TransformationCapture;
 import com.itemgraph.audit.TransformationEvidence;
 import com.itemgraph.audit.TransformationOutputEvidence;
@@ -10,19 +11,19 @@ import com.google.gson.JsonObject;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.event.GrindstoneEvent;
-import net.neoforged.neoforge.event.entity.player.AnvilRepairEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEnchantItemEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.entity.player.TradeWithVillagerEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.event.entity.player.AnvilRepairEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.entity.player.TradeWithVillagerEvent;
 
 /**
- * NeoForge event listener for item transformations (Phase 9).
+ * Forge event listener for item transformations (Phase 9).
  *
  * <p>Captures anvil renaming/repairs as source/result transformations. Crafting and
  * smelting record only the observed output as unresolved audit evidence because their
- * complete input sets are unavailable at the event boundary.
+ * complete input sets are unavailable at the event boundary. Enchanting and grindstone
+ * results come from {@code EnchantmentMenuMixin} and {@code GrindstoneResultSlotMixin},
+ * because Forge 1.20.1 has no enchanting event and its grindstone event has no player.
  */
 public class TransformationEventListener {
 
@@ -44,8 +45,8 @@ public class TransformationEventListener {
         }
 
         ItemStack left = event.getLeft();
-        ItemStack output = event.getOutput();
-        if (left == null || left.isEmpty() || output == null || output.isEmpty()) {
+        ItemStack output = ShiftClickedResult.taken(player, event.getOutput());
+        if (left == null || left.isEmpty() || output.isEmpty()) {
             return;
         }
 
@@ -131,102 +132,7 @@ public class TransformationEventListener {
                 new TransformationEvidence.ItemAmount(
                         ItemCanonicalizer.canonicalizeStack(result), result.getCount()),
                 TransformationEvidence.Outcome.COMPLETED, "merchant",
-                "NeoForge TradeWithVillagerEvent", extra);
-    }
-
-    @SubscribeEvent
-    public void onPlayerEnchantItem(PlayerEnchantItemEvent event) {
-        Player player = event.getEntity();
-        if (player == null || player.level().isClientSide()) {
-            return;
-        }
-        ItemStack enchanted = event.getEnchantedItem();
-        if (enchanted == null || enchanted.isEmpty()) {
-            return;
-        }
-        JsonObject extra = new JsonObject();
-        if (event.getEnchantments() != null && !event.getEnchantments().isEmpty()) {
-            var applied = new com.google.gson.JsonArray();
-            for (var instance : event.getEnchantments()) {
-                var ench = new JsonObject();
-                ench.addProperty("id", instance.enchantment.getKey() != null
-                        ? instance.enchantment.getKey().location().toString() : "unknown");
-                ench.addProperty("level", instance.level);
-                applied.add(ench);
-            }
-            extra.add("applied_enchantments", applied);
-        }
-        CanonicalItem resultCanonical = ItemCanonicalizer.canonicalizeStack(enchanted);
-        // The pre-enchant fingerprint and the lapis/level costs are not
-        // observable at this event boundary — mark inputs unobserved rather
-        // than inventing a pre-enchant state.
-        TransformationCapture.submit("ENCHANTING",
-                player.getUUID().toString(), player.getGameProfile().getName(),
-                player.level().dimension().location().toString(),
-                player.getX(), player.getY(), player.getZ(),
-                java.util.List.of(new TransformationEvidence.ItemAmount(resultCanonical, 1)),
-                true,
-                new TransformationEvidence.ItemAmount(resultCanonical, enchanted.getCount()),
-                TransformationEvidence.Outcome.COMPLETED, "enchanting_table",
-                "NeoForge PlayerEnchantItemEvent", extra);
-    }
-
-    @SubscribeEvent
-    public void onGrindstoneTake(GrindstoneEvent.OnTakeItem event) {
-        Player player = event.getPlayer();
-        if (player == null || player.level().isClientSide()) {
-            return;
-        }
-        var inputs = new java.util.ArrayList<TransformationEvidence.ItemAmount>();
-        ItemStack top = event.getTopItem();
-        ItemStack bottom = event.getBottomItem();
-        if (top != null && !top.isEmpty()) {
-            inputs.add(new TransformationEvidence.ItemAmount(
-                    ItemCanonicalizer.canonicalizeStack(top), top.getCount()));
-        }
-        if (bottom != null && !bottom.isEmpty()) {
-            inputs.add(new TransformationEvidence.ItemAmount(
-                    ItemCanonicalizer.canonicalizeStack(bottom), bottom.getCount()));
-        }
-        if (inputs.isEmpty()) {
-            return;
-        }
-        double[] position = {player.getX(), player.getY(), player.getZ()};
-        String[] level = {player.level().dimension().location().toString()};
-        var access = event.getContainerAccess();
-        if (access != null) {
-            // ContainerLevelAccess's evaluate() wraps the BiFunction's return in
-            // Optional.of(...), not Optional.ofNullable(...) - returning null here
-            // throws inside Optional.of and aborts this listener mid-dispatch,
-            // which in turn aborts NeoForge's GrindstoneEvent.OnTakeItem post(),
-            // preventing vanilla's own post-event slot consumption from running
-            // (observed as a grindstone item duplication exploit). The return
-            // value itself is unused here; any non-null sentinel is enough.
-            access.evaluate((lvl, pos) -> {
-                position[0] = pos.getX();
-                position[1] = pos.getY();
-                position[2] = pos.getZ();
-                level[0] = lvl.dimension().location().toString();
-                return Boolean.TRUE;
-            });
-        }
-        JsonObject extra = new JsonObject();
-        extra.addProperty("grindstone_xp", event.getXp());
-        ItemStack newTop = event.getNewTopItem();
-        ItemStack newBottom = event.getNewBottomItem();
-        if ((newTop != null && !newTop.isEmpty()) || (newBottom != null && !newBottom.isEmpty())) {
-            extra.addProperty("kept_input", true);
-        }
-        // The grindstone output item is the disenchanted/repaired result;
-        // the event carries the post-operation inputs, so the output stack
-        // itself is not exposed — record it as an unobserved output via the
-        // kept inputs rather than fabricating the result stack.
-        TransformationCapture.submit("GRINDSTONE",
-                player.getUUID().toString(), player.getGameProfile().getName(),
-                level[0], position[0], position[1], position[2],
-                inputs, false, null, true,
-                TransformationEvidence.Outcome.COMPLETED, "grindstone",
-                "NeoForge GrindstoneEvent.OnTakeItem", extra);
+                "Forge TradeWithVillagerEvent", extra);
     }
 
     private static String typedActor(net.minecraft.world.entity.Entity entity) {
@@ -255,7 +161,7 @@ public class TransformationEventListener {
                 "CRAFT_OUTPUT_UNRESOLVED", System.currentTimeMillis(),
                 player.getUUID().toString(), player.getGameProfile().getName(),
                 player.level().dimension().location().toString(), player.getX(), player.getY(), player.getZ(),
-                resultItem, output.getCount(), "NeoForge PlayerEvent.ItemCraftedEvent"));
+                resultItem, output.getCount(), "Forge PlayerEvent.ItemCraftedEvent"));
     }
 
     @SubscribeEvent
@@ -275,6 +181,6 @@ public class TransformationEventListener {
                 "SMELT_OUTPUT_UNRESOLVED", System.currentTimeMillis(),
                 player.getUUID().toString(), player.getGameProfile().getName(),
                 player.level().dimension().location().toString(), player.getX(), player.getY(), player.getZ(),
-                resultItem, output.getCount(), "NeoForge PlayerEvent.ItemSmeltedEvent"));
+                resultItem, output.getCount(), "Forge PlayerEvent.ItemSmeltedEvent"));
     }
 }

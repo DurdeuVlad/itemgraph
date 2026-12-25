@@ -552,7 +552,7 @@ public final class UnifiedEvidenceQueryService {
                     if (unsupportedType) {
                         reasonCode = definition == null ? "UNCLASSIFIED_TRANSFORMATION_TYPE"
                                 : firstNonBlank(definition.fabric().reasonCode(),
-                                firstNonBlank(definition.neoForge().reasonCode(),
+                                firstNonBlank(definition.forge().reasonCode(),
                                         "TRANSFORMATION_CAUSE_UNSUPPORTED"));
                         detail += " legacy_details=OMITTED evidence=UNRESOLVED reason=" + reasonCode
                                 + " quantity=UNKNOWN";

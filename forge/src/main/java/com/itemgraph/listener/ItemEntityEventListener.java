@@ -9,13 +9,14 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.common.util.TriState;
-import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
-import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
-import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.Event;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.event.entity.item.ItemTossEvent;
+import net.minecraftforge.event.entity.living.LivingDropsEvent;
+import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Iterator;
@@ -25,7 +26,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * NeoForge event listener for tracking item drops and pickups (Phase 8A + 0.2.0).
+ * Forge event listener for tracking item drops and pickups (Phase 8A + 0.2.0).
  *
  * <p>Phase 8A: Records ItemEntity UUIDs in {@link ItemEntityTracker} for UUID-based
  * ground-bridge correlation confidence boosting.
@@ -191,30 +192,25 @@ public class ItemEntityEventListener {
     }
 
     /**
-     * Records a pending pickup attempt. {@code Pre} fires unconditionally before
-     * {@code Inventory.add()}; if vanilla gating will skip the add entirely (pickup
-     * delay or non-matching target while the event result is DEFAULT, or an explicit
-     * FALSE veto), nothing can be absorbed and no entry is recorded.
+     * Records a pending pickup attempt. {@code EntityItemPickupEvent} fires before
+     * {@code Inventory.add()}; if vanilla skips the add because the item belongs to another
+     * player, nothing can be absorbed and no entry is recorded. The highest priority reads
+     * the full stack before another mod's handler moves part of it, for example into a
+     * backpack.
      */
-    @SubscribeEvent
-    public void onItemPickupPre(ItemEntityPickupEvent.Pre event) {
-        Player player = event.getPlayer();
-        ItemEntity itemEntity = event.getItemEntity();
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public void onItemPickupPre(EntityItemPickupEvent event) {
+        Player player = event.getEntity();
+        ItemEntity itemEntity = event.getItem();
         if (player == null || itemEntity == null || player.level().isClientSide()) {
             return;
         }
-        TriState canPickup = event.canPickup();
-        if (canPickup.isFalse()) {
+        if (itemEntity.hasPickUpDelay()) {
             return;
         }
-        if (!canPickup.isTrue()) {
-            if (itemEntity.hasPickUpDelay()) {
-                return;
-            }
-            UUID target = itemEntity.getTarget();
-            if (target != null && !target.equals(player.getUUID())) {
-                return;
-            }
+        UUID target = ((com.itemgraph.forge.mixin.ItemEntityAccessor) itemEntity).itemgraph$getTarget();
+        if (target != null && !target.equals(player.getUUID())) {
+            return;
         }
 
         ItemStack stack = itemEntity.getItem();
@@ -242,9 +238,9 @@ public class ItemEntityEventListener {
     }
 
     @SubscribeEvent
-    public void onItemPickup(ItemEntityPickupEvent.Post event) {
-        Player player = event.getPlayer();
-        ItemEntity itemEntity = event.getItemEntity();
+    public void onItemPickup(PlayerEvent.ItemPickupEvent event) {
+        Player player = event.getEntity();
+        ItemEntity itemEntity = event.getOriginalEntity();
         if (player == null || itemEntity == null) {
             return;
         }
@@ -254,24 +250,29 @@ public class ItemEntityEventListener {
 
         confirmPendingDrop(itemEntity.getUUID());
 
-        // Post reports the authoritative amount; cancel any pending Pre entry so the
+        // This event reports the authoritative amount; cancel any pending entry so the
         // tick sweep never double-counts this pickup.
-        pendingPickups.remove(itemEntity.getUUID());
+        PendingPickup pending = pendingPickups.remove(itemEntity.getUUID());
 
-        ItemStack stack = event.getOriginalStack();
-        if (stack.isEmpty()) {
+        // getStack() already holds only the amount the inventory absorbed. A handler that
+        // answered the earlier event with ALLOW moved the items itself before that count was
+        // taken, so the stack recorded then, minus what the entity still holds, can be larger.
+        ItemStack stack = event.getStack();
+        int amount = stack.getCount();
+        com.itemgraph.canon.CanonicalItem canonical;
+        if (pending != null && pending.playerUuid().equals(player.getUUID())) {
+            amount = Math.max(amount, pending.originalCount() - itemEntity.getItem().getCount());
+            canonical = pending.canonical();
+        } else if (!stack.isEmpty()) {
+            canonical = com.itemgraph.canon.ItemCanonicalizer.canonicalizeStack(stack);
+        } else {
             return;
         }
-
-        // getOriginalStack() is the stack BEFORE pickup; a nearly-full inventory can
-        // absorb only part of it. The moved quantity is original minus what the
-        // ItemEntity still holds (NeoForge exposes getCurrentStack() for exactly this).
-        int amount = stack.getCount() - event.getCurrentStack().getCount();
         if (amount <= 0) {
             return;
         }
 
-        String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        String itemId = canonical.itemId();
         String level = player.level().dimension().location().toString();
         int x = (int) Math.floor(itemEntity.getX());
         int y = (int) Math.floor(itemEntity.getY());
@@ -286,8 +287,6 @@ public class ItemEntityEventListener {
         );
 
         // 0.2.0: Write full PICKUP_ITEM observation (GROUND -> player)
-        com.itemgraph.canon.CanonicalItem canonical =
-                com.itemgraph.canon.ItemCanonicalizer.canonicalizeStack(stack);
         InternalObservationService.getInstance().submit(new InternalObservationService.InternalObservation(
                 now,
                 "PICKUP_ITEM",
@@ -389,7 +388,10 @@ public class ItemEntityEventListener {
      * remain unresolved rather than receiving a fabricated ground transfer.
      */
     @SubscribeEvent
-    public void onServerTick(ServerTickEvent.Post event) {
+    public void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         InternalObservationService.getInstance().onServerTick();
         long now = System.currentTimeMillis();
         resolvePendingDrops(now);
@@ -477,7 +479,7 @@ public class ItemEntityEventListener {
             PendingDrop pending = it.next().getValue();
             ItemEntity entity = pending.entity;
             if (!pending.observedAdded) {
-                if (!entity.isAddedToLevel()) {
+                if (!entity.isAddedToWorld()) {
                     if (entity.isRemoved() || nowMs >= pending.expiresAtMs) {
                         emitUnresolvedDrop(pending, "entity_not_added_to_level");
                         it.remove();

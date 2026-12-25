@@ -97,26 +97,26 @@ public final class PistonWorldEventConformanceFixture {
                     helper.assertTrue(rows.getString("player_uuid") == null,
                             "piston evidence must not fabricate a player actor");
                     String evidenceId = rows.getString("ingest_event_uuid");
-                    helper.assertValueEqual(UUID.fromString(evidenceId).toString(), evidenceId,
+                    GameTestValues.assertValueEqual(helper, UUID.fromString(evidenceId).toString(), evidenceId,
                             "piston evidence must have a UUID evidence identity");
                     helper.assertTrue(evidenceIds.add(evidenceId), "piston rows reused an evidence ID");
                     String detail = rows.getString("detail");
-                    helper.assertValueEqual(detail, new String(rows.getBytes("raw_data"), StandardCharsets.UTF_8),
+                    GameTestValues.assertValueEqual(helper, detail, new String(rows.getBytes("raw_data"), StandardCharsets.UTF_8),
                             "piston raw and formatted evidence must match");
                     var payload = JsonParser.parseString(detail).getAsJsonObject();
-                    helper.assertValueEqual(evidenceId, payload.get("event_id").getAsString(),
+                    GameTestValues.assertValueEqual(helper, evidenceId, payload.get("event_id").getAsString(),
                             "piston payload and stored evidence IDs must match");
-                    helper.assertValueEqual("OBSERVED", payload.get("evidence_class").getAsString(),
+                    GameTestValues.assertValueEqual(helper, "OBSERVED", payload.get("evidence_class").getAsString(),
                             "confirmed piston changes must remain observed evidence");
-                    helper.assertValueEqual("NONE", payload.get("quantity_semantics").getAsString(),
+                    GameTestValues.assertValueEqual(helper, "NONE", payload.get("quantity_semantics").getAsString(),
                             "piston block changes must not create item quantity");
-                    helper.assertValueEqual("DIRECT_STATE_DELTA", payload.get("source_reliability").getAsString(),
+                    GameTestValues.assertValueEqual(helper, "DIRECT_STATE_DELTA", payload.get("source_reliability").getAsString(),
                             "confirmed piston changes must be classified as direct state deltas");
                     helper.assertTrue(!payload.get("before_state").getAsString()
                                     .equals(payload.get("after_state").getAsString()),
                             "confirmed piston evidence must preserve a real before/after delta");
                     var metadata = payload.getAsJsonObject("metadata");
-                    helper.assertValueEqual("PistonBaseBlock.triggerEvent.return",
+                    GameTestValues.assertValueEqual(helper, "PistonBaseBlock.triggerEvent.return",
                             metadata.get("capture_boundary").getAsString(),
                             "piston evidence must identify its immediate return-boundary capture");
                     helper.assertTrue(payload.get("after_state").getAsString().contains("moving_piston"),
@@ -125,7 +125,7 @@ public final class PistonWorldEventConformanceFixture {
                     if (causeEventId == null) {
                         causeEventId = rowCauseId;
                     } else {
-                        helper.assertValueEqual(causeEventId, rowCauseId,
+                        GameTestValues.assertValueEqual(helper, causeEventId, rowCauseId,
                                 "one piston movement must share one cause identity");
                     }
                     int x = (int) rows.getDouble("x");
@@ -163,20 +163,20 @@ public final class PistonWorldEventConformanceFixture {
                         "blocked piston evidence must not fabricate a player actor");
                 String evidenceId = rows.getString("ingest_event_uuid");
                 String detail = rows.getString("detail");
-                helper.assertValueEqual(detail, new String(rows.getBytes("raw_data"), StandardCharsets.UTF_8),
+                GameTestValues.assertValueEqual(helper, detail, new String(rows.getBytes("raw_data"), StandardCharsets.UTF_8),
                         "blocked piston raw and formatted evidence must match");
                 var payload = JsonParser.parseString(detail).getAsJsonObject();
-                helper.assertValueEqual(evidenceId, payload.get("event_id").getAsString(),
+                GameTestValues.assertValueEqual(helper, evidenceId, payload.get("event_id").getAsString(),
                         "blocked piston payload and stored evidence IDs must match");
-                helper.assertValueEqual("UNCHANGED", payload.get("outcome").getAsString(),
+                GameTestValues.assertValueEqual(helper, "UNCHANGED", payload.get("outcome").getAsString(),
                         "a blocked piston must not be presented as a successful movement");
-                helper.assertValueEqual("OBSERVED", payload.get("evidence_class").getAsString(),
+                GameTestValues.assertValueEqual(helper, "OBSERVED", payload.get("evidence_class").getAsString(),
                         "the observed no-movement result must remain observed evidence");
-                helper.assertValueEqual("GAME_CALLBACK_ATTEMPT", payload.get("source_reliability").getAsString(),
+                GameTestValues.assertValueEqual(helper, "GAME_CALLBACK_ATTEMPT", payload.get("source_reliability").getAsString(),
                         "a no-movement piston result must be classified as a callback attempt, not a state delta");
                 helper.assertFalse(payload.has("before_state") || payload.has("after_state"),
                         "a piston attempt without a state change must not claim a state delta");
-                helper.assertValueEqual("NONE", payload.get("quantity_semantics").getAsString(),
+                GameTestValues.assertValueEqual(helper, "NONE", payload.get("quantity_semantics").getAsString(),
                         "a blocked piston must not create item quantity");
             }
         } catch (SQLException failure) {
@@ -206,36 +206,36 @@ public final class PistonWorldEventConformanceFixture {
                 while (rows.next()) {
                     String eventType = rows.getString("event_type");
                     String detail = rows.getString("detail");
-                    helper.assertValueEqual(detail, new String(rows.getBytes("raw_data"), StandardCharsets.UTF_8),
+                    GameTestValues.assertValueEqual(helper, detail, new String(rows.getBytes("raw_data"), StandardCharsets.UTF_8),
                             "exceptional piston raw and formatted evidence must match");
                     var payload = JsonParser.parseString(detail).getAsJsonObject();
-                    helper.assertValueEqual("NONE", payload.get("quantity_semantics").getAsString(),
+                    GameTestValues.assertValueEqual(helper, "NONE", payload.get("quantity_semantics").getAsString(),
                             "exceptional piston evidence must not invent item quantity");
                     var metadata = payload.getAsJsonObject("metadata");
-                    helper.assertValueEqual("THREW", metadata.get("callback_result").getAsString(),
+                    GameTestValues.assertValueEqual(helper, "THREW", metadata.get("callback_result").getAsString(),
                             "exceptional piston result must retain the throw outcome");
                     String rowCauseId = metadata.get("cause_event_id").getAsString();
                     if (causeEventId == null) {
                         causeEventId = rowCauseId;
                     } else {
-                        helper.assertValueEqual(causeEventId, rowCauseId,
+                        GameTestValues.assertValueEqual(helper, causeEventId, rowCauseId,
                                 "exceptional piston delta and unresolved row must share one cause ID");
                     }
                     if ("PISTON_BLOCK_MOVE".equals(eventType)) {
                         foundDelta = true;
-                        helper.assertValueEqual("OBSERVED", payload.get("evidence_class").getAsString(),
+                        GameTestValues.assertValueEqual(helper, "OBSERVED", payload.get("evidence_class").getAsString(),
                                 "confirmed exceptional piston deltas must remain observed evidence");
-                        helper.assertValueEqual("CONFIRMED_CHANGE", payload.get("outcome").getAsString(),
+                        GameTestValues.assertValueEqual(helper, "CONFIRMED_CHANGE", payload.get("outcome").getAsString(),
                                 "partial piston block changes must remain confirmed observations");
                     } else {
                         foundUnresolved = true;
-                        helper.assertValueEqual("UNRESOLVED", payload.get("evidence_class").getAsString(),
+                        GameTestValues.assertValueEqual(helper, "UNRESOLVED", payload.get("evidence_class").getAsString(),
                                 "exceptional piston coverage must remain unresolved evidence");
-                        helper.assertValueEqual("UNRESOLVED", payload.get("outcome").getAsString(),
+                        GameTestValues.assertValueEqual(helper, "UNRESOLVED", payload.get("outcome").getAsString(),
                                 "a thrown piston callback must not appear complete");
-                        helper.assertValueEqual("WORLD_EFFECT_PARTIAL", payload.get("reason_code").getAsString(),
+                        GameTestValues.assertValueEqual(helper, "WORLD_EFFECT_PARTIAL", payload.get("reason_code").getAsString(),
                                 "thrown piston callback must use the partial-coverage reason");
-                        helper.assertValueEqual("1", metadata.get("callback_exception_count").getAsString(),
+                        GameTestValues.assertValueEqual(helper, "1", metadata.get("callback_exception_count").getAsString(),
                                 "thrown piston callback must record its exception count");
                     }
                 }

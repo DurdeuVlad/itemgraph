@@ -14,7 +14,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
-import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
@@ -33,17 +32,17 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.core.Direction;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.common.util.BlockSnapshot;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
-import net.neoforged.neoforge.event.level.BlockEvent;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.util.BlockSnapshot;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.level.BlockEvent;
 
 import java.sql.SQLException;
 import java.util.Map;
 
-/** Development-only GameTests. Both NeoForge release jar tasks exclude this package. */
+/** Development-only GameTests. Both Forge release jar tasks exclude this package. */
 @GameTestHolder("itemgraph")
 @PrefixGameTestTemplate(false)
 public final class EntityInteractionGameTests {
@@ -54,9 +53,9 @@ public final class EntityInteractionGameTests {
     public static void serverInteractPacketPersistsEntityAttemptAndArmorStandOutcome(GameTestHelper helper) {
         long replayAuditWatermark = BucketPickupConformanceFixture.auditWatermark();
         long replayTransformationWatermark = ItemGraphReplayReportFixture.transformationWatermark();
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        ServerPlayer fluidPlayer = helper.makeMockServerPlayerInLevel();
-        ServerPlayer movementPlayer = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = GameTestValues.mockServerPlayerInLevel(helper);
+        ServerPlayer fluidPlayer = GameTestValues.mockServerPlayerInLevel(helper);
+        ServerPlayer movementPlayer = GameTestValues.mockServerPlayerInLevel(helper);
         NativeAuditEventListener.recordChatMessage(player, "itemgraph_replay_chat");
         BlockPos targetPos = helper.absolutePos(new BlockPos(2, 1, 2));
         Cow target = new Cow(EntityType.COW, helper.getLevel());
@@ -85,7 +84,7 @@ public final class EntityInteractionGameTests {
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
         BlockHitResult chestHit = new BlockHitResult(Vec3.atCenterOf(interactionChest), Direction.NORTH,
                 interactionChest, false);
-        NeoForge.EVENT_BUS.post(new PlayerInteractEvent.RightClickBlock(
+        MinecraftForge.EVENT_BUS.post(new PlayerInteractEvent.RightClickBlock(
                 player, InteractionHand.MAIN_HAND, interactionChest, chestHit));
 
         BlockPos placementSupport = helper.absolutePos(new BlockPos(14, 1, 2));
@@ -100,7 +99,7 @@ public final class EntityInteractionGameTests {
                 "could not establish the diamond block state for the native placement listener replay");
         helper.assertTrue(helper.getLevel().getBlockState(placedBlock).is(Blocks.DIAMOND_BLOCK),
                 "diamond block state was not present before dispatching the native placement event");
-        NeoForge.EVENT_BUS.post(new BlockEvent.EntityPlaceEvent(
+        MinecraftForge.EVENT_BUS.post(new BlockEvent.EntityPlaceEvent(
                 BlockSnapshot.create(helper.getLevel().dimension(), helper.getLevel(), placedBlock),
                 helper.getLevel().getBlockState(placedBlock), player));
 
@@ -118,7 +117,7 @@ public final class EntityInteractionGameTests {
         snowball.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0F, 1.5F, 0.0F);
         helper.assertTrue(helper.getLevel().addFreshEntity(snowball),
                 "server rejected the player-owned snowball used by the projectile replay");
-        Arrow arrow = new Arrow(helper.getLevel(), player, new ItemStack(Items.ARROW), new ItemStack(Items.BOW));
+        Arrow arrow = new Arrow(helper.getLevel(), player);
         arrow.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0F, 2.5F, 0.0F);
         helper.assertTrue(helper.getLevel().addFreshEntity(arrow),
                 "server rejected the player-owned arrow used by the projectile replay");
@@ -129,7 +128,7 @@ public final class EntityInteractionGameTests {
                 target, player.isShiftKeyDown(), InteractionHand.MAIN_HAND, new Vec3(0.0, 1.0, 0.5));
         helper.assertTrue(packet.getTarget(helper.getLevel()) == target,
                 "interaction packet did not resolve its target in the GameTest level");
-        helper.assertTrue(player.canInteractWithEntity(target.getBoundingBox(), 1.0),
+        helper.assertTrue(target.getBoundingBox().distanceToSqr(player.getEyePosition()) < 36.0,
                 "mock player is outside the server interaction distance");
         player.connection.handleInteract(packet);
 
@@ -156,13 +155,13 @@ public final class EntityInteractionGameTests {
                 "armor stand interaction packet did not unequip the boots with an empty hand");
 
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-        helper.assertValueEqual(net.minecraft.world.InteractionResult.PASS,
+        GameTestValues.assertValueEqual(helper, net.minecraft.world.InteractionResult.PASS,
                 armorStand.interact(player, InteractionHand.MAIN_HAND),
                 "inherited Entity.interact fallback must return PASS for an ordinary armor stand");
 
         // An inspector's entity attack packet must not damage or pop the
         // inspected entity; the denial persists as ATTACK_ENTITY_DENIED.
-        ServerPlayer inspectorPlayer = helper.makeMockServerPlayerInLevel();
+        ServerPlayer inspectorPlayer = GameTestValues.mockServerPlayerInLevel(helper);
         inspectorPlayer.teleportTo(armorStandPos.getX() + 1.0, armorStandPos.getY(), armorStandPos.getZ() + 0.5);
         com.itemgraph.command.InspectionService.getInstance().setEnabled(inspectorPlayer.getUUID(), true);
         inspectorPlayer.connection.handleInteract(ServerboundInteractPacket.createAttackPacket(
@@ -231,7 +230,7 @@ public final class EntityInteractionGameTests {
         helper.assertTrue(diamondStack.getCount() == 4 && inventoryCount(movementPlayer, Items.DIAMOND) == 0,
                 "drop replay must first remove the four diamonds from player inventory");
         ItemEntity droppedDiamond = movementPlayer.drop(diamondStack, false);
-        helper.assertTrue(droppedDiamond != null && droppedDiamond.isAddedToLevel(),
+        helper.assertTrue(droppedDiamond != null && droppedDiamond.isAddedToWorld(),
                 "server did not accept the four-diamond player drop");
         droppedDiamond.setNoPickUpDelay();
         droppedDiamond.playerTouch(movementPlayer);
@@ -246,7 +245,7 @@ public final class EntityInteractionGameTests {
         craftMatrix.setItem(0, new ItemStack(Items.PAPER));
         new TransformationEventListener().recordCrafted(player, craftMatrix, new ItemStack(Items.BOOK));
         NativeAuditEventListener.recordPlayerQuit(fluidPlayer);
-        player.connection.handleChatCommand(new ServerboundChatCommandPacket("say itemgraph_replay_command"));
+        player.connection.handleChatCommand(GameTestValues.commandPacket("say itemgraph_replay_command"));
 
         String playerUuid = player.getUUID().toString();
         String targetUuid = target.getUUID().toString();
@@ -264,7 +263,7 @@ public final class EntityInteractionGameTests {
                 .thenExecute(() -> {
             helper.assertTrue(observations.getTotalPersisted() > persistedBefore,
                     "server interaction packet did not persist an audit event");
-            helper.assertValueEqual(droppedBefore, observations.getTotalDropped(),
+            GameTestValues.assertValueEqual(helper, droppedBefore, observations.getTotalDropped(),
                     "the interaction must not lose evidence to a full or failed queue");
             ProjectileConformanceFixture.assertPersisted(
                     helper, projectileWatermark, playerUuid, quantityObservationsBefore);
@@ -291,7 +290,7 @@ public final class EntityInteractionGameTests {
                 try (var rows = statement.executeQuery()) {
                     helper.assertTrue(rows.next(),
                             "server interaction packet did not persist evidence for target " + targetUuid);
-                    helper.assertValueEqual("INTERACT_ENTITY", rows.getString("event_type"),
+                    GameTestValues.assertValueEqual(helper, "INTERACT_ENTITY", rows.getString("event_type"),
                             "non-armor-stand interaction must remain an attempt without a claimed result");
                     String detail = rows.getString("detail");
                     helper.assertTrue(detail.contains("hand=main_hand"),
@@ -358,15 +357,15 @@ public final class EntityInteractionGameTests {
                         }
                     }
                 }
-                helper.assertValueEqual(2, attempts,
+                GameTestValues.assertValueEqual(helper, 2, attempts,
                         "equip and unequip packets must each produce one armor stand attempt");
-                helper.assertValueEqual(1, bootsAttempts,
+                GameTestValues.assertValueEqual(helper, 1, bootsAttempts,
                         "the equip attempt must retain the one diamond-boot stack held before interaction");
-                helper.assertValueEqual(1, emptyHandAttempts,
+                GameTestValues.assertValueEqual(helper, 1, emptyHandAttempts,
                         "the unequip attempt must retain the empty hand state");
-                helper.assertValueEqual(2, completed,
+                GameTestValues.assertValueEqual(helper, 2, completed,
                         "equip and unequip must each produce one armor stand completion");
-                helper.assertValueEqual(1, unresolvedFallbacks,
+                GameTestValues.assertValueEqual(helper, 1, unresolvedFallbacks,
                         "the direct inherited Entity.interact call must produce one PASS result");
             } catch (SQLException e) {
                 throw new IllegalStateException("Could not read ItemGraph's armor stand evidence", e);
@@ -398,7 +397,7 @@ public final class EntityInteractionGameTests {
             EntityInteractionConformanceFixture.assertCow(helper, playerUuid, playerName, targetPos, targetUuid);
             EntityInteractionConformanceFixture.assertArmorStand(
                     helper, playerUuid, playerName, armorStandPos, armorStandUuid);
-            ItemGraphReplayReportFixture.writeIfRequested(helper, "neoforge",
+            ItemGraphReplayReportFixture.writeIfRequested(helper, "forge",
                     Math.min(movementWatermark, projectileWatermark.observationId()),
                     replayAuditWatermark, replayTransformationWatermark,
                     Map.of(movementPlayer.getUUID().toString(), "actor:replay-mover",
@@ -407,7 +406,7 @@ public final class EntityInteractionGameTests {
                     Map.of("PLACE_BLOCK", placedBlock,
                             "INTERACT_BLOCK_ATTEMPT", interactionChest,
                             "KILL_ENTITY", killedCowPos));
-            helper.assertValueEqual(droppedBefore, observations.getTotalDropped(),
+            GameTestValues.assertValueEqual(helper, droppedBefore, observations.getTotalDropped(),
                     "the interactions must not lose evidence to a full or failed queue");
                 })
                 .thenSucceed();

@@ -5,7 +5,6 @@ import com.itemgraph.ingest.InternalObservationService.InternalAuditEvent;
 import com.itemgraph.ingest.InternalObservationService.InternalTransformation;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.SharedConstants;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -16,9 +15,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
-import net.neoforged.fml.loading.LoadingModList;
-import net.neoforged.neoforge.event.entity.player.AnvilRepairEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.fml.loading.LoadingModList;
+import net.minecraftforge.event.entity.player.AnvilRepairEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,7 +38,7 @@ class TransformationEventListenerTest {
     @BeforeAll
     static void initMinecraft() {
         if (LoadingModList.get() == null) {
-            LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
+            LoadingModList.of(List.of(), List.of(), null);
         }
         SharedConstants.tryDetectVersion();
         try {
@@ -60,7 +59,7 @@ class TransformationEventListenerTest {
         when(player.level()).thenReturn(level);
         when(level.isClientSide()).thenReturn(clientSide);
 
-        ResourceKey<Level> dimKey = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse("minecraft:overworld"));
+        ResourceKey<Level> dimKey = ResourceKey.create(Registries.DIMENSION, new ResourceLocation("minecraft:overworld"));
         when(level.dimension()).thenReturn(dimKey);
 
         UUID uuid = UUID.fromString("00000000-0000-0000-0000-000000000001");
@@ -76,10 +75,10 @@ class TransformationEventListenerTest {
     void testAnvilRenameDetected() {
         Player player = createMockPlayer(false);
         ItemStack left = new ItemStack(Items.DIAMOND_SWORD);
-        left.set(DataComponents.CUSTOM_NAME, Component.literal("Old Blade"));
+        left.setHoverName(Component.literal("Old Blade"));
 
         ItemStack output = new ItemStack(Items.DIAMOND_SWORD);
-        output.set(DataComponents.CUSTOM_NAME, Component.literal("Excalibur"));
+        output.setHoverName(Component.literal("Excalibur"));
 
         AnvilRepairEvent event = mock(AnvilRepairEvent.class);
         when(event.getEntity()).thenReturn(player);
@@ -108,7 +107,7 @@ class TransformationEventListenerTest {
         Player player = createMockPlayer(false);
         ItemStack left = new ItemStack(Items.DIAMOND_SWORD);
         ItemStack output = new ItemStack(Items.DIAMOND_SWORD);
-        output.set(DataComponents.CUSTOM_NAME, Component.literal("Excalibur"));
+        output.setHoverName(Component.literal("Excalibur"));
 
         AnvilRepairEvent event = mock(AnvilRepairEvent.class);
         when(event.getEntity()).thenReturn(player);
@@ -131,10 +130,10 @@ class TransformationEventListenerTest {
     void testAnvilRepairWithoutRename() {
         Player player = createMockPlayer(false);
         ItemStack left = new ItemStack(Items.DIAMOND_PICKAXE);
-        left.set(DataComponents.DAMAGE, 100);
+        left.setDamageValue(100);
 
         ItemStack output = new ItemStack(Items.DIAMOND_PICKAXE);
-        output.set(DataComponents.DAMAGE, 0);
+        output.setDamageValue(0);
 
         AnvilRepairEvent event = mock(AnvilRepairEvent.class);
         when(event.getEntity()).thenReturn(player);
@@ -296,40 +295,6 @@ class TransformationEventListenerTest {
         when(event.getSmelting()).thenReturn(ItemStack.EMPTY);
 
         listener.onItemSmelted(event);
-        verifyNoInteractions(mockObservationService);
-    }
-
-    @Test
-    void testGrindstoneTakeWithRealContainerAccessDoesNotThrow() {
-        // Regression for the grindstone dupe bug: ContainerLevelAccess.create(...)'s
-        // real evaluate() wraps the callback's return in Optional.of(...), which
-        // throws NullPointerException on a null return. That exception used to
-        // escape onGrindstoneTake, abort NeoForge's GrindstoneEvent.OnTakeItem
-        // dispatch mid-flight, and prevent vanilla's own post-event slot
-        // consumption from running - letting players take a disenchanted copy
-        // without the original ever being consumed. A mocked ContainerLevelAccess
-        // would not catch this: only the real Optional.of(...) contract does.
-        Player player = createMockPlayer(false);
-        ItemStack top = new ItemStack(Items.DIAMOND_SWORD);
-
-        net.minecraft.world.inventory.ContainerLevelAccess access =
-                net.minecraft.world.inventory.ContainerLevelAccess.create(player.level(), net.minecraft.core.BlockPos.ZERO);
-        net.neoforged.neoforge.event.GrindstoneEvent.OnTakeItem event =
-                new net.neoforged.neoforge.event.GrindstoneEvent.OnTakeItem(access, player, top, ItemStack.EMPTY, 5);
-
-        assertDoesNotThrow(() -> listener.onGrindstoneTake(event));
-    }
-
-    @Test
-    void testGrindstoneTakeClientSideIgnored() {
-        Player player = createMockPlayer(true);
-        net.minecraft.world.inventory.ContainerLevelAccess access =
-                net.minecraft.world.inventory.ContainerLevelAccess.create(player.level(), net.minecraft.core.BlockPos.ZERO);
-        net.neoforged.neoforge.event.GrindstoneEvent.OnTakeItem event =
-                new net.neoforged.neoforge.event.GrindstoneEvent.OnTakeItem(
-                        access, player, new ItemStack(Items.DIAMOND_SWORD), ItemStack.EMPTY, 5);
-
-        listener.onGrindstoneTake(event);
         verifyNoInteractions(mockObservationService);
     }
 }

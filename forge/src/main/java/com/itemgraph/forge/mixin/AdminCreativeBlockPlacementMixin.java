@@ -1,4 +1,4 @@
-package com.itemgraph.neoforge.mixin;
+package com.itemgraph.forge.mixin;
 
 import com.itemgraph.audit.AdminMutationCapture;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
@@ -47,7 +47,7 @@ abstract class AdminCreativeBlockPlacementMixin {
             boolean changed = recordPartialCreativePlacement(context, beforeStates, item, mutationEventId);
             if (!changed && mutationEventId != null) {
                 AdminMutationCapture.recordCreativeBlockUnresolvedSafely(player, "place", intendedBlockId,
-                        context.getClickedPos(), "neoforge_block_item_place_exception_no_state_change",
+                        context.getClickedPos(), "forge_block_item_place_exception_no_state_change",
                         mutationEventId);
             }
             throw failure;
@@ -55,7 +55,7 @@ abstract class AdminCreativeBlockPlacementMixin {
         if (mutationEventId == null) return result;
         if (beforeStates.isEmpty()) {
             AdminMutationCapture.recordCreativeBlockUnresolvedSafely(player, "place", intendedBlockId,
-                    context.getClickedPos(), "neoforge_before_snapshot_unavailable", mutationEventId);
+                    context.getClickedPos(), "forge_before_snapshot_unavailable", mutationEventId);
             return result;
         }
         boolean changed = false;
@@ -70,10 +70,10 @@ abstract class AdminCreativeBlockPlacementMixin {
                     String blockId = BuiltInRegistries.BLOCK.getKey(after.getBlock()).toString();
                     if (result.consumesAction()) {
                         AdminMutationCapture.recordCreativeBlockConfirmedSafely(player, "place", blockId,
-                                position, "neoforge_block_item_place_return", mutationEventId);
+                                position, "forge_block_item_place_return", mutationEventId);
                     } else {
                         AdminMutationCapture.recordCreativeBlockUnresolvedSafely(player, "place", blockId,
-                                position, "neoforge_state_changed_without_consumed_result", mutationEventId);
+                                position, "forge_state_changed_without_consumed_result", mutationEventId);
                     }
                 }
             }
@@ -82,7 +82,7 @@ abstract class AdminCreativeBlockPlacementMixin {
         }
         if (!changed) {
             AdminMutationCapture.recordCreativeBlockNoChangeSafely(player, "place", intendedBlockId,
-                    context.getClickedPos(), "neoforge_block_item_place_return_no_state_change", mutationEventId);
+                    context.getClickedPos(), "forge_block_item_place_return_no_state_change", mutationEventId);
         }
         return result;
     }
@@ -104,11 +104,11 @@ abstract class AdminCreativeBlockPlacementMixin {
                     changed = true;
                     AdminMutationCapture.recordCreativeBlockUnresolvedSafely(player, "place",
                             BuiltInRegistries.BLOCK.getKey(after.getBlock()).toString(), entry.getKey(),
-                            "neoforge_block_item_place_exception", mutationEventId);
+                            "forge_block_item_place_exception", mutationEventId);
                 }
             }
         } catch (Throwable failure) {
-            AdminMutationCapture.recordCreativeBlockCaptureFailureSafely("neoforge_placement_exception", failure);
+            AdminMutationCapture.recordCreativeBlockCaptureFailureSafely("forge_placement_exception", failure);
         }
         return changed;
     }

@@ -201,7 +201,7 @@ class EnderChestInteractionTrackerTest {
         assertEquals(2, attempts.get(), "shutdown retries the rejected batch after queue capacity can change");
         assertEquals(0, tracker.sessionCount());
         assertEquals(1, emitted.size());
-        assertEquals(2, emitted.getFirst().amount());
+        assertEquals(2, emitted.get(0).amount());
     }
 
     @Test

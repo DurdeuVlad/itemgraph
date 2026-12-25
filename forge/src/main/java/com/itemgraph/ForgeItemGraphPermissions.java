@@ -3,19 +3,19 @@ package com.itemgraph;
 import com.itemgraph.command.ItemGraphPermissions;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.server.permission.PermissionAPI;
-import net.neoforged.neoforge.server.permission.events.PermissionGatherEvent;
-import net.neoforged.neoforge.server.permission.nodes.PermissionNode;
-import net.neoforged.neoforge.server.permission.nodes.PermissionTypes;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.server.permission.PermissionAPI;
+import net.minecraftforge.server.permission.events.PermissionGatherEvent;
+import net.minecraftforge.server.permission.nodes.PermissionNode;
+import net.minecraftforge.server.permission.nodes.PermissionTypes;
 
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** NeoForge 1.21.1 adapter for ItemGraph's exact named permission nodes. */
-public final class NeoForgeItemGraphPermissions {
+/** Forge 1.21.1 adapter for ItemGraph's exact named permission nodes. */
+public final class ForgeItemGraphPermissions {
     private static final List<PermissionNode<Boolean>> NODES = List.of(
             node(ItemGraphPermissions.COMMAND),
             node(ItemGraphPermissions.LOOKUP),
@@ -35,11 +35,11 @@ public final class NeoForgeItemGraphPermissions {
     private static final Map<String, PermissionNode<Boolean>> BY_NAME = NODES.stream()
             .collect(Collectors.toUnmodifiableMap(PermissionNode::getNodeName, Function.identity()));
 
-    private NeoForgeItemGraphPermissions() {}
+    private ForgeItemGraphPermissions() {}
 
     public static void install() {
-        NeoForge.EVENT_BUS.addListener(NeoForgeItemGraphPermissions::registerNodes);
-        ItemGraphPermissions.setChecker(NeoForgeItemGraphPermissions::check);
+        MinecraftForge.EVENT_BUS.addListener(ForgeItemGraphPermissions::registerNodes);
+        ItemGraphPermissions.setChecker(ForgeItemGraphPermissions::check);
     }
 
     private static void registerNodes(PermissionGatherEvent.Nodes event) {

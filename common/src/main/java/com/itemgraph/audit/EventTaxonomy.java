@@ -65,7 +65,7 @@ public final class EventTaxonomy {
             ActorStatus actor,
             PrivacyClass privacy,
             LoaderSupport fabric,
-            LoaderSupport neoForge,
+            LoaderSupport forge,
             int ownerIssue,
             List<String> aliases
     ) {
@@ -85,7 +85,7 @@ public final class EventTaxonomy {
             Objects.requireNonNull(actor, "actor");
             Objects.requireNonNull(privacy, "privacy");
             Objects.requireNonNull(fabric, "fabric");
-            Objects.requireNonNull(neoForge, "neoForge");
+            Objects.requireNonNull(forge, "forge");
             if (ownerIssue < 1) {
                 throw new IllegalArgumentException("every taxonomy entry must have an owning issue");
             }
@@ -94,18 +94,18 @@ public final class EventTaxonomy {
 
         public boolean availableOnBothLoaders() {
             return fabric.status() == LoaderStatus.IMPLEMENTED
-                    && neoForge.status() == LoaderStatus.IMPLEMENTED;
+                    && forge.status() == LoaderStatus.IMPLEMENTED;
         }
 
         public boolean implementedOn(Loader loader) {
             return switch (loader) {
                 case FABRIC -> fabric.status() == LoaderStatus.IMPLEMENTED;
-                case NEOFORGE -> neoForge.status() == LoaderStatus.IMPLEMENTED;
+                case NEOFORGE -> forge.status() == LoaderStatus.IMPLEMENTED;
             };
         }
 
         public boolean queryableOn(Loader loader) {
-            LoaderStatus status = loader == Loader.FABRIC ? fabric.status() : neoForge.status();
+            LoaderStatus status = loader == Loader.FABRIC ? fabric.status() : forge.status();
             return status == LoaderStatus.IMPLEMENTED || status == LoaderStatus.HISTORICAL_ONLY;
         }
 
@@ -220,7 +220,7 @@ public final class EventTaxonomy {
         return DEFINITIONS.stream()
                 .filter(definition -> definition.surface() == Surface.TRANSFORMATION)
                 .filter(definition -> definition.fabric().status() == LoaderStatus.IMPLEMENTED
-                        && definition.neoForge().status() == LoaderStatus.IMPLEMENTED)
+                        && definition.forge().status() == LoaderStatus.IMPLEMENTED)
                 .map(Definition::id)
                 .toList();
     }
@@ -228,7 +228,7 @@ public final class EventTaxonomy {
     public static boolean isTraceableTransformation(String id) {
         return find(id, Surface.TRANSFORMATION)
                 .map(definition -> definition.fabric().status() == LoaderStatus.IMPLEMENTED
-                        && definition.neoForge().status() == LoaderStatus.IMPLEMENTED)
+                        && definition.forge().status() == LoaderStatus.IMPLEMENTED)
                 .orElse(false);
     }
 
@@ -417,7 +417,7 @@ public final class EventTaxonomy {
         action(entries, "HOPPER_EXTRACT", Surface.ITEM_OBSERVATION, QuantitySemantics.SIGNED_DELTA, 34, "automation");
         action(entries, "DISPENSER_DROP", Surface.ITEM_OBSERVATION, QuantitySemantics.SIGNED_DELTA, 34, "automation");
         action(entries, "DROPPER_DROP", Surface.ITEM_OBSERVATION, QuantitySemantics.SIGNED_DELTA, 34, "automation");
-        // CAPABILITY_* rows are emitted only by the NeoForge IItemHandler
+        // CAPABILITY_* rows are emitted only by the Forge IItemHandler
         // wrapper; Fabric keeps them queryable for imported or mirrored data.
         // A capability delta never identifies its caller or remote endpoint.
         add(entries, "CAPABILITY_INSERT", "automation", Surface.ITEM_OBSERVATION,
@@ -514,10 +514,10 @@ public final class EventTaxonomy {
     private static void audit(List<Definition> entries, String id, String family,
                               EvidenceClass evidenceClass, SourceReliability reliability,
                               ActorStatus actor, PrivacyClass privacy, int ownerIssue,
-                              LoaderSupport fabric, LoaderSupport neoForge, String... aliases) {
+                              LoaderSupport fabric, LoaderSupport forge, String... aliases) {
         add(entries, id, family, Surface.AUDIT_EVENT, evidenceClass, reliability,
                 auditEndpoints(family), QuantitySemantics.NONE, actor, privacy,
-                fabric, neoForge, ownerIssue, aliases);
+                fabric, forge, ownerIssue, aliases);
     }
 
     private static void action(List<Definition> entries, String id, Surface surface,
@@ -586,11 +586,11 @@ public final class EventTaxonomy {
                             Surface surface, EvidenceClass evidenceClass,
                             SourceReliability reliability, EndpointSemantics endpoints,
                             QuantitySemantics quantity, ActorStatus actor, PrivacyClass privacy,
-                            LoaderSupport fabric, LoaderSupport neoForge, int ownerIssue,
+                            LoaderSupport fabric, LoaderSupport forge, int ownerIssue,
                             String... aliases) {
         entries.add(new Definition(id, family, surface, evidenceClass, reliability,
                 EvidenceIdSemantics.INGEST_EVENT_UUID_AND_OPTIONAL_SOURCE_EVENT_ID,
-                endpoints, quantity, actor, privacy, fabric, neoForge, ownerIssue,
+                endpoints, quantity, actor, privacy, fabric, forge, ownerIssue,
                 aliases == null ? List.of() : List.of(aliases)));
     }
 

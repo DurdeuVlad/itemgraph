@@ -240,28 +240,28 @@ public final class CorrelationPerformanceFixture {
                     helper.assertTrue(persistedRows >= OBSERVATION_COUNT,
                             "worker must persist every accepted correlation input"
                                     + " (entity-lifecycle audit rows may persist alongside the probe)");
-                    helper.assertValueEqual(0L, droppedRows, "correlation probe must not lose evidence");
-                    helper.assertValueEqual((long) OBSERVATION_COUNT, durableRows,
+                    GameTestValues.assertValueEqual(helper, 0L, droppedRows, "correlation probe must not lose evidence");
+                    GameTestValues.assertValueEqual(helper, (long) OBSERVATION_COUNT, durableRows,
                             "SQLite must contain every correlation input row");
-                    helper.assertValueEqual((long) OBSERVATION_COUNT, rowCount.finalizedObservations(),
+                    GameTestValues.assertValueEqual(helper, (long) OBSERVATION_COUNT, rowCount.finalizedObservations(),
                             "correlation must finalize every benchmark observation");
                     long expectedUnits = PASS_COUNT * PAIRS_PER_PASS;
-                    helper.assertValueEqual(expectedUnits, rowCount.edges(),
+                    GameTestValues.assertValueEqual(helper, expectedUnits, rowCount.edges(),
                             "SQLite must contain every inferred correlation edge");
-                    helper.assertValueEqual(expectedUnits, rowCount.edgeUnits(),
+                    GameTestValues.assertValueEqual(helper, expectedUnits, rowCount.edgeUnits(),
                             "inferred edge quantities must conserve the accepted item count");
-                    helper.assertValueEqual(expectedUnits, rowCount.sourceAllocatedUnits(),
+                    GameTestValues.assertValueEqual(helper, expectedUnits, rowCount.sourceAllocatedUnits(),
                             "source allocations must conserve the accepted item count");
-                    helper.assertValueEqual(expectedUnits, rowCount.destinationAllocatedUnits(),
+                    GameTestValues.assertValueEqual(helper, expectedUnits, rowCount.destinationAllocatedUnits(),
                             "destination allocations must conserve the accepted item count");
-                    helper.assertValueEqual(0L, rowCount.sourceAllocationMismatches(),
+                    GameTestValues.assertValueEqual(helper, 0L, rowCount.sourceAllocationMismatches(),
                             "each inferred edge must have source allocations equal to its quantity");
-                    helper.assertValueEqual(0L, rowCount.destinationAllocationMismatches(),
+                    GameTestValues.assertValueEqual(helper, 0L, rowCount.destinationAllocationMismatches(),
                             "each inferred edge must have destination allocations equal to its quantity");
                     var metrics = OperationalMetrics.getInstance().snapshot();
-                    helper.assertValueEqual((long) PASS_COUNT, metrics.correlation().count(),
+                    GameTestValues.assertValueEqual(helper, (long) PASS_COUNT, metrics.correlation().count(),
                             "correlation report must contain exactly five measured passes");
-                    helper.assertValueEqual(0L, metrics.correlation().failed(),
+                    GameTestValues.assertValueEqual(helper, 0L, metrics.correlation().failed(),
                             "all measured correlation passes must succeed");
                     PerformanceReportFixture.writeIfRequested(loader, "correlation_burst", Map.ofEntries(
                             Map.entry("accepted_events", (long) OBSERVATION_COUNT),

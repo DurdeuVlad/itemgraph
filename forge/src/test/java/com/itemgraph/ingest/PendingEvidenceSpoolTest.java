@@ -55,15 +55,15 @@ class PendingEvidenceSpoolTest {
         PendingEvidenceSpool.Snapshot actual = PendingEvidenceSpool.read(path);
 
         assertEquals(4, actual.size());
-        assertEquals(observation.ingestEventUuid(), actual.observations().getFirst().ingestEventUuid());
-        assertArrayEquals(observation.rawData(), actual.observations().getFirst().rawData());
-        assertEquals(item, actual.observations().getFirst().item());
-        assertEquals(transformation, actual.transformations().getFirst());
-        assertEquals(audit.ingestEventUuid(), actual.auditEvents().getFirst().ingestEventUuid());
-        assertArrayEquals(audit.rawData(), actual.auditEvents().getFirst().rawData());
-        assertEquals(audit.supersessionPositions(), actual.auditEvents().getFirst().supersessionPositions());
+        assertEquals(observation.ingestEventUuid(), actual.observations().get(0).ingestEventUuid());
+        assertArrayEquals(observation.rawData(), actual.observations().get(0).rawData());
+        assertEquals(item, actual.observations().get(0).item());
+        assertEquals(transformation, actual.transformations().get(0));
+        assertEquals(audit.ingestEventUuid(), actual.auditEvents().get(0).ingestEventUuid());
+        assertArrayEquals(audit.rawData(), actual.auditEvents().get(0).rawData());
+        assertEquals(audit.supersessionPositions(), actual.auditEvents().get(0).supersessionPositions());
         assertEquals("00000000-0000-0000-0000-000000000006",
-                actual.auditEvents().getFirst().relatedObservations().getFirst().ingestEventUuid());
+                actual.auditEvents().get(0).relatedObservations().get(0).ingestEventUuid());
     }
 
     @Test
@@ -87,9 +87,9 @@ class PendingEvidenceSpoolTest {
         PendingEvidenceSpool.Snapshot recovered = PendingEvidenceSpool.read(path);
 
         assertTrue(recovered.observations().isEmpty(), "legacy slot rows must not recover in a separate queue");
-        assertEquals(1, recovered.auditEvents().getFirst().relatedObservations().size());
+        assertEquals(1, recovered.auditEvents().get(0).relatedObservations().size());
         assertEquals(slot.ingestEventUuid(),
-                recovered.auditEvents().getFirst().relatedObservations().getFirst().ingestEventUuid());
+                recovered.auditEvents().get(0).relatedObservations().get(0).ingestEventUuid());
         assertEquals(2, recovered.size(), "the grouped recovery snapshot must still count both records");
     }
 

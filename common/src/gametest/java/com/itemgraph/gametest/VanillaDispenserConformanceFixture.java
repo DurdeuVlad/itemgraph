@@ -8,7 +8,6 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DispenserBlock;
@@ -22,7 +21,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
-/** Durable read-only replay shared by the Fabric and NeoForge server GameTests. */
+/** Durable read-only replay shared by the Fabric and Forge server GameTests. */
 public final class VanillaDispenserConformanceFixture {
     private static final String REPLAY_ITEM_NAME = "ItemGraph vanilla automation replay";
     private static final int FIRST_DISPENSE_CHECK_TICK = 12;
@@ -42,7 +41,7 @@ public final class VanillaDispenserConformanceFixture {
         DispenserBlockEntity dispenser = (DispenserBlockEntity) blockEntity;
         String replayName = REPLAY_ITEM_NAME + " " + expectedAction;
         ItemStack replayStack = new ItemStack(Items.NETHER_STAR, 1);
-        replayStack.set(DataComponents.CUSTOM_NAME, Component.literal(replayName));
+        replayStack.setHoverName(Component.literal(replayName));
         dispenser.setItem(0, replayStack);
         Set<java.util.UUID> preexistingItemEntities = helper.getLevel().getEntitiesOfClass(ItemEntity.class,
                         new AABB(sourcePos).inflate(8))
@@ -61,8 +60,8 @@ public final class VanillaDispenserConformanceFixture {
         List<ItemEntity> spawned = helper.getLevel().getEntitiesOfClass(ItemEntity.class,
                         new AABB(sourcePos).inflate(8))
                 .stream().filter(entity -> entity.getItem().is(Items.NETHER_STAR)
-                        && entity.getItem().get(DataComponents.CUSTOM_NAME) != null
-                        && replayName.equals(entity.getItem().get(DataComponents.CUSTOM_NAME).getString())
+                        && entity.getItem().hasCustomHoverName()
+                        && replayName.equals(entity.getItem().getHoverName().getString())
                         && !preexistingItemEntities.contains(entity.getUUID())).toList();
         if (spawned.isEmpty() && tick < MAX_DISPENSE_WAIT_TICKS) {
             helper.runAtTickTime(tick + 1, () -> awaitDispense(helper, dispenser, sourcePos,
@@ -76,8 +75,8 @@ public final class VanillaDispenserConformanceFixture {
                         + ", neighborPowered=" + helper.getLevel().hasNeighborSignal(sourcePos));
         helper.assertTrue(dispenser.getItem(0).isEmpty(),
                 "one accepted default dispense must consume the one item in its slot");
-        ItemEntity entity = spawned.getFirst();
-        helper.assertValueEqual(1, entity.getItem().getCount(),
+        ItemEntity entity = spawned.get(0);
+        GameTestValues.assertValueEqual(helper, 1, entity.getItem().getCount(),
                 "captured entity must retain the exact spawned stack count");
         awaitDurableObservation(helper, priorObservationId, expectedAction, sourcePos,
                 entity.getUUID().toString(), tick + 4, new AtomicReference<>());
@@ -107,18 +106,18 @@ public final class VanillaDispenserConformanceFixture {
                     retry(helper, priorId, action, source, entityUuid, tick, pending);
                     return;
                 }
-                helper.assertValueEqual(1, rows.size(), "one accepted dispense must persist exactly one observation");
-                Observation row = rows.getFirst();
-                helper.assertValueEqual(action, row.action(), "dispenser action type differs");
-                helper.assertValueEqual(1, row.amount(), "dispenser observation quantity differs");
-                helper.assertValueEqual("minecraft:nether_star", row.itemId(), "dispenser item fingerprint differs");
-                helper.assertValueEqual(entityUuid, row.itemEntityUuid(), "dispenser row must retain the accepted entity UUID");
+                GameTestValues.assertValueEqual(helper, 1, rows.size(), "one accepted dispense must persist exactly one observation");
+                Observation row = rows.get(0);
+                GameTestValues.assertValueEqual(helper, action, row.action(), "dispenser action type differs");
+                GameTestValues.assertValueEqual(helper, 1, row.amount(), "dispenser observation quantity differs");
+                GameTestValues.assertValueEqual(helper, "minecraft:nether_star", row.itemId(), "dispenser item fingerprint differs");
+                GameTestValues.assertValueEqual(helper, entityUuid, row.itemEntityUuid(), "dispenser row must retain the accepted entity UUID");
                 helper.assertTrue(row.sourceOwner() == null,
                         "container source must not be assigned a player owner");
-                helper.assertValueEqual("GROUND", row.targetType(), "dispenser destination must remain ground");
-                helper.assertValueEqual(source.getX(), row.sourceX(), "dispenser source X differs");
-                helper.assertValueEqual(source.getY(), row.sourceY(), "dispenser source Y differs");
-                helper.assertValueEqual(source.getZ(), row.sourceZ(), "dispenser source Z differs");
+                GameTestValues.assertValueEqual(helper, "GROUND", row.targetType(), "dispenser destination must remain ground");
+                GameTestValues.assertValueEqual(helper, source.getX(), row.sourceX(), "dispenser source X differs");
+                GameTestValues.assertValueEqual(helper, source.getY(), row.sourceY(), "dispenser source Y differs");
+                GameTestValues.assertValueEqual(helper, source.getZ(), row.sourceZ(), "dispenser source Z differs");
                 helper.assertTrue(row.rawData().contains("vanilla_dispenser_item_entity"),
                         "dispenser evidence must retain its capture provenance");
                 helper.succeed();

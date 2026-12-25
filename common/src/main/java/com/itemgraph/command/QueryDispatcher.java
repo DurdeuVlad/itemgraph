@@ -61,7 +61,7 @@ import java.util.function.BiConsumer;
  * <p>The hand-back uses {@code source.getServer().execute(Runnable)}.
  * {@link MinecraftServer} extends {@code ReentrantBlockableEventLoop}, so
  * {@code execute} appends the task to the server's pending-task queue and the next tick
- * drains it on the server thread. This is the same mechanism NeoForge's own
+ * drains it on the server thread. This is the same mechanism Forge's own
  * {@code enqueueWork} uses for parallel-dispatch events, and matches how existing mods
  * report deferred command results — see the class-level note in
  * {@code docs/ARCHITECTURE.md} for the prior art this was checked against.

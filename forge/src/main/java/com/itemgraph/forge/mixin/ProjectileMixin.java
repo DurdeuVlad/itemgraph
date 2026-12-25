@@ -1,4 +1,4 @@
-package com.itemgraph.neoforge.mixin;
+package com.itemgraph.forge.mixin;
 
 import com.itemgraph.listener.NativeItemActionEventListener;
 import net.minecraft.world.entity.Entity;

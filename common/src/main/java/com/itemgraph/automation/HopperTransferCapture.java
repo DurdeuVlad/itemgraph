@@ -6,10 +6,9 @@ import com.itemgraph.ingest.InternalObservationService;
 import com.itemgraph.listener.ContainerInteractionTracker;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
-import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -30,6 +29,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -37,7 +37,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * Captures committed net inventory deltas around vanilla hopper transfers, on both loaders.
  *
  * <p>An idle hopper calls {@code tryMoveItems} on every tick, so the snapshot taken before the
- * call must stay cheap: it holds only item, component patch, and count references for the
+ * call must stay cheap: it holds only item, tag, and count references for the
  * containers the hopper can touch. Items are canonicalized after a confirmed move, and only
  * for the slots that changed.
  */
@@ -49,8 +49,8 @@ public final class HopperTransferCapture {
     private static final AtomicLong CAPTURE_FAILURES = new AtomicLong();
     private static final ThreadLocal<Deque<Capture>> CAPTURES = new ThreadLocal<>();
 
-    /** One container's slots, held by reference. Component patches are copy-on-write in Minecraft. */
-    record Slots(Item[] items, DataComponentPatch[] patches, int[] counts) { }
+    /** One container's slots, held by reference. A hopper transfer never edits an item tag in place. */
+    record Slots(Item[] items, CompoundTag[] tags, int[] counts) { }
 
     private record Capture(ServerLevel level, HopperBlockEntity hopper, Map<BlockPos, Slots> before) { }
 
@@ -164,7 +164,7 @@ public final class HopperTransferCapture {
                 }
                 continue;
             }
-            if (blockEntity instanceof RandomizableContainer loot && loot.getLootTable() != null) {
+            if (blockEntity instanceof PendingLoot loot && loot.itemgraph$hasPendingLoot()) {
                 // Reading a slot would generate the loot. Leave that to the game.
                 if (requireEveryContainer) {
                     return null;
@@ -178,17 +178,17 @@ public final class HopperTransferCapture {
             }
             visitedSlots += size;
             Item[] items = new Item[size];
-            DataComponentPatch[] patches = new DataComponentPatch[size];
+            CompoundTag[] tags = new CompoundTag[size];
             int[] counts = new int[size];
             for (int slot = 0; slot < size; slot++) {
                 ItemStack stack = container.getItem(slot);
                 if (stack != null && !stack.isEmpty()) {
                     items[slot] = stack.getItem();
-                    patches[slot] = stack.getComponentsPatch();
+                    tags[slot] = stack.getTag();
                     counts[slot] = stack.getCount();
                 }
             }
-            result.put(pos.immutable(), new Slots(items, patches, counts));
+            result.put(pos.immutable(), new Slots(items, tags, counts));
         }
         return result;
     }
@@ -210,7 +210,7 @@ public final class HopperTransferCapture {
             Map<CanonicalItem, Integer> changes = new LinkedHashMap<>();
             for (int slot = 0; slot < old.items().length; slot++) {
                 boolean sameItem = old.items()[slot] == now.items()[slot]
-                        && (old.items()[slot] == null || old.patches()[slot].equals(now.patches()[slot]));
+                        && Objects.equals(old.tags()[slot], now.tags()[slot]);
                 if (sameItem) {
                     int change = now.counts()[slot] - old.counts()[slot];
                     if (change != 0) {
@@ -260,8 +260,7 @@ public final class HopperTransferCapture {
     }
 
     private static CanonicalItem canonical(Slots slots, int index) {
-        return ItemCanonicalizer.canonicalizeStack(new ItemStack(
-                slots.items()[index].builtInRegistryHolder(), slots.counts()[index], slots.patches()[index]));
+        return ItemCanonicalizer.canonicalizeTag(slots.items()[index], slots.tags()[index]);
     }
 
     private static void submit(ServerLevel level, BlockPos hopper, Move move, String captureName) {

@@ -121,13 +121,13 @@ class TraceQueryServiceTest extends QueryTestBase {
     void anExactNameWinsOverItemsThatOnlyContainIt() throws Exception {
         long cobblestone = insertFingerprint("minecraft:cobblestone", "hash-cobble");
         assertEquals(List.of(cobblestone), ids("stone"), "nothing better is recorded yet");
-        assertFalse(TraceQueryService.isNamedBy(service.resolveFingerprints(conn, "stone").getFirst(), "stone"));
+        assertFalse(TraceQueryService.isNamedBy(service.resolveFingerprints(conn, "stone").get(0), "stone"));
 
         long stone = insertFingerprint("minecraft:stone", "hash-stone");
         insertFingerprint("minecraft:stone_bricks", "hash-bricks");
         assertEquals(List.of(stone), ids("stone"));
         assertEquals(List.of(stone), ids("minecraft:stone"));
-        assertTrue(TraceQueryService.isNamedBy(service.resolveFingerprints(conn, "stone").getFirst(), "stone"));
+        assertTrue(TraceQueryService.isNamedBy(service.resolveFingerprints(conn, "stone").get(0), "stone"));
         assertEquals(3, ids("ston").size(), "part of a name still finds everything");
     }
 
@@ -152,7 +152,7 @@ class TraceQueryServiceTest extends QueryTestBase {
         TraceResult trace = service.trace(conn, cobblestone, 10, QueryWindow.unbounded());
 
         assertEquals(2, trace.hops().size(), "the move and the loot of a known player");
-        assertEquals(move, trace.hops().getFirst().refId());
+        assertEquals(move, trace.hops().get(0).refId());
         assertFalse(trace.truncated());
     }
 
@@ -234,7 +234,7 @@ class TraceQueryServiceTest extends QueryTestBase {
 
         TraceResult result = service.trace(conn, fp, QueryLimits.DEFAULT_LIMIT, QueryWindow.unbounded());
 
-        TraceHop hop = result.hops().getFirst();
+        TraceHop hop = result.hops().get(0);
         assertEquals(com.itemgraph.audit.EventTaxonomy.EvidenceClass.INFERRED, hop.evidenceClass());
         assertEquals("CORRELATION_COMPETING_CANDIDATES", hop.reasonCode());
         assertEquals(List.of("observation#31", "observation#29"), hop.candidateEvidenceIds());
@@ -293,9 +293,9 @@ class TraceQueryServiceTest extends QueryTestBase {
 
         assertEquals(1, result.hops().size());
         assertEquals(com.itemgraph.audit.EventTaxonomy.EvidenceClass.UNRESOLVED,
-                result.hops().getFirst().evidenceClass());
-        assertEquals("ITEM_FINGERPRINT_UNRESOLVED", result.hops().getFirst().reasonCode());
-        assertEquals(0, result.hops().getFirst().quantityImpact());
+                result.hops().get(0).evidenceClass());
+        assertEquals("ITEM_FINGERPRINT_UNRESOLVED", result.hops().get(0).reasonCode());
+        assertEquals(0, result.hops().get(0).quantityImpact());
     }
 
     @Test
@@ -322,8 +322,8 @@ class TraceQueryServiceTest extends QueryTestBase {
         TraceResult result = service.trace(conn, resultFp, QueryLimits.DEFAULT_LIMIT, QueryWindow.unbounded());
 
         assertEquals(1, result.hops().size());
-        assertEquals("ITEM_FINGERPRINT_UNRESOLVED", result.hops().getFirst().reasonCode());
-        assertEquals(0, result.hops().getFirst().quantityImpact());
+        assertEquals("ITEM_FINGERPRINT_UNRESOLVED", result.hops().get(0).reasonCode());
+        assertEquals(0, result.hops().get(0).quantityImpact());
     }
 
     @Test

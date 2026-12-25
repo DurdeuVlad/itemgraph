@@ -7,7 +7,6 @@ import com.itemgraph.query.QueryLimits;
 import com.itemgraph.query.TraceHop;
 import com.itemgraph.query.TracePage;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
@@ -15,7 +14,7 @@ import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.fml.loading.LoadingModList;
+import net.minecraftforge.fml.loading.LoadingModList;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -40,7 +39,7 @@ class FlowBrowserMenuTest {
     @BeforeAll
     static void initMinecraftRegistries() {
         if (LoadingModList.get() == null) {
-            LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
+            LoadingModList.of(List.of(), List.of(), null);
         }
         SharedConstants.tryDetectVersion();
         try {
@@ -121,33 +120,33 @@ class FlowBrowserMenuTest {
 
         ItemStack observedItem = FlowBrowserService.hopItem(observed);
         ItemStack inferredItem = FlowBrowserService.hopItem(inferred);
-        String observedName = observedItem.get(DataComponents.CUSTOM_NAME).getString();
-        String inferredName = inferredItem.get(DataComponents.CUSTOM_NAME).getString();
+        String observedName = observedItem.getHoverName().getString();
+        String inferredName = inferredItem.getHoverName().getString();
 
         assertTrue(observedName.startsWith("[OBSERVED]"), observedName);
         assertTrue(inferredName.startsWith("[INFERRED conf=0.9025]"), inferredName);
         assertEquals(1, observedItem.getCount(), "the icon count is not the observed movement quantity");
-        assertTrue(observedItem.get(DataComponents.LORE).lines().stream()
+        assertTrue(loreLines(observedItem).stream()
                 .anyMatch(line -> line.getString().contains("observation #11")));
-        assertTrue(inferredItem.get(DataComponents.LORE).lines().stream()
+        assertTrue(loreLines(inferredItem).stream()
                 .anyMatch(line -> line.getString().contains("edge #12")));
-        assertTrue(inferredItem.get(DataComponents.LORE).lines().stream()
+        assertTrue(loreLines(inferredItem).stream()
                 .noneMatch(line -> line.getString().contains("Quantity impact")),
                 "the impact line is only useful when it differs from the amount");
         TraceHop unscored = new TraceHop(TraceHop.Kind.INFERRED, 14, null, null, 1,
                 3_500L, 3_500L, null, "missing confidence", fingerprint, TraceHop.Source.INFERRED_EDGE);
-        assertTrue(FlowBrowserService.hopItem(unscored).get(DataComponents.CUSTOM_NAME).getString()
+        assertTrue(FlowBrowserService.hopItem(unscored).getHoverName().getString()
                 .contains("[INFERRED conf=(not recorded)]"));
 
         TraceHop transformation = new TraceHop(TraceHop.Kind.OBSERVED, 13, null, null, 1,
                 4_000L, 4_000L, null, "[TRANSFORMATION CRAFTING -> minecraft:emerald] (1 item)",
                 new FingerprintRef(8, "minecraft:emerald", null, "hash-emerald"), TraceHop.Source.TRANSFORMATION);
         ItemStack transformationItem = FlowBrowserService.hopItem(transformation);
-        assertTrue(transformationItem.get(DataComponents.CUSTOM_NAME).getString()
+        assertTrue(transformationItem.getHoverName().getString()
                 .startsWith("[OBSERVED] TRANSFORMATION #13"));
         assertEquals(Items.EMERALD, transformationItem.getItem(),
                 "known transformation outputs should use their item icon instead of generic paper");
-        assertTrue(transformationItem.get(DataComponents.LORE).lines().stream()
+        assertTrue(loreLines(transformationItem).stream()
                 .anyMatch(line -> line.getString().contains("Related fingerprint: minecraft:emerald")));
     }
 
@@ -161,7 +160,7 @@ class FlowBrowserMenuTest {
                             1_000L, 1_000L, null, "DROP_ITEM",
                             new FingerprintRef(7, "minecraft:diamond", null, null))), 2);
             assertEquals("Slot 2: [OBSERVED] 1x minecraft:diamond",
-                    secondSlot.get(DataComponents.CUSTOM_NAME).getString());
+                    secondSlot.getHoverName().getString());
             assertFalse(com.itemgraph.i18n.ItemGraphLanguage.keyFallbackInventory("nl_nl")
                     .contains("browser.menu_slot"), "Dutch needs a translated slot label");
             assertFalse(com.itemgraph.i18n.ItemGraphLanguage.keyFallbackInventory("zh_tw")
@@ -217,9 +216,9 @@ class FlowBrowserMenuTest {
         assertTrue(lines.stream().allMatch(line -> line.length() <= 100),
                 "persistent chat rows should stay concise; hover details carry the full record");
         ItemStack observedHover = FlowBrowserService.hopItem(observed);
-        assertTrue(observedHover.get(DataComponents.LORE).lines().stream()
+        assertTrue(loreLines(observedHover).stream()
                 .anyMatch(line -> line.getString().contains("Time: 2023-11-14 22:13:20 UTC")));
-        assertTrue(observedHover.get(DataComponents.LORE).lines().stream()
+        assertTrue(loreLines(observedHover).stream()
                 .anyMatch(line -> line.getString().contains("Details: DROP_ITEM")));
         assertFalse(String.join(" ", lines).contains("private-hash"));
     }
@@ -232,8 +231,7 @@ class FlowBrowserMenuTest {
                 java.util.Collections.nCopies(FlowBrowserMenu.MENU_SLOT_COUNT, ItemStack.EMPTY));
         items.set(45, new ItemStack(Items.ARROW));
         ItemStack label = new ItemStack(Items.PAPER);
-        label.set(DataComponents.CUSTOM_NAME,
-                net.minecraft.network.chat.Component.literal("Page 1"));
+        label.setHoverName(net.minecraft.network.chat.Component.literal("Page 1"));
         items.set(49, label);
         items.set(53, new ItemStack(Items.ARROW));
         FlowBrowserMenu menu = new FlowBrowserMenu(1, inventory, items, Map.of(), (p, a) -> {});
@@ -246,13 +244,13 @@ class FlowBrowserMenuTest {
         assertEquals(Items.GRAY_STAINED_GLASS_PANE, menu.getContainer().getItem(53).getItem(),
                 "the next-page control is visibly disabled while loading");
         assertEquals("Page 1 (loading)",
-                menu.getContainer().getItem(49).get(DataComponents.CUSTOM_NAME).getString());
+                menu.getContainer().getItem(49).getHoverName().getString());
         assertSame(menu, player.containerMenu,
                 "the loading state mutates slots in place so the expected-menu check stays valid");
 
         FlowBrowserService.markMenuLoading(player);
         assertEquals("Page 1 (loading)",
-                menu.getContainer().getItem(49).get(DataComponents.CUSTOM_NAME).getString(),
+                menu.getContainer().getItem(49).getHoverName().getString(),
                 "re-marking a loading menu must not double the suffix");
     }
 
@@ -275,9 +273,9 @@ class FlowBrowserMenuTest {
 
         List<String> lines = FlowBrowserService.pageCompanionLines(page, 0);
 
-        assertTrue(lines.getFirst().startsWith("1. "), lines.getFirst());
-        assertTrue(lines.getFirst().contains("2x diamond"), lines.getFirst());
-        assertTrue(FlowBrowserService.hopItem(removal).get(DataComponents.LORE).lines().stream()
+        assertTrue(lines.get(0).startsWith("1. "), lines.get(0));
+        assertTrue(lines.get(0).contains("2x diamond"), lines.get(0));
+        assertTrue(loreLines(FlowBrowserService.hopItem(removal)).stream()
                 .anyMatch(line -> line.getString().contains("Details: REMOVE_ITEM")));
         assertFalse(String.join(" ", lines).contains("evidence_event_id"));
         assertFalse(String.join(" ", lines).contains("parent-uuid"));
@@ -298,9 +296,9 @@ class FlowBrowserMenuTest {
         TracePage transformationPage = new TracePage("diamond", TracePage.Resolution.RESOLVED,
                 null, null, List.of(), List.of(), List.of(transformation), QueryWindow.unbounded(),
                 9, null, false, null, false);
-        assertTrue(FlowBrowserService.pageCompanionLines(transformationPage, 0).getFirst()
+        assertTrue(FlowBrowserService.pageCompanionLines(transformationPage, 0).get(0)
                 .endsWith("unknown, crafting into 1x unknown"));
-        assertTrue(FlowBrowserService.hopItem(transformation).get(DataComponents.LORE).lines().stream()
+        assertTrue(loreLines(FlowBrowserService.hopItem(transformation)).stream()
                 .anyMatch(line -> line.getString().contains("TRANSFORMATION CRAFTING")),
                 "the hover detail retains transformation evidence after the chat row is shortened");
 
@@ -344,8 +342,15 @@ class FlowBrowserMenuTest {
         List<String> rows = FlowBrowserService.pageCompanionLines(classifiedRows, 0);
         assertTrue(rows.get(0).endsWith("[ambiguous]"), rows.get(0));
         assertTrue(rows.get(1).contains("crafting into"));
-        assertTrue(FlowBrowserService.hopItem(ambiguous).get(DataComponents.LORE).lines().stream()
+        assertTrue(loreLines(FlowBrowserService.hopItem(ambiguous)).stream()
                 .anyMatch(line -> line.getString().contains("no independent quantity capacity")),
                 "the ambiguity explanation remains available on hover");
+    }
+
+    private static List<net.minecraft.network.chat.Component> loreLines(ItemStack stack) {
+        return stack.getOrCreateTagElement("display").getList("Lore", net.minecraft.nbt.Tag.TAG_STRING).stream()
+                .<net.minecraft.network.chat.Component>map(line ->
+                        net.minecraft.network.chat.Component.Serializer.fromJson(line.getAsString()))
+                .toList();
     }
 }

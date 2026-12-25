@@ -45,11 +45,11 @@ class EventTaxonomyTest {
             assertNotNull(definition.privacy(), definition.id());
             assertTrue(definition.ownerIssue() > 0, definition.id());
             assertNotNull(definition.fabric(), definition.id());
-            assertNotNull(definition.neoForge(), definition.id());
+            assertNotNull(definition.forge(), definition.id());
             assertEquals(definition.fabric().status() == LoaderStatus.IMPLEMENTED,
                     definition.fabric().reasonCode() == null, definition.id() + " Fabric support");
-            assertEquals(definition.neoForge().status() == LoaderStatus.IMPLEMENTED,
-                    definition.neoForge().reasonCode() == null, definition.id() + " NeoForge support");
+            assertEquals(definition.forge().status() == LoaderStatus.IMPLEMENTED,
+                    definition.forge().reasonCode() == null, definition.id() + " Forge support");
         }
         assertTrue(EventTaxonomy.VERSION.matches("\\d+\\.\\d+\\.\\d+"));
         assertEquals("4.3.0", EventTaxonomy.VERSION,
@@ -103,19 +103,19 @@ class EventTaxonomyTest {
             assertEquals(34, definition.ownerIssue(), action);
             assertEquals(QuantitySemantics.SIGNED_DELTA, definition.quantity(), action);
             assertEquals(LoaderStatus.IMPLEMENTED, definition.fabric().status(), action);
-            assertEquals(LoaderStatus.IMPLEMENTED, definition.neoForge().status(), action);
+            assertEquals(LoaderStatus.IMPLEMENTED, definition.forge().status(), action);
         }
     }
 
     @Test
-    void capabilityActionsAreNeoForgeWrittenAndFabricQueryable() {
+    void capabilityActionsAreForgeWrittenAndFabricQueryable() {
         for (String action : new String[] {"CAPABILITY_INSERT", "CAPABILITY_EXTRACT"}) {
             EventTaxonomy.Definition definition = EventTaxonomy.find(action, Surface.ITEM_OBSERVATION)
                     .orElseThrow();
             assertEquals(34, definition.ownerIssue(), action);
             assertEquals(QuantitySemantics.SIGNED_DELTA, definition.quantity(), action);
             assertEquals(LoaderStatus.HISTORICAL_ONLY, definition.fabric().status(), action);
-            assertEquals(LoaderStatus.IMPLEMENTED, definition.neoForge().status(), action);
+            assertEquals(LoaderStatus.IMPLEMENTED, definition.forge().status(), action);
             assertEquals(EventTaxonomy.canonicalAction(action.toLowerCase(java.util.Locale.ROOT)).orElseThrow(),
                     action);
         }
@@ -185,7 +185,7 @@ class EventTaxonomyTest {
         assertEquals(EventTaxonomy.EndpointSemantics.WORLD_LOCATION, explosion.endpoints());
         assertEquals(EventTaxonomy.PrivacyClass.SENSITIVE_LOCATION, explosion.privacy());
         assertEquals(LoaderStatus.IMPLEMENTED, explosion.fabric().status());
-        assertEquals(LoaderStatus.IMPLEMENTED, explosion.neoForge().status());
+        assertEquals(LoaderStatus.IMPLEMENTED, explosion.forge().status());
         EventTaxonomy.Definition piston = EventTaxonomy.find("PISTON_BLOCK_MOVE", Surface.AUDIT_EVENT)
                 .orElseThrow();
         assertEquals(55, piston.ownerIssue());
@@ -193,14 +193,14 @@ class EventTaxonomyTest {
         assertEquals(QuantitySemantics.NONE, piston.quantity());
         assertEquals(EventTaxonomy.SourceReliability.DIRECT_STATE_DELTA, piston.sourceReliability());
         assertEquals(LoaderStatus.IMPLEMENTED, piston.fabric().status());
-        assertEquals(LoaderStatus.IMPLEMENTED, piston.neoForge().status());
+        assertEquals(LoaderStatus.IMPLEMENTED, piston.forge().status());
         EventTaxonomy.Definition pistonAttempt = EventTaxonomy.find("PISTON_BLOCK_ATTEMPT", Surface.AUDIT_EVENT)
                 .orElseThrow();
         assertEquals(EvidenceClass.OBSERVED, pistonAttempt.evidenceClass());
         assertEquals(EventTaxonomy.SourceReliability.GAME_CALLBACK_ATTEMPT, pistonAttempt.sourceReliability());
         assertEquals(QuantitySemantics.NONE, pistonAttempt.quantity());
         assertEquals(LoaderStatus.IMPLEMENTED, pistonAttempt.fabric().status());
-        assertEquals(LoaderStatus.IMPLEMENTED, pistonAttempt.neoForge().status());
+        assertEquals(LoaderStatus.IMPLEMENTED, pistonAttempt.forge().status());
         EventTaxonomy.Definition worldAttempt = EventTaxonomy.find("WORLD_EFFECT_ATTEMPT", Surface.AUDIT_EVENT)
                 .orElseThrow();
         assertEquals(55, worldAttempt.ownerIssue());
@@ -210,7 +210,7 @@ class EventTaxonomyTest {
         assertEquals(EventTaxonomy.ActorStatus.WORLD, worldAttempt.actor());
         assertEquals(EventTaxonomy.PrivacyClass.SENSITIVE_LOCATION, worldAttempt.privacy());
         assertEquals(LoaderStatus.IMPLEMENTED, worldAttempt.fabric().status());
-        assertEquals(LoaderStatus.IMPLEMENTED, worldAttempt.neoForge().status());
+        assertEquals(LoaderStatus.IMPLEMENTED, worldAttempt.forge().status());
         for (String id : java.util.List.of("FLUID_BLOCK_CHANGE", "FIRE_BLOCK_CHANGE",
                 "ENDERMAN_BLOCK_MOVE", "FALLING_BLOCK_CHANGE")) {
             EventTaxonomy.Definition definition = EventTaxonomy.find(id, Surface.AUDIT_EVENT).orElseThrow();
@@ -220,7 +220,7 @@ class EventTaxonomyTest {
             assertEquals(EventTaxonomy.SourceReliability.DIRECT_STATE_DELTA, definition.sourceReliability());
             assertEquals(EventTaxonomy.PrivacyClass.SENSITIVE_LOCATION, definition.privacy());
             assertEquals(LoaderStatus.IMPLEMENTED, definition.fabric().status());
-            assertEquals(LoaderStatus.IMPLEMENTED, definition.neoForge().status());
+            assertEquals(LoaderStatus.IMPLEMENTED, definition.forge().status());
         }
         assertTrue(EventTaxonomy.definitions().stream()
                 .filter(definition -> definition.surface() == Surface.AUDIT_EVENT
@@ -240,7 +240,7 @@ class EventTaxonomyTest {
             assertEquals(EventTaxonomy.ActorStatus.UNKNOWN, definition.actor(), id);
             assertEquals(PrivacyClass.SENSITIVE_LOCATION, definition.privacy(), id);
             assertEquals(LoaderStatus.IMPLEMENTED, definition.fabric().status(), id);
-            assertEquals(LoaderStatus.IMPLEMENTED, definition.neoForge().status(), id);
+            assertEquals(LoaderStatus.IMPLEMENTED, definition.forge().status(), id);
         }
         for (String id : java.util.List.of("ITEM_ENTITY_SPAWN", "ITEM_ENTITY_DESPAWN")) {
             EventTaxonomy.Definition definition = EventTaxonomy.find(id, Surface.AUDIT_EVENT).orElseThrow();
@@ -248,7 +248,7 @@ class EventTaxonomyTest {
             assertEquals(EvidenceClass.OBSERVED, definition.evidenceClass(), id);
             assertEquals(QuantitySemantics.SIGNED_DELTA, definition.quantity(), id);
             assertEquals(LoaderStatus.IMPLEMENTED, definition.fabric().status(), id);
-            assertEquals(LoaderStatus.IMPLEMENTED, definition.neoForge().status(), id);
+            assertEquals(LoaderStatus.IMPLEMENTED, definition.forge().status(), id);
         }
         EventTaxonomy.Definition lifecycleUnresolved =
                 EventTaxonomy.find("ENTITY_LIFECYCLE_UNRESOLVED", Surface.AUDIT_EVENT).orElseThrow();
@@ -273,7 +273,7 @@ class EventTaxonomyTest {
                     transformation.endpoints(), id);
             assertEquals(PrivacyClass.SENSITIVE_LOCATION, transformation.privacy(), id);
             assertEquals(LoaderStatus.IMPLEMENTED, transformation.fabric().status(), id);
-            assertEquals(LoaderStatus.IMPLEMENTED, transformation.neoForge().status(), id);
+            assertEquals(LoaderStatus.IMPLEMENTED, transformation.forge().status(), id);
             assertTrue(EventTaxonomy.find(id, Surface.AUDIT_EVENT).isEmpty(), id);
         }
         EventTaxonomy.Definition loot = EventTaxonomy.find("LOOT_GENERATION", Surface.TRANSFORMATION)
@@ -283,7 +283,7 @@ class EventTaxonomyTest {
         assertEquals(QuantitySemantics.UNKNOWN, loot.quantity());
         assertEquals(EventTaxonomy.ActorStatus.UNKNOWN, loot.actor());
         assertEquals(LoaderStatus.IMPLEMENTED, loot.fabric().status());
-        assertEquals(LoaderStatus.IMPLEMENTED, loot.neoForge().status());
+        assertEquals(LoaderStatus.IMPLEMENTED, loot.forge().status());
         EventTaxonomy.Definition unresolvedTransformation =
                 EventTaxonomy.find("TRANSFORMATION_UNRESOLVED", Surface.AUDIT_EVENT).orElseThrow();
         assertEquals(57, unresolvedTransformation.ownerIssue());
@@ -363,8 +363,8 @@ class EventTaxonomyTest {
                 .find("CREATIVE_ITEM_TRANSFORM", Surface.TRANSFORMATION).orElseThrow();
         assertEquals(LoaderStatus.UNSUPPORTED, creativeTransform.fabric().status());
         assertEquals("CREATIVE_TRANSFORM_CAUSE_NOT_REPORTED", creativeTransform.fabric().reasonCode());
-        assertEquals(LoaderStatus.UNSUPPORTED, creativeTransform.neoForge().status());
-        assertEquals("CREATIVE_TRANSFORM_CAUSE_NOT_REPORTED", creativeTransform.neoForge().reasonCode());
+        assertEquals(LoaderStatus.UNSUPPORTED, creativeTransform.forge().status());
+        assertEquals("CREATIVE_TRANSFORM_CAUSE_NOT_REPORTED", creativeTransform.forge().reasonCode());
         assertEquals(EvidenceClass.UNRESOLVED, creativeTransform.evidenceClass());
         assertEquals(EventTaxonomy.SourceReliability.UNRESOLVED_CAUSE,
                 creativeTransform.sourceReliability());
@@ -381,13 +381,13 @@ class EventTaxonomyTest {
         assertFalse(EventTaxonomy.unifiedLookupActions().contains("CREATIVE_ITEM_TRANSFORM"));
         EventTaxonomy.definitions().stream()
                 .filter(definition -> definition.surface() == Surface.TRANSFORMATION)
-                .forEach(definition -> assertEquals(definition.fabric(), definition.neoForge(),
+                .forEach(definition -> assertEquals(definition.fabric(), definition.forge(),
                         "shared transformation queries need matching loader classifications: "
                                 + definition.id()));
         List<String> implementedOnBothLoaders = EventTaxonomy.definitions().stream()
                 .filter(definition -> definition.surface() == Surface.TRANSFORMATION)
                 .filter(definition -> definition.fabric().status() == EventTaxonomy.LoaderStatus.IMPLEMENTED
-                        && definition.neoForge().status() == EventTaxonomy.LoaderStatus.IMPLEMENTED)
+                        && definition.forge().status() == EventTaxonomy.LoaderStatus.IMPLEMENTED)
                 .map(EventTaxonomy.Definition::id)
                 .toList();
         assertEquals(implementedOnBothLoaders, EventTaxonomy.traceableTransformationTypes());

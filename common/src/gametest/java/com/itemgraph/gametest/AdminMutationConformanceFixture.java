@@ -108,18 +108,16 @@ public final class AdminMutationConformanceFixture {
         helper.assertTrue(targetStand.getItemBySlot(EquipmentSlot.OFFHAND).is(Items.CARROT),
                 "nested /execute as must apply the item mutation to its effective entity");
         commands.performPrefixedCommand(commandSource,
-                "item modify entity @s armor.head "
-                        + "{function:\"minecraft:set_components\",components:{\"minecraft:damage\":1}}");
-        helper.assertValueEqual(1, player.getInventory().getItem(39).get(net.minecraft.core.component.DataComponents.DAMAGE),
+                "item modify entity @s armor.head itemgraph:gametest_damage");
+        GameTestValues.assertValueEqual(helper, 1, player.getInventory().getItem(39).getDamageValue(),
                 "/item modify must apply a component-changing item function");
         commands.performPrefixedCommand(commandSource,
                 "item replace entity @s armor.head with itemgraph:missing_item_for_issue_33");
         helper.assertTrue(player.getInventory().getItem(39).is(Items.IRON_HELMET)
-                        && player.getInventory().getItem(39).get(net.minecraft.core.component.DataComponents.DAMAGE) == 1,
+                        && player.getInventory().getItem(39).getDamageValue() == 1,
                 "an invalid item identifier must leave the target slot unchanged");
         commands.performPrefixedCommand(commandSource,
-                "item modify entity @s armor.head "
-                        + "{function:\"minecraft:set_components\",components:{\"minecraft:damage\":1}}");
+                "item modify entity @s armor.head itemgraph:gametest_damage");
         BlockPos containerPos = helper.absolutePos(new BlockPos(2, 1, 2));
         helper.assertTrue(helper.getLevel().setBlock(containerPos,
                         net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState(), 3),
@@ -233,7 +231,7 @@ public final class AdminMutationConformanceFixture {
         for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
             if (player.getInventory().getItem(slot).isEmpty()) emptyInventorySlots++;
         }
-        helper.assertValueEqual(0, emptyInventorySlots,
+        GameTestValues.assertValueEqual(helper, 0, emptyInventorySlots,
                 "accepted /give overflow replay must begin with all 41 inventory slots occupied by valid items");
         commands.performPrefixedCommand(commandSource, "give @s minecraft:amethyst_shard 7");
 
@@ -448,7 +446,7 @@ public final class AdminMutationConformanceFixture {
                     } else if ("place".equals(payload.get("action").getAsString())) {
                         helper.assertTrue(row.eventType().equals("CREATIVE_BLOCK_RESULT")
                                         && payload.get("outcome").getAsString().equals("confirmed_success")
-                                        && (payload.get("cause_status").getAsString().equals("neoforge_block_item_place_return")
+                                        && (payload.get("cause_status").getAsString().equals("forge_block_item_place_return")
                                         || payload.get("cause_status").getAsString().equals("fabric_block_item_after_state_diff")),
                                 "creative block placement must retain an authoritative completed-state result");
                         observedCreativePlacements++;

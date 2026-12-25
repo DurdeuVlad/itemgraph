@@ -14,14 +14,13 @@ import net.minecraft.world.level.block.BrewingStandBlock;
 import net.minecraft.world.level.block.ButtonBlock;
 import net.minecraft.world.level.block.CartographyTableBlock;
 import net.minecraft.world.level.block.ChestBlock;
-import net.minecraft.world.level.block.CrafterBlock;
 import net.minecraft.world.level.block.CraftingTableBlock;
 import net.minecraft.world.level.block.DaylightDetectorBlock;
 import net.minecraft.world.level.block.DiodeBlock;
 import net.minecraft.world.level.block.DispenserBlock;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.DropperBlock;
-import net.minecraft.world.level.block.EnchantingTableBlock;
+import net.minecraft.world.level.block.EnchantmentTableBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.GrindstoneBlock;
 import net.minecraft.world.level.block.HopperBlock;
@@ -34,7 +33,6 @@ import net.minecraft.world.level.block.SignBlock;
 import net.minecraft.world.level.block.SmithingTableBlock;
 import net.minecraft.world.level.block.StonecutterBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
-import net.minecraft.world.level.block.VaultBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
@@ -120,11 +118,9 @@ public final class BlockInspectionTargets {
                 || block instanceof LoomBlock
                 || block instanceof CraftingTableBlock
                 || block instanceof CartographyTableBlock
-                || block instanceof EnchantingTableBlock
+                || block instanceof EnchantmentTableBlock
                 || block instanceof SmithingTableBlock
                 || block instanceof StonecutterBlock
-                || block instanceof CrafterBlock
-                || block instanceof VaultBlock
                 || block instanceof DaylightDetectorBlock
                 || block instanceof SignBlock
                 || block instanceof LecternBlock

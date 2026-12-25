@@ -387,7 +387,7 @@ public class IngestionService {
         if (!adapter.isSupportedSchemaAvailable()) {
             if (!glUnavailableLoggedOnce) {
                 LOGGER.info("GriefLogger database or supported schema not available at {} — ingestion skipped. " +
-                        "ItemGraph will rely on its own NeoForge event listeners for coverage.",
+                        "ItemGraph will rely on its own Forge event listeners for coverage.",
                         adapter.getDatabasePath());
                 glUnavailableLoggedOnce = true;
             }

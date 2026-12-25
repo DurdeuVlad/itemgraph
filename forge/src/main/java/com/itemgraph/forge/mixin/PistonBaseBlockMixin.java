@@ -1,4 +1,4 @@
-package com.itemgraph.neoforge.mixin;
+package com.itemgraph.forge.mixin;
 
 import com.itemgraph.audit.WorldEventCapture;
 import net.minecraft.core.BlockPos;

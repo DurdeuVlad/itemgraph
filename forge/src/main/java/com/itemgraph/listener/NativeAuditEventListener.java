@@ -7,7 +7,7 @@ import com.itemgraph.command.BlockInspectionTargets;
 import com.itemgraph.audit.AdminMutationCapture;
 import com.itemgraph.audit.ContainerBreakCapture;
 import com.itemgraph.query.AuditEventQueryService;
-import com.itemgraph.neoforge.mixin.BucketItemAccessor;
+import com.itemgraph.forge.mixin.BucketItemAccessor;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -22,15 +22,15 @@ import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.BucketPickup;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.event.CommandEvent;
-import net.neoforged.neoforge.event.ServerChatEvent;
-import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
-import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
-import net.neoforged.neoforge.event.level.BlockEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.event.CommandEvent;
+import net.minecraftforge.event.ServerChatEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.player.AttackEntityEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.level.BlockEvent;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,7 +38,7 @@ import java.util.List;
 /**
  * Native replacement coverage for GriefLogger's non-item audit categories.
  *
- * <p>Handlers run on NeoForge's server event bus and enqueue immutable values;
+ * <p>Handlers run on Forge's server event bus and enqueue immutable values;
  * SQLite work remains on {@link InternalObservationService}'s worker thread.
  * Canceled events are excluded. Hooks that run before the game action completes
  * are labeled as attempts, so the ledger never presents a pre-action callback as
@@ -274,10 +274,10 @@ public final class NativeAuditEventListener {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onLivingDeath(LivingDeathEvent event) {
         if (event.isCanceled()
-                || !(event.getEntity() instanceof LivingEntity victim)
                 || !(event.getSource().getEntity() instanceof ServerPlayer player)) {
             return;
         }
+        LivingEntity victim = event.getEntity();
         submit("KILL_ENTITY", player, player.level(), victim.blockPosition(),
                 BuiltInRegistries.ENTITY_TYPE.getKey(victim.getType()).toString(), null);
     }

@@ -1,4 +1,4 @@
-package com.itemgraph.neoforge.mixin;
+package com.itemgraph.forge.mixin;
 
 import com.itemgraph.automation.HopperTransferCapture;
 import net.minecraft.core.BlockPos;
@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.function.BooleanSupplier;
 
-/** Captures committed vanilla hopper inventory deltas on NeoForge. */
+/** Captures committed vanilla hopper inventory deltas on Forge. */
 @Mixin(HopperBlockEntity.class)
 public abstract class HopperBlockEntityMixin {
     @Inject(method = "tryMoveItems", at = @At("HEAD"), require = 1)
@@ -27,6 +27,6 @@ public abstract class HopperBlockEntityMixin {
                                          HopperBlockEntity hopper, BooleanSupplier enabled,
                                          CallbackInfoReturnable<Boolean> callback) {
         HopperTransferCapture.finish(level, pos, hopper, callback.getReturnValueZ(),
-                "neoforge_hopper_net_delta");
+                "forge_hopper_net_delta");
     }
 }

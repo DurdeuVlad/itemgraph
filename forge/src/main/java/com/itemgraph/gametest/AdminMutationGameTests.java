@@ -3,10 +3,10 @@ package com.itemgraph.gametest;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
-/** NeoForge runtime fixture for admin command and creative slot evidence. */
+/** Forge runtime fixture for admin command and creative slot evidence. */
 @GameTestHolder("itemgraph")
 @PrefixGameTestTemplate(false)
 public final class AdminMutationGameTests {
@@ -16,7 +16,7 @@ public final class AdminMutationGameTests {
             batch = "zz_itemgraph_admin_mutations", timeoutTicks = 6_000)
     @SuppressWarnings("removal")
     public static void commandsAndCreativeSlotsPersistCanonicalDeltas(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerPlayer player = GameTestValues.mockServerPlayerInLevel(helper);
         AdminMutationConformanceFixture.run(helper, player);
     }
 }

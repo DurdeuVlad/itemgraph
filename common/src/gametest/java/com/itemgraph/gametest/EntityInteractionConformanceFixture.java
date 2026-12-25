@@ -59,10 +59,10 @@ public final class EntityInteractionConformanceFixture {
     public static void assertQuantityObservationsUnchanged(GameTestHelper helper, List<List<String>> before) {
         Map<String, List<String>> currentById = new HashMap<>();
         for (List<String> row : snapshotQuantityObservations()) {
-            currentById.put(row.getFirst(), row);
+            currentById.put(row.get(0), row);
         }
         for (List<String> row : before) {
-            helper.assertValueEqual(row, currentById.get(row.getFirst()),
+            GameTestValues.assertValueEqual(helper, row, currentById.get(row.get(0)),
                     "entity interactions must not mutate or remove earlier quantity-flow source evidence");
         }
     }
@@ -93,23 +93,23 @@ public final class EntityInteractionConformanceFixture {
 
             List<String> actualEventTypes = rows.stream().map(AuditEventDetail::eventType).sorted().toList();
             List<String> expectedSortedTypes = expectedEventTypes.stream().sorted().toList();
-            helper.assertValueEqual(expectedSortedTypes, actualEventTypes,
+            GameTestValues.assertValueEqual(helper, expectedSortedTypes, actualEventTypes,
                     "normalized event-type multiset differs from shared loader conformance fixture");
             assertDetailContract(helper, subjectId, targetUuid, rows);
 
             List<String> formatted = QueryFormatter.formatAuditEvents(rows, "all");
-            helper.assertValueEqual("[ItemGraph] === NATIVE AUDIT EVENTS (all) ===", formatted.get(0),
+            GameTestValues.assertValueEqual(helper, "[ItemGraph] === NATIVE AUDIT EVENTS (all) ===", formatted.get(0),
                     "normalized lookup output header changed");
             for (int i = 0; i < rows.size(); i++) {
                 AuditEventDetail row = rows.get(i);
                 helper.assertTrue(row.timestampMs() > 0, "normalized event timestamp must be present");
-                helper.assertValueEqual(playerUuid, row.playerUuid(), "normalized event actor UUID changed");
-                helper.assertValueEqual(playerName, row.playerName(), "normalized event actor name changed");
-                helper.assertValueEqual(DIMENSION, row.levelName(), "normalized event dimension changed");
-                helper.assertValueEqual((double) position.getX(), row.x(), "normalized event X changed");
-                helper.assertValueEqual((double) position.getY(), row.y(), "normalized event Y changed");
-                helper.assertValueEqual((double) position.getZ(), row.z(), "normalized event Z changed");
-                helper.assertValueEqual(subjectId, row.subjectId(), "normalized event subject changed");
+                GameTestValues.assertValueEqual(helper, playerUuid, row.playerUuid(), "normalized event actor UUID changed");
+                GameTestValues.assertValueEqual(helper, playerName, row.playerName(), "normalized event actor name changed");
+                GameTestValues.assertValueEqual(helper, DIMENSION, row.levelName(), "normalized event dimension changed");
+                GameTestValues.assertValueEqual(helper, (double) position.getX(), row.x(), "normalized event X changed");
+                GameTestValues.assertValueEqual(helper, (double) position.getY(), row.y(), "normalized event Y changed");
+                GameTestValues.assertValueEqual(helper, (double) position.getZ(), row.z(), "normalized event Z changed");
+                GameTestValues.assertValueEqual(helper, subjectId, row.subjectId(), "normalized event subject changed");
 
                 String evidenceClass = EventTaxonomy.find(row.eventType(), EventTaxonomy.Surface.AUDIT_EVENT)
                         .map(definition -> definition.evidenceClass().name())
@@ -119,7 +119,7 @@ public final class EntityInteractionConformanceFixture {
                         + position.getX() + ", " + position.getY() + ", " + position.getZ()
                         + "] time=" + QueryFormatter.formatTime(row.timestampMs())
                         + " subject=" + subjectId + " detail=" + row.detail();
-                helper.assertValueEqual(expectedLine, formatted.get(i + 1),
+                GameTestValues.assertValueEqual(helper, expectedLine, formatted.get(i + 1),
                         "console formatter output differs from normalized persisted interaction evidence");
             }
         } catch (SQLException e) {
@@ -167,7 +167,7 @@ public final class EntityInteractionConformanceFixture {
                             "armor-stand result must match the observed interact_at success boundary");
                     handledResults++;
                 } else {
-                    helper.assertValueEqual("INTERACT_ENTITY_UNRESOLVED", row.eventType(),
+                    GameTestValues.assertValueEqual(helper, "INTERACT_ENTITY_UNRESOLVED", row.eventType(),
                             "PASS from inherited Entity.interact must remain an unresolved method result");
                     helper.assertTrue(detail.contains("outcome=unresolved result=pass method=interact"),
                             "fallback Entity.interact PASS must use its own unresolved result boundary");
@@ -177,13 +177,13 @@ public final class EntityInteractionConformanceFixture {
                 }
             }
         }
-        helper.assertValueEqual(1, bootsAttempts,
+        GameTestValues.assertValueEqual(helper, 1, bootsAttempts,
                 "cross-loader differential fixture expects one held-boots armor-stand attempt");
-        helper.assertValueEqual(1, emptyHandAttempts,
+        GameTestValues.assertValueEqual(helper, 1, emptyHandAttempts,
                 "cross-loader differential fixture expects one empty-hand unequip attempt");
-        helper.assertValueEqual(2, handledResults,
+        GameTestValues.assertValueEqual(helper, 2, handledResults,
                 "cross-loader differential fixture expects one handled result per equip/unequip click");
-        helper.assertValueEqual(1, unresolvedFallbackResults,
+        GameTestValues.assertValueEqual(helper, 1, unresolvedFallbackResults,
                 "cross-loader differential fixture expects one unresolved Entity.interact fallback result");
     }
 }

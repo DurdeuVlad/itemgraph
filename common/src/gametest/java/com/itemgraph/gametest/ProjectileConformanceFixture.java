@@ -53,7 +53,7 @@ public final class ProjectileConformanceFixture {
         EntityInteractionConformanceFixture.assertQuantityObservationsUnchanged(helper, priorQuantityRows);
 
         List<ObservationRow> observations = readProjectileObservations(prior.observationId(), playerUuid);
-        helper.assertValueEqual(2, observations.size(),
+        GameTestValues.assertValueEqual(helper, 2, observations.size(),
                 "one throw and one shot must each persist exactly one quantity observation");
 
         Map<String, ObservationRow> byAction = new TreeMap<>();
@@ -63,30 +63,30 @@ public final class ProjectileConformanceFixture {
             ExpectedProjectile expected = EXPECTED.get(row.actionType());
             helper.assertTrue(expected != null,
                     "unexpected quantity action from projectile replay: " + row.actionType());
-            helper.assertValueEqual(expected.itemId(), row.itemId(),
+            GameTestValues.assertValueEqual(helper, expected.itemId(), row.itemId(),
                     row.actionType() + " canonical item changed");
-            helper.assertValueEqual(expected.amount(), row.amount(),
+            GameTestValues.assertValueEqual(helper, expected.amount(), row.amount(),
                     row.actionType() + " quantity changed");
             helper.assertTrue(row.sourceEventId() != null,
                     row.actionType() + " attempt must have a durable idempotency key");
-            helper.assertValueEqual(playerUuid, row.ownerUuid(),
+            GameTestValues.assertValueEqual(helper, playerUuid, row.ownerUuid(),
                     row.actionType() + " quantity must originate from the player");
-            helper.assertValueEqual("UNKNOWN", row.targetType(),
+            GameTestValues.assertValueEqual(helper, "UNKNOWN", row.targetType(),
                     row.actionType() + " must not claim a landing location");
             helper.assertTrue(row.rawData().contains("projectile_shoot_attempt")
                             && row.rawData().contains("\"outcome\":\"attempt\""),
                     row.actionType() + " raw payload must identify the shoot attempt boundary");
         }
-        helper.assertValueEqual(EXPECTED.keySet(), byAction.keySet(),
+        GameTestValues.assertValueEqual(helper, EXPECTED.keySet(), byAction.keySet(),
                 "cross-loader replay must retain both canonical projectile actions");
         Map<Long, String> quantityActionsByEventId = new TreeMap<>();
         observations.forEach(row -> quantityActionsByEventId.put(row.sourceEventId(), row.actionType()));
-        helper.assertValueEqual(2, quantityActionsByEventId.size(),
+        GameTestValues.assertValueEqual(helper, 2, quantityActionsByEventId.size(),
                 "throw and shot quantity rows must have distinct idempotency keys");
         Set<Long> quantityEventIds = quantityActionsByEventId.keySet();
 
         List<AuditRow> auditRows = readProjectileAuditRows(playerUuid, prior.auditId());
-        helper.assertValueEqual(4, auditRows.size(),
+        GameTestValues.assertValueEqual(helper, 4, auditRows.size(),
                 "each projectile must have one attempt projection and one accepted-spawn evidence row");
         Map<Long, String> attemptActionsByEventId = new TreeMap<>();
         Set<Long> allAuditEventIds = new TreeSet<>();
@@ -106,7 +106,7 @@ public final class ProjectileConformanceFixture {
                 ExpectedProjectile expected = EXPECTED.get(action);
                 helper.assertTrue(expected != null,
                         "accepted spawn has an unexpected action: " + action);
-                helper.assertValueEqual(expected.itemId(), row.subjectId(),
+                GameTestValues.assertValueEqual(helper, expected.itemId(), row.subjectId(),
                         "accepted spawn subject must match the projectile item for " + action);
                 helper.assertTrue(row.detail().contains("projectile=" + expected.itemId() + " ")
                                 && row.rawData().contains("\"projectile\":\"" + expected.itemId() + "\""),
@@ -127,11 +127,11 @@ public final class ProjectileConformanceFixture {
                         "projectile attempt audit projection was duplicated");
             }
         }
-        helper.assertValueEqual(2, attempts, "one attempt projection is required per projectile");
-        helper.assertValueEqual(2, accepted, "one accepted-spawn evidence row is required per accepted projectile");
-        helper.assertValueEqual(EXPECTED.keySet(), acceptedActions,
+        GameTestValues.assertValueEqual(helper, 2, attempts, "one attempt projection is required per projectile");
+        GameTestValues.assertValueEqual(helper, 2, accepted, "one accepted-spawn evidence row is required per accepted projectile");
+        GameTestValues.assertValueEqual(helper, EXPECTED.keySet(), acceptedActions,
                 "accepted-spawn extensions must preserve their action classification");
-        helper.assertValueEqual(quantityActionsByEventId, attemptActionsByEventId,
+        GameTestValues.assertValueEqual(helper, quantityActionsByEventId, attemptActionsByEventId,
                 "each quantity observation and legacy audit projection must share its event identity and action");
     }
 

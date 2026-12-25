@@ -6,8 +6,8 @@ import com.itemgraph.gametest.WorldEventReplayReportFixture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import com.itemgraph.ingest.InternalObservationService;
 
 @GameTestHolder("itemgraph")
@@ -31,7 +31,7 @@ public final class WorldEventGameTests {
                 });
                 long cutoffWatermark = WorldEventReplayReportFixture.watermark();
                 if (!WorldEventReplayReportFixture.writeIfRequested(
-                        helper, "neoforge", "explosion", watermark, cutoffWatermark)) {
+                        helper, "forge", "explosion", watermark, cutoffWatermark)) {
                     helper.succeed();
                 }
             });
@@ -57,7 +57,7 @@ public final class WorldEventGameTests {
                 });
                 long cutoffWatermark = WorldEventReplayReportFixture.watermark();
                 if (!WorldEventReplayReportFixture.writeIfRequested(
-                        helper, "neoforge", "piston", watermark, cutoffWatermark)) {
+                        helper, "forge", "piston", watermark, cutoffWatermark)) {
                     helper.succeed();
                 }
             });
@@ -77,7 +77,7 @@ public final class WorldEventGameTests {
                     });
                     long cutoffWatermark = WorldEventReplayReportFixture.watermark();
                     if (!WorldEventReplayReportFixture.writeIfRequested(
-                            helper, "neoforge", "environment", watermark, cutoffWatermark)) {
+                            helper, "forge", "environment", watermark, cutoffWatermark)) {
                         helper.succeed();
                     }
                 } finally {

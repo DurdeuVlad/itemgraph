@@ -1,29 +1,20 @@
 package com.itemgraph.canon;
 
-import com.itemgraph.util.CanonicalJson;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.JsonOps;
-import io.netty.buffer.Unpooled;
 import com.itemgraph.metrics.OperationalMetrics;
 import net.minecraft.SharedConstants;
-import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
-import net.minecraft.core.component.DataComponentPatch;
-import net.minecraft.core.component.DataComponentMap;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.resources.RegistryOps;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NumericTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
-import net.minecraft.world.item.armortrim.ArmorTrim;
-import net.minecraft.world.item.component.ItemLore;
-import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraft.world.item.enchantment.ItemEnchantments;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -35,14 +26,14 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.TreeMap;
 
 /**
  * Item canonicalization engine for ItemGraph (Phase 3).
  *
- * Replaces Phase 2 bare-id hashing with 1.21.1 DataComponentPatch decoding and
- * canonical fingerprinting.
+ * Replaces Phase 2 bare-id hashing with item tag decoding and canonical
+ * fingerprinting. Minecraft 1.20.1 keeps item data in one NBT tag; {@link ItemTagComponents}
+ * names its entries like the item components of later versions.
  *
  * =========================================================================
  * CANONICAL FINGERPRINT SPECIFICATION (per CLAUDE.md "Item identity" section)
@@ -55,15 +46,15 @@ import java.util.TreeMap;
  * Components included:
  * 1. Registry ID: canonical item ResourceLocation (e.g. "minecraft:diamond_sword"),
  *    resolved via BuiltInRegistries.ITEM when available.
- * 2. custom_name: string representation from DataComponents.CUSTOM_NAME (via Component.getString()).
+ * 2. custom_name: string representation of display.Name (via Component.getString()).
  * 3. enchantments: sorted alphabetically by enchantment ResourceLocation (e.g. "minecraft:sharpness:5,minecraft:unbreaking:3")
- *    from DataComponents.ENCHANTMENTS.
- * 4. damage: integer durability damage value from DataComponents.DAMAGE.
- * 5. trim: material/pattern resource location pair from DataComponents.TRIM.
- * 6. lore: ordered list of strings joined by "|" from DataComponents.LORE.
+ *    from the Enchantments list.
+ * 4. damage: integer durability damage from Damage; items that can break always have one, 0 when new.
+ * 5. trim: material/pattern resource location pair from Trim.
+ * 6. lore: ordered list of strings joined by "|" from display.Lore.
  *
- * Items with null, empty, or unpatched DataComponentPatch produce "id=<registry_id>",
- * ensuring standard vanilla items share identical canonical fingerprints. A raw patch
+ * Every other entry of the tag follows as ";component=<tag entry>:<canonical JSON>".
+ * Items without a tag share one fingerprint. A raw tag
  * that cannot be decoded is represented by "id=<registry_id>;opaque_data_sha256=<hash>"
  * so the source evidence remains distinct and explicitly unresolved.
  */
@@ -72,13 +63,12 @@ public class ItemCanonicalizer {
     private static final int MAX_SEARCHABLE_COMPONENTS = 128;
     private static final int MAX_SEARCHABLE_COMPONENT_VALUE_CHARS = 16_384;
     private static final int MAX_SEARCHABLE_COMPONENT_TOTAL_CHARS = 65_536;
-    private static final int MAX_RAW_COMPONENT_PATCH_BYTES = 1_048_576;
+    private static final int MAX_RAW_TAG_BYTES = 1_048_576;
     /**
      * A bad historical blob can be referenced by many GriefLogger rows. Keep a
      * bounded registry-aware negative cache so a known failure is not decoded and
-     * diagnosed once per row while its entry remains resident. Identity keys matter
-     * here: component IDs are only meaningful in the exact RegistryAccess that
-     * produced the bytes.
+     * diagnosed once per row while its entry remains resident. The registry is part
+     * of the key, so a new server starts with a clean cache.
      */
     private static final int MAX_OPAQUE_DECODE_CACHE_ENTRIES = 4096;
     private static final int OPAQUE_DECODE_LOCK_STRIPES = 64;
@@ -86,7 +76,7 @@ public class ItemCanonicalizer {
             new LinkedHashMap<>(128, 0.75f, true);
     /**
      * Live stacks repeat constantly (hoppers, pipes, farms) and encoding every component is
-     * expensive. Patches compare by value, so equal stacks share one bounded entry.
+     * expensive. Tags compare by value, so equal stacks share one bounded entry.
      */
     private static final int MAX_LIVE_STACK_CACHE_ENTRIES = 1_024;
     private static final Map<LiveStackKey, CanonicalItem> LIVE_STACKS = new LinkedHashMap<>(256, 0.75f, true) {
@@ -96,7 +86,7 @@ public class ItemCanonicalizer {
         }
     };
 
-    private record LiveStackKey(net.minecraft.world.item.Item item, DataComponentPatch patch) { }
+    private record LiveStackKey(Item item, CompoundTag tag) { }
 
     private static final Object[] OPAQUE_DECODE_LOCKS = createDecodeLocks();
     private static volatile RegistryAccess activeRegistryAccess;
@@ -151,14 +141,12 @@ public class ItemCanonicalizer {
     public static CanonicalItem canonicalize(String rawItemId, byte[] rawData, RegistryAccess registryAccess) {
         String itemId = resolveRegistryId(rawItemId);
 
-        DataComponentPatch patch = DataComponentPatch.EMPTY;
+        CompoundTag tag = null;
         String rawPatchHash = null;
         String opaqueDataHash = null;
-        RegistryAccess encodingRegistryAccess = registryAccess == null
-                ? registryAccessOrFallback() : registryAccess;
         if (rawData != null && rawData.length > 0) {
-            RegistryAccess regAccess = encodingRegistryAccess;
-            encodingRegistryAccess = regAccess;
+            RegistryAccess regAccess = registryAccess == null
+                    ? registryAccessOrFallback() : registryAccess;
 
             String rawDataHash = sha256Hex(rawData);
             rawPatchHash = rawDataHash;
@@ -166,8 +154,7 @@ public class ItemCanonicalizer {
             if (hasOpaqueDecodeFailure(decodeKey)) {
                 OperationalMetrics.getInstance().recordUnresolvedPayloadDecodeFailure();
                 OperationalMetrics.getInstance().recordDecodeCacheHit();
-                return extractAndBuild(itemId, effectiveComponents(itemId, patch, regAccess),
-                        null, rawDataHash, rawDataHash, regAccess);
+                return extractAndBuild(itemId, null, null, rawDataHash, rawDataHash);
             }
 
             synchronized (decodeLock(decodeKey)) {
@@ -177,41 +164,28 @@ public class ItemCanonicalizer {
                 if (hasOpaqueDecodeFailure(decodeKey)) {
                     OperationalMetrics.getInstance().recordUnresolvedPayloadDecodeFailure();
                     OperationalMetrics.getInstance().recordDecodeCacheHit();
-                    return extractAndBuild(itemId, effectiveComponents(itemId, patch, regAccess),
-                            null, rawDataHash, rawDataHash, regAccess);
+                    return extractAndBuild(itemId, null, null, rawDataHash, rawDataHash);
                 }
-                RegistryFriendlyByteBuf buf = null;
                 try {
-                    if (rawData.length > MAX_RAW_COMPONENT_PATCH_BYTES) {
-                        throw new IllegalArgumentException("DataComponentPatch exceeds the 1048576-byte decode limit");
+                    if (rawData.length > MAX_RAW_TAG_BYTES) {
+                        throw new IllegalArgumentException("item tag exceeds the 1048576-byte decode limit");
                     }
-                    buf = new RegistryFriendlyByteBuf(Unpooled.wrappedBuffer(rawData), regAccess);
-                    patch = DataComponentPatch.STREAM_CODEC.decode(buf);
-                    if (buf.isReadable()) {
-                        throw new IllegalArgumentException("DataComponentPatch has " + buf.readableBytes()
-                                + " trailing bytes");
-                    }
-                } catch (Exception e) {
+                    tag = ItemTagComponents.decode(rawData);
+                } catch (Exception | StackOverflowError e) {
                     opaqueDataHash = rawDataHash;
                     OperationalMetrics.getInstance().recordUnresolvedPayloadDecodeFailure();
                     if (rememberOpaqueDecodeFailure(decodeKey)) {
                         OperationalMetrics.getInstance().recordDecodeFailureCacheInsertion();
-                        LOGGER.debug("Could not decode serialized DataComponentPatch for item '{}' ({} bytes); "
+                        LOGGER.debug("Could not decode the stored item tag for item '{}' ({} bytes); "
                                         + "raw data SHA-256={} and component metadata remain unresolved",
                                 itemId, rawData.length, opaqueDataHash, e);
                     }
-                    patch = DataComponentPatch.EMPTY;
-                } finally {
-                    if (buf != null) {
-                        buf.release();
-                    }
+                    tag = null;
                 }
             }
         }
 
-        return extractAndBuild(itemId,
-                effectiveComponents(itemId, patch, encodingRegistryAccess), null,
-                rawPatchHash, opaqueDataHash, encodingRegistryAccess);
+        return extractAndBuild(itemId, tag, null, rawPatchHash, opaqueDataHash);
     }
 
     private static Object decodeLock(OpaqueDecodeKey key) {
@@ -255,35 +229,30 @@ public class ItemCanonicalizer {
         }
     }
 
-    /**
-     * Canonicalizes an already-decoded DataComponentPatch directly, skipping the
-     * STREAM_CODEC decode step. Exists mainly so tests can exercise the extraction/
-     * hashing logic without needing a "network-synced" RegistryAccess to encode a
-     * DataComponentPatch to bytes first (STREAM_CODEC encoding of DataComponentType
-     * specifically requires registry ID sync, which only exists on a live server -
-     * decoding does not have this requirement, only encoding does).
-     */
-    public static CanonicalItem canonicalizePatch(String rawItemId, DataComponentPatch patch) {
-        String itemId = resolveRegistryId(rawItemId);
-        return extractAndBuild(itemId, effectiveComponents(itemId,
-                patch == null ? DataComponentPatch.EMPTY : patch, registryAccessOrFallback()),
-                null, null, null, registryAccessOrFallback());
+    /** Canonicalizes an item from its registry ID and its already decoded tag. */
+    public static CanonicalItem canonicalizeTag(String rawItemId, CompoundTag tag) {
+        return extractAndBuild(resolveRegistryId(rawItemId), tag, null, null, null);
     }
 
     public static CanonicalItem canonicalizeStack(net.minecraft.world.item.ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return new CanonicalItem("minecraft:air", sha256Hex("id=minecraft:air"), null, null, null);
         }
-        LiveStackKey key = new LiveStackKey(stack.getItem(), stack.getComponentsPatch());
+        return canonicalizeTag(stack.getItem(), stack.getTag());
+    }
+
+    /** The tag is only read, so callers may pass the one a live stack holds. */
+    public static CanonicalItem canonicalizeTag(Item item, CompoundTag tag) {
         synchronized (LIVE_STACKS) {
-            CanonicalItem cached = LIVE_STACKS.get(key);
+            CanonicalItem cached = LIVE_STACKS.get(new LiveStackKey(item, tag));
             if (cached != null) {
                 return cached;
             }
         }
-        String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
-        CanonicalItem canonical = extractAndBuild(itemId, stack.getComponents(), null, null, null,
-                registryAccessOrFallback());
+        // The cache outlives this call and the game changes tags in place, so its key holds a copy.
+        LiveStackKey key = new LiveStackKey(item, tag == null ? null : tag.copy());
+        String itemId = BuiltInRegistries.ITEM.getKey(item).toString();
+        CanonicalItem canonical = extractAndBuild(itemId, key.tag(), null, null, null);
         synchronized (LIVE_STACKS) {
             LIVE_STACKS.put(key, canonical);
         }
@@ -297,20 +266,19 @@ public class ItemCanonicalizer {
         }
         Map<String, String> components = new LinkedHashMap<>();
         String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
-        extractAndBuild(itemId, stack.getComponents(), components, null, null, registryAccessOrFallback());
+        extractAndBuild(itemId, stack.getTag(), components, null, null);
         return Map.copyOf(components);
     }
 
-    private static DataComponentMap effectiveComponents(String itemId, DataComponentPatch patch,
-                                                        RegistryAccess registryAccess) {
+    private static ItemStack registeredStack(String itemId, CompoundTag tag) {
         ResourceLocation location = ResourceLocation.tryParse(itemId);
         if (location == null || !BuiltInRegistries.ITEM.containsKey(location)) {
             return null;
         }
         try {
             ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.get(location));
-            stack.applyComponents(patch);
-            return stack.getComponents();
+            stack.setTag(tag == null ? null : tag.copy());
+            return stack;
         } catch (RuntimeException failure) {
             return null;
         }
@@ -328,10 +296,10 @@ public class ItemCanonicalizer {
         }
     }
 
-    private static CanonicalItem extractAndBuild(String itemId, DataComponentMap componentMap,
+    private static CanonicalItem extractAndBuild(String itemId, CompoundTag tag,
                                                  Map<String, String> components, String rawPatchHash,
-                                                 String opaqueDataHash,
-                                                 RegistryAccess registryAccess) {
+                                                 String opaqueDataHash) {
+        ItemStack stack = registeredStack(itemId, tag);
         String customName = null;
         List<String> sortedEnchantments = new ArrayList<>();
         Integer damage = null;
@@ -340,136 +308,102 @@ public class ItemCanonicalizer {
         String rarity = null;
         Map<String, String> searchableComponents = new TreeMap<>();
         Map<String, String> fingerprintComponents = new TreeMap<>();
-        boolean componentIndexComplete = opaqueDataHash == null && componentMap != null;
+        boolean componentIndexComplete = opaqueDataHash == null && stack != null;
         int componentCount = 0;
         int indexedComponentChars = 0;
 
-        if (componentMap != null && !componentMap.isEmpty()) {
-            for (net.minecraft.core.component.TypedDataComponent<?> entry : componentMap) {
-                net.minecraft.core.component.DataComponentType<?> type = entry.type();
-                ResourceLocation typeId = BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(type);
-                if (typeId == null) {
-                    componentIndexComplete = false;
+        for (ItemTagComponents.Entry entry : ItemTagComponents.entries(tag)) {
+            String canonicalValue;
+            try {
+                canonicalValue = ItemTagComponents.canonicalJson(entry.value());
+            } catch (RuntimeException | StackOverflowError unreadable) {
+                componentIndexComplete = false;
+                continue;
+            }
+            if (!isNamedInFingerprint(entry.componentId())) {
+                fingerprintComponents.put(entry.tagPath(),
+                        canonicalValue.length() <= MAX_SEARCHABLE_COMPONENT_VALUE_CHARS
+                                ? canonicalValue : "sha256:" + sha256Hex(canonicalValue));
+            }
+            componentCount++;
+            // Two entries can only share a search ID when their names differ in case or special characters.
+            if (componentCount <= MAX_SEARCHABLE_COMPONENTS
+                    && !searchableComponents.containsKey(entry.componentId())
+                    && canonicalValue.length() <= MAX_SEARCHABLE_COMPONENT_VALUE_CHARS
+                    && indexedComponentChars + canonicalValue.length() <= MAX_SEARCHABLE_COMPONENT_TOTAL_CHARS) {
+                searchableComponents.put(entry.componentId(), canonicalValue);
+                indexedComponentChars += canonicalValue.length();
+            } else {
+                componentIndexComplete = false;
+            }
+        }
+
+        if (tag != null && tag.get("display") instanceof CompoundTag display) {
+            if (display.get("Name") instanceof StringTag name) {
+                String plainName = plainText(name.getAsString());
+                if (plainName != null && !plainName.isEmpty()) {
+                    customName = plainName;
+                    if (searchableComponents.containsKey("minecraft:custom_name")) {
+                        searchableComponents.put("minecraft:custom_name#plain_text", jsonString(plainName));
+                    }
+                } else if (plainName == null) {
+                    fingerprintComponents.put("display.Name", jsonString(name.getAsString()));
+                }
+            }
+            if (display.get("Lore") instanceof ListTag lore) {
+                int lineIndex = 0;
+                for (Tag line : lore) {
+                    String plainLine = plainText(line.getAsString());
+                    if (plainLine == null) {
+                        plainLine = line.getAsString(); // The game drops such lines; the evidence keeps them.
+                    }
+                    loreLines.add(plainLine);
+                    if (searchableComponents.containsKey("minecraft:lore")) {
+                        searchableComponents.put("minecraft:lore#plain_text/" + lineIndex, jsonString(plainLine));
+                    }
+                    lineIndex++;
+                }
+            }
+        }
+
+        if (tag != null && tag.get("Enchantments") instanceof ListTag enchantments) {
+            for (Tag element : enchantments) {
+                if (!(element instanceof CompoundTag enchantment)) {
                     continue;
                 }
-                Codec<?> codec = type.codec();
-                if (codec == null || type.isTransient() || registryAccess == null) {
-                    componentIndexComplete = false;
-                    continue;
-                }
-                String canonicalValue = encodeComponent(codec, entry.value(), registryAccess);
-                if (canonicalValue == null) {
-                    componentIndexComplete = false;
-                    continue;
-                }
-                String id = typeId.toString();
-                fingerprintComponents.put(id, canonicalValue.length() <= MAX_SEARCHABLE_COMPONENT_VALUE_CHARS
-                        ? canonicalValue : "sha256:" + sha256Hex(canonicalValue));
-                componentCount++;
-                if (componentCount <= MAX_SEARCHABLE_COMPONENTS
-                        && canonicalValue.length() <= MAX_SEARCHABLE_COMPONENT_VALUE_CHARS
-                        && indexedComponentChars + canonicalValue.length() <= MAX_SEARCHABLE_COMPONENT_TOTAL_CHARS) {
-                    searchableComponents.put(id, canonicalValue);
-                    indexedComponentChars += canonicalValue.length();
-                } else {
-                    componentIndexComplete = false;
+                String enchantmentId = registryName(enchantment.getString("id"));
+                int level = enchantment.getInt("lvl");
+                sortedEnchantments.add(enchantmentId + ":" + level);
+                if (searchableComponents.containsKey("minecraft:enchantments")) {
+                    searchableComponents.put("minecraft:enchantments/" + enchantmentId, Integer.toString(level));
                 }
             }
+            Collections.sort(sortedEnchantments);
+        }
 
-            try {
-                Component nameValue = componentMap.get(DataComponents.CUSTOM_NAME);
-                if (nameValue != null) {
-                    String str = nameValue.getString();
-                    if (!str.isEmpty()) {
-                        customName = str;
-                        if (searchableComponents.containsKey("minecraft:custom_name")) {
-                            searchableComponents.put("minecraft:custom_name#plain_text", jsonString(str));
-                        }
-                    }
-                }
-            } catch (Throwable t) {
-                LOGGER.debug("Could not extract CUSTOM_NAME for {}: {}", itemId, t.getMessage());
+        if (tag != null && tag.get("Damage") instanceof NumericTag damageValue) {
+            damage = damageValue.getAsInt();
+        } else if (stack != null && stack.getItem().canBeDepleted() && opaqueDataHash == null) {
+            damage = 0; // The game writes Damage:0 on some new items and nothing on others.
+        }
+        if (damage != null) {
+            searchableComponents.put("minecraft:damage", damage.toString());
+        }
+
+        if (tag != null && tag.get("Trim") instanceof CompoundTag trim) {
+            trimSummary = trimPart(trim.get("material")) + "/" + trimPart(trim.get("pattern"));
+            if (searchableComponents.containsKey("minecraft:trim")) {
+                searchableComponents.put("minecraft:trim#material_pattern", jsonString(trimSummary));
             }
+        }
 
+        if (stack != null) {
             try {
-                ItemEnchantments ench = componentMap.get(DataComponents.ENCHANTMENTS);
-                if (ench != null && !ench.isEmpty()) {
-                    for (var entry : ench.entrySet()) {
-                        Holder<Enchantment> holder = entry.getKey();
-                        int level = entry.getIntValue();
-                        String enchKey = holder.unwrapKey()
-                                .map(k -> k.location().toString())
-                                .orElseGet(holder::getRegisteredName);
-                        if (enchKey == null || enchKey.isBlank()) {
-                            enchKey = holder.toString();
-                        }
-                        sortedEnchantments.add(enchKey + ":" + level);
-                        if (searchableComponents.containsKey("minecraft:enchantments")) {
-                            searchableComponents.put("minecraft:enchantments/" + enchKey,
-                                    Integer.toString(level));
-                        }
-                    }
-                    Collections.sort(sortedEnchantments);
-                }
-            } catch (Throwable t) {
-                LOGGER.debug("Could not extract ENCHANTMENTS for {}: {}", itemId, t.getMessage());
-            }
-
-            try {
-                Integer dmg = componentMap.get(DataComponents.DAMAGE);
-                if (dmg != null) {
-                    damage = dmg;
-                    if (searchableComponents.containsKey("minecraft:damage")) {
-                        searchableComponents.put("minecraft:damage", damage.toString());
-                    }
-                }
-            } catch (Throwable t) {
-                LOGGER.debug("Could not extract DAMAGE for {}: {}", itemId, t.getMessage());
-            }
-
-            try {
-                ArmorTrim trim = componentMap.get(DataComponents.TRIM);
-                if (trim != null) {
-                    String material = trim.material().unwrapKey()
-                            .map(k -> k.location().toString())
-                            .orElseGet(() -> trim.material().getRegisteredName());
-                    String pattern = trim.pattern().unwrapKey()
-                            .map(k -> k.location().toString())
-                            .orElseGet(() -> trim.pattern().getRegisteredName());
-                    trimSummary = material + "/" + pattern;
-                    if (searchableComponents.containsKey("minecraft:trim")) {
-                        searchableComponents.put("minecraft:trim#material_pattern", jsonString(trimSummary));
-                    }
-                }
-            } catch (Throwable t) {
-                LOGGER.debug("Could not extract TRIM for {}: {}", itemId, t.getMessage());
-            }
-
-            try {
-                ItemLore lore = componentMap.get(DataComponents.LORE);
-                if (lore != null) {
-                    int lineIndex = 0;
-                    for (Component line : lore.lines()) {
-                        String plainLine = line.getString();
-                        loreLines.add(plainLine);
-                        if (searchableComponents.containsKey("minecraft:lore")) {
-                            searchableComponents.put("minecraft:lore#plain_text/" + lineIndex,
-                                    jsonString(plainLine));
-                        }
-                        lineIndex++;
-                    }
-                }
-            } catch (Throwable t) {
-                LOGGER.debug("Could not extract LORE for {}: {}", itemId, t.getMessage());
-            }
-
-            try {
-                Rarity rarityValue = componentMap.get(DataComponents.RARITY);
-                if (rarityValue != null) {
-                    rarity = rarityValue.name();
-                }
-            } catch (Throwable t) {
-                LOGGER.debug("Could not extract RARITY for {}: {}", itemId, t.getMessage());
+                Rarity rarityValue = stack.getRarity();
+                rarity = rarityValue.name();
+                searchableComponents.put("minecraft:rarity", jsonString(rarity.toLowerCase(java.util.Locale.ROOT)));
+            } catch (RuntimeException | LinkageError failure) {
+                LOGGER.debug("Could not read the rarity of {}: {}", itemId, failure.getMessage());
             }
         }
 
@@ -533,15 +467,13 @@ public class ItemCanonicalizer {
             canon.append(";opaque_data_sha256=").append(opaqueDataHash);
         }
         if (!componentIndexComplete && rawPatchHash != null && opaqueDataHash == null) {
-            // Decoded but partially serializable patches retain a conservative,
+            // Decoded but partially readable tags retain a conservative,
             // byte-derived discriminator so unsupported values cannot collapse
             // onto another partial fingerprint with the same known fields.
             canon.append(";partial_patch_sha256=").append(rawPatchHash);
         }
         for (Map.Entry<String, String> component : fingerprintComponents.entrySet()) {
-            if (!isLegacyCanonicalComponent(component.getKey())) {
-                canon.append(";component=").append(component.getKey()).append(':').append(component.getValue());
-            }
+            canon.append(";component=").append(component.getKey()).append(':').append(component.getValue());
         }
         if (!componentIndexComplete) {
             canon.append(";component_index=PARTIAL");
@@ -581,28 +513,35 @@ public class ItemCanonicalizer {
                 searchableComponents, componentIndexComplete ? "COMPLETE" : "PARTIAL");
     }
 
-    @SuppressWarnings("unchecked")
-    private static String encodeComponent(Codec<?> codec, Object value, RegistryAccess registryAccess) {
+    /** Entries the fingerprint already names in readable form, before the generic component list. */
+    private static boolean isNamedInFingerprint(String componentId) {
+        return switch (componentId) {
+            case "minecraft:custom_name", "minecraft:enchantments", "minecraft:damage",
+                    "minecraft:trim", "minecraft:lore" -> true;
+            default -> false;
+        };
+    }
+
+    /** Text of a JSON chat component, or null when it is not one. */
+    private static String plainText(String json) {
         try {
-            var result = ((Codec<Object>) codec).encodeStart(
-                    RegistryOps.create(JsonOps.INSTANCE, registryAccess), value);
-            return result.result().map(CanonicalJson::encode).orElse(null);
-        } catch (RuntimeException | StackOverflowError failure) {
+            Component text = Component.Serializer.fromJson(json);
+            return text == null ? null : text.getString();
+        } catch (RuntimeException | StackOverflowError invalid) {
             return null;
         }
     }
 
-    private static boolean isLegacyCanonicalComponent(String id) {
-        return id.equals("minecraft:custom_name")
-                || id.startsWith("minecraft:custom_name#")
-                || id.equals("minecraft:enchantments")
-                || id.startsWith("minecraft:enchantments/")
-                || id.equals("minecraft:damage")
-                || id.equals("minecraft:trim")
-                || id.startsWith("minecraft:trim#")
-                || id.equals("minecraft:lore")
-                || id.startsWith("minecraft:lore#")
-                || id.equals("minecraft:rarity");
+    private static String registryName(String id) {
+        ResourceLocation location = ResourceLocation.tryParse(id);
+        return location == null ? id : location.toString();
+    }
+
+    private static String trimPart(Tag part) {
+        if (part == null) {
+            return "";
+        }
+        return part instanceof StringTag ? registryName(part.getAsString()) : ItemTagComponents.canonicalJson(part);
     }
 
     private static String jsonString(String value) {

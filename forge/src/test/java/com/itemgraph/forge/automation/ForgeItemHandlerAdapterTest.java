@@ -1,4 +1,4 @@
-package com.itemgraph.neoforge.automation;
+package com.itemgraph.forge.automation;
 
 import com.itemgraph.api.DirectObservation;
 import com.itemgraph.api.ExternalInventoryEndpoint;
@@ -11,7 +11,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.minecraftforge.items.IItemHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -22,11 +22,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
-class NeoForgeItemHandlerAdapterTest {
+class ForgeItemHandlerAdapterTest {
     private ItemGraphService service;
     private SourceHandle source;
     private IItemHandler delegate;
-    private NeoForgeItemHandlerAdapter adapter;
+    private ForgeItemHandlerAdapter adapter;
 
     @BeforeEach
     void setUp() {
@@ -36,7 +36,7 @@ class NeoForgeItemHandlerAdapterTest {
         when(source.modId()).thenReturn("pipe_mod");
         when(service.submitObservation(eq(source), any())).thenReturn(CompletableFuture.completedFuture(
                 new SubmissionResult(SubmissionStatus.PERSISTED, "pipe_mod", 1, null, "persisted")));
-        adapter = new NeoForgeItemHandlerAdapter(delegate, service, source, "storage_mod", "Machine",
+        adapter = new ForgeItemHandlerAdapter(delegate, service, source, "storage_mod", "Machine",
                 Level.OVERWORLD, new BlockPos(4, 64, 8), Direction.UP, "pipe_mod");
     }
 
@@ -96,7 +96,7 @@ class NeoForgeItemHandlerAdapterTest {
     void portableInventoryAdapterKeepsProviderIdentityAndExactSlot() {
         ExternalInventoryEndpoint portable = new ExternalInventoryEndpoint(
                 "backpack_mod", "portable-storage:owner-token-7", "Backpack", null);
-        NeoForgeItemHandlerAdapter portableAdapter = new NeoForgeItemHandlerAdapter(delegate, service, source,
+        ForgeItemHandlerAdapter portableAdapter = new ForgeItemHandlerAdapter(delegate, service, source,
                 portable, "item", Level.OVERWORLD, "pipe_mod");
         when(delegate.extractItem(1, 5, false)).thenReturn(new ItemStack(Items.DIAMOND, 3));
 

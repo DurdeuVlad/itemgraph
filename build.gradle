@@ -21,17 +21,19 @@ subprojects {
     apply plugin: 'java-library'
 
     java {
-        toolchain.languageVersion = JavaLanguageVersion.of(21)
+        toolchain.languageVersion = JavaLanguageVersion.of(17)
     }
 
     tasks.withType(JavaCompile).configureEach {
         options.encoding = 'UTF-8'
-        options.release = 21
+        options.release = 17
     }
 }
 
 tasks.named('build') {
     dependsOn ':core:build', ':core:verifyCoreArchitecture', ':common:build', ':common:verifySharedLoaderBoundary',
-            ':fabric:build', ':fabric:verifyFabricJar',
-            ':neoforge:build', ':neoforge:verifyNeoForgeJar'
+            ':forge:build', ':forge:verifyForgeJar'
+    if (findProject(':fabric') != null) {
+        dependsOn ':fabric:build', ':fabric:verifyFabricJar'
+    }
 }

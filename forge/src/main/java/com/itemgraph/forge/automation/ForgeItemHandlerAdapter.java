@@ -1,4 +1,4 @@
-package com.itemgraph.neoforge.automation;
+package com.itemgraph.forge.automation;
 
 import com.itemgraph.api.AutomationEndpoint;
 import com.itemgraph.api.AutomationTransferAdapter;
@@ -16,16 +16,16 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.minecraftforge.items.IItemHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Opt-in observer for a NeoForge item capability. Delegation is unchanged;
+ * Opt-in observer for a Forge item capability. Delegation is unchanged;
  * simulations are ignored and real mutations retain their exact slot and delta.
  */
-public final class NeoForgeItemHandlerAdapter implements IItemHandler {
-    private static final Logger LOGGER = LoggerFactory.getLogger(NeoForgeItemHandlerAdapter.class);
+public final class ForgeItemHandlerAdapter implements IItemHandler {
+    private static final Logger LOGGER = LoggerFactory.getLogger(ForgeItemHandlerAdapter.class);
     private static final AtomicLong REJECTED_SUBMISSIONS = new AtomicLong();
 
     private final IItemHandler delegate;
@@ -40,7 +40,7 @@ public final class NeoForgeItemHandlerAdapter implements IItemHandler {
     private final String externalSide;
     private final String automationModId;
 
-    public NeoForgeItemHandlerAdapter(IItemHandler delegate, ItemGraphService service, SourceHandle source,
+    public ForgeItemHandlerAdapter(IItemHandler delegate, ItemGraphService service, SourceHandle source,
                                       String ownerModId, String displayName,
                                       ResourceKey<Level> dimension, BlockPos position,
                                       Direction side, String automationModId) {
@@ -66,7 +66,7 @@ public final class NeoForgeItemHandlerAdapter implements IItemHandler {
      * {@code Capabilities.ItemHandler.ITEM}. The provider must supply a stable,
      * opaque inventory ID; the adapter adds the exact slot policy to each delta.
      */
-    public NeoForgeItemHandlerAdapter(IItemHandler delegate, ItemGraphService service, SourceHandle source,
+    public ForgeItemHandlerAdapter(IItemHandler delegate, ItemGraphService service, SourceHandle source,
                                       ExternalInventoryEndpoint externalInventory, String side,
                                       ResourceKey<Level> dimension, String automationModId) {
         if (delegate == null || service == null || source == null || externalInventory == null
@@ -159,7 +159,7 @@ public final class NeoForgeItemHandlerAdapter implements IItemHandler {
                     && result.status() != SubmissionStatus.DUPLICATE) {
                 long failures = REJECTED_SUBMISSIONS.incrementAndGet();
                 if (failures == 1 || failures % 100 == 0) {
-                    LOGGER.warn("ItemGraph NeoForge automation evidence was not persisted ({} total): status={}, code={}",
+                    LOGGER.warn("ItemGraph Forge automation evidence was not persisted ({} total): status={}, code={}",
                             failures, result.status(), result.errorCode());
                 }
             }
@@ -169,7 +169,7 @@ public final class NeoForgeItemHandlerAdapter implements IItemHandler {
     private static void reportCaptureFailure(Throwable failure) {
         long failures = REJECTED_SUBMISSIONS.incrementAndGet();
         if (failures == 1 || failures % 100 == 0) {
-            LOGGER.warn("ItemGraph NeoForge automation capture failed ({} total): {}",
+            LOGGER.warn("ItemGraph Forge automation capture failed ({} total): {}",
                     failures, failure.toString());
         }
     }

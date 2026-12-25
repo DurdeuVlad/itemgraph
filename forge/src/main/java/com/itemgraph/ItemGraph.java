@@ -8,16 +8,16 @@ import com.itemgraph.core.port.RuntimeInformationPort;
 import com.itemgraph.correlation.CorrelationEngine;
 import com.itemgraph.db.DatabaseManager;
 import com.mojang.logging.LogUtils;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.config.ModConfig;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.RegisterCommandsEvent;
-import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
-import net.neoforged.neoforge.event.server.ServerStartingEvent;
-import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.minecraftforge.fml.ModContainer;
+import net.minecraftforge.fml.ModLoadingContext;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.server.ServerAboutToStartEvent;
+import net.minecraftforge.event.server.ServerStartingEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.event.server.ServerStoppingEvent;
 import org.slf4j.Logger;
 
 @Mod(ItemGraph.MOD_ID)
@@ -25,9 +25,12 @@ public class ItemGraph {
     public static final String MOD_ID = "itemgraph";
     public static final Logger LOGGER = LogUtils.getLogger();
 
-    public ItemGraph(IEventBus modEventBus, ModContainer modContainer) {
+    // Forge 47 constructs mods through a no-argument constructor; the injected
+    // (IEventBus, ModContainer) form only exists from Forge 47.3 on.
+    public ItemGraph() {
         LOGGER.info("ItemGraph initializing...");
-        modContainer.registerConfig(ModConfig.Type.SERVER, ItemGraphConfig.SPEC);
+        ModContainer modContainer = ModLoadingContext.get().getActiveContainer();
+        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ItemGraphConfig.SPEC);
         RuntimeInformationPort runtimeInformation = new RuntimeInformationPort() {
             @Override
             public String modVersion() {
@@ -36,36 +39,35 @@ public class ItemGraph {
 
             @Override
             public boolean isModLoaded(String modId) {
-                return net.neoforged.fml.ModList.get().isLoaded(modId);
+                return net.minecraftforge.fml.ModList.get().isLoaded(modId);
             }
         };
         ItemGraphCommands.setRuntimeInformation(runtimeInformation);
-        NeoForgeItemGraphPermissions.install();
+        ForgeItemGraphPermissions.install();
         com.itemgraph.api.ItemGraphApiLifecycle.setRuntimeInformation(runtimeInformation);
 
-        NeoForge.EVENT_BUS.addListener(this::onRegisterCommands);
-        NeoForge.EVENT_BUS.addListener(this::onServerAboutToStart);
-        NeoForge.EVENT_BUS.addListener(this::onServerStarting);
-        NeoForge.EVENT_BUS.addListener(this::onServerStopping);
-        NeoForge.EVENT_BUS.addListener(this::onServerStopped);
+        MinecraftForge.EVENT_BUS.addListener(this::onRegisterCommands);
+        MinecraftForge.EVENT_BUS.addListener(this::onServerAboutToStart);
+        MinecraftForge.EVENT_BUS.addListener(this::onServerStarting);
+        MinecraftForge.EVENT_BUS.addListener(this::onServerStopping);
+        MinecraftForge.EVENT_BUS.addListener(this::onServerStopped);
 
-        NeoForge.EVENT_BUS.register(new com.itemgraph.listener.ItemEntityEventListener());
-        NeoForge.EVENT_BUS.register(new com.itemgraph.listener.EntityLifecycleListener());
-        NeoForge.EVENT_BUS.register(new com.itemgraph.listener.TransformationEventListener());
-        NeoForge.EVENT_BUS.register(new com.itemgraph.listener.NativeAuditEventListener());
-        NeoForge.EVENT_BUS.register(new com.itemgraph.listener.NativeItemActionEventListener());
+        MinecraftForge.EVENT_BUS.register(new com.itemgraph.listener.ItemEntityEventListener());
+        MinecraftForge.EVENT_BUS.register(new com.itemgraph.listener.EntityLifecycleListener());
+        MinecraftForge.EVENT_BUS.register(new com.itemgraph.listener.TransformationEventListener());
+        MinecraftForge.EVENT_BUS.register(new com.itemgraph.listener.NativeAuditEventListener());
+        MinecraftForge.EVENT_BUS.register(new com.itemgraph.listener.NativeItemActionEventListener());
 
-        // Container capability wrapper: intercepts IItemHandler insertItem/extractItem on all
-        // vanilla container block entities for automated transfer observation.
-        // Must register on the mod event bus (RegisterCapabilitiesEvent fires on mod bus).
-        modEventBus.register(new com.itemgraph.listener.ContainerCapabilityRegistrar());
+        // Automated transfers (pipes and other IItemHandler callers) are observed by
+        // ContainerCapabilityMixin, which wraps the handlers Forge gives vanilla containers.
+
         // Command-toggled inspector: cancels supported container clicks at HIGHEST
         // priority so the inspection request itself never creates a session watch.
-        NeoForge.EVENT_BUS.register(new com.itemgraph.command.InspectionListener());
+        MinecraftForge.EVENT_BUS.register(new com.itemgraph.command.InspectionListener());
         // Container session listener: binds PlayerContainerEvent open/close to
         // ContainerInteractionTracker watches so player-driven transfers are observed
         // as interval-bounded session net deltas (GUI clicks never traverse IItemHandler).
-        NeoForge.EVENT_BUS.register(new com.itemgraph.listener.ContainerSessionListener());
+        MinecraftForge.EVENT_BUS.register(new com.itemgraph.listener.ContainerSessionListener());
     }
 
     private void onRegisterCommands(RegisterCommandsEvent event) {
@@ -97,16 +99,16 @@ public class ItemGraph {
 
     private void onServerStarting(ServerStartingEvent event) {
         var databaseSettings = databaseSettings(event.getServer());
-        boolean griefLoggerDetected = net.neoforged.fml.ModList.get().isLoaded("grieflogger");
+        boolean griefLoggerDetected = net.minecraftforge.fml.ModList.get().isLoaded("grieflogger");
         var migration = com.itemgraph.ingest.GriefLoggerMigration.decide(
                 ItemGraphConfig.griefLoggerIntegrationEnabled(),
                 ItemGraphConfig.griefLoggerAutoMigrate(),
                 griefLoggerDetected,
                 ItemGraphConfig.griefLoggerDatabasePathRaw(),
-                net.neoforged.fml.loading.FMLPaths.GAMEDIR.get(),
-                net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get());
+                net.minecraftforge.fml.loading.FMLPaths.GAMEDIR.get(),
+                net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get());
         com.itemgraph.db.SqliteJdbc.initialize(
-                net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve("itemgraph").resolve("lib"));
+                net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get().resolve("itemgraph").resolve("lib"));
         DatabaseManager.getInstance().initialize(databaseSettings);
         com.itemgraph.ingest.IngestionService.getInstance().setAdapter(
                 new com.itemgraph.ingest.GriefLoggerAdapter(

@@ -74,8 +74,8 @@ class ApiQueryBridgeMariaDbIntegrationTest {
                     "minecraft:custom_name#plain_text", "Excalibur")));
             List<FingerprintRef> candidates = ApiQueryBridge.resolveFingerprints(connection, query);
             assertEquals(1, candidates.size(), "the API query should return only the matching component fingerprint");
-            assertEquals(match, candidates.getFirst().id());
-            assertFalse(candidates.getFirst().componentIndexUnresolved());
+            assertEquals(match, candidates.get(0).id());
+            assertFalse(candidates.get(0).componentIndexUnresolved());
         } finally {
             try {
                 if (database.isInitialized() && !insertedFingerprints.isEmpty()) {

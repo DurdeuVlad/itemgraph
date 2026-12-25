@@ -1,4 +1,4 @@
-package com.itemgraph.neoforge.mixin;
+package com.itemgraph.forge.mixin;
 
 import com.itemgraph.audit.AdminMutationCapture;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
@@ -9,7 +9,6 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.item.ItemInput;
 import com.mojang.brigadier.ParseResults;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.network.protocol.game.ServerboundSetCreativeModeSlotPacket;
 import net.minecraft.server.commands.ClearInventoryCommands;
 import net.minecraft.server.commands.GiveCommand;
@@ -107,7 +106,7 @@ abstract class AdminItemMutationMixin {
 
     @WrapMethod(method = "modifyBlockItem")
     private static int itemgraph$captureModifyBlock(CommandSourceStack source, BlockPos pos, int slot,
-            Holder<LootItemFunction> modifier, Operation<Integer> original) throws Throwable {
+            LootItemFunction modifier, Operation<Integer> original) throws Throwable {
         return itemgraph$captureBlock(source, pos, slot, "item_modify",
                 () -> original.call(source, pos, slot, modifier));
     }
@@ -122,7 +121,7 @@ abstract class AdminItemMutationMixin {
 
     @WrapMethod(method = "modifyEntityItem")
     private static int itemgraph$captureModifyEntity(CommandSourceStack source,
-            Collection<? extends Entity> targets, int slot, Holder<LootItemFunction> modifier,
+            Collection<? extends Entity> targets, int slot, LootItemFunction modifier,
             Operation<Integer> original) throws Throwable {
         return itemgraph$captureEntities(source, targets, slot, "item_modify",
                 () -> original.call(source, targets, slot, modifier));
@@ -170,7 +169,7 @@ abstract class CreativeSlotMutationMixin {
             shift = At.Shift.AFTER))
     private void itemgraph$beginOnServerThread(ServerboundSetCreativeModeSlotPacket packet, CallbackInfo ci) {
         ServerPlayer player = ((ServerGamePacketListenerImpl) (Object) this).player;
-        AdminMutationCapture.beginCreativeSlotSafely(player, packet.slotNum());
+        AdminMutationCapture.beginCreativeSlotSafely(player, packet.getSlotNum());
     }
 
     @WrapMethod(method = "handleSetCreativeModeSlot")
@@ -189,10 +188,10 @@ abstract class CreativeSlotMutationMixin {
 @Mixin(Commands.class)
 abstract class CommandDispatchCleanupMixin {
     @WrapMethod(method = "performCommand")
-    private void itemgraph$clearPendingCommandContext(ParseResults<CommandSourceStack> parse,
-                                                       String command, Operation<Void> original) throws Throwable {
+    private int itemgraph$clearPendingCommandContext(ParseResults<CommandSourceStack> parse,
+                                                       String command, Operation<Integer> original) throws Throwable {
         try {
-            original.call(parse, command);
+            return original.call(parse, command);
         } finally {
             AdminMutationCapture.finishCommandDispatch();
         }
