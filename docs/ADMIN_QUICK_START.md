@@ -2,8 +2,8 @@
 
 **Audience:** a server admin or moderator investigating an item incident for
 the first time. No prior ItemGraph knowledge is assumed. It uses the current
-ItemGraph command tree and behavior for Minecraft 1.21.1. ItemGraph is a
-server-side NeoForge or Fabric mod; players do not need a client mod for
+ItemGraph command tree and behavior for Minecraft 1.20.1. ItemGraph is a
+server-side Forge or Fabric mod; players do not need a client mod for
 commands or the vanilla flow browser.
 
 Read the sections in order — each one assumes the ones before it:
@@ -22,18 +22,17 @@ Permission nodes and denial behavior are listed in
 
 ## 0. Choose the server file and confirm access
 
-ItemGraph targets Minecraft 1.21.1. Install ItemGraph on the server only;
+ItemGraph targets Minecraft 1.20.1. Install ItemGraph on the server only;
 players do not need the mod on their clients. In singleplayer, put it in your own `mods/`
 folder; each world then keeps its own history in `<world>/itemgraph/`. The commands need a world with
 commands allowed, or "Open to LAN" with "Allow Commands: ON".
 
-1. Choose the release file for the server's loader — NeoForge is the primary
+1. Choose the release file for the server's loader — Forge is the primary
    loader and Fabric is also supported. Current file names and compatibility
    targets are listed in the [README](../README.md).
-2. **Remove the GriefLogger mod jar first.** ItemGraph replaces GriefLogger:
-   both loaders declare the conflict in metadata and the server will refuse to
-   boot with both mods present. Keep the GriefLogger database file for the
-   optional read-only history import described in the README.
+2. GriefLogger may stay. ItemGraph replaces it but also runs beside it, and imports its
+   history read-only when it finds the mod. If you remove GriefLogger, keep its
+   `database.db` file for the optional history import described in the README.
 3. Place the downloaded release file in the server's `mods/` folder.
 4. Restart the server.
 
@@ -158,7 +157,7 @@ requires `itemgraph.audit` in addition to the command's own node.
 | Container flow browser | `itemgraph.command.inspect`, `itemgraph.gui`, `itemgraph.audit` | A player must run `/ig inspect on` and right-click a supported container; the GUI is player-only and read-only. |
 | Optional GriefLogger history import | `itemgraph.ingest`, `itemgraph.import` | On an isolated test server with a copy of the source database and ItemGraph data, run `/ig ingest history`; this queues a real import, not a permission-only check. There is no read-only import dry run. |
 
-NeoForge resolves named grants through its PermissionAPI provider. Fabric bundles
+Forge resolves named grants through its PermissionAPI provider. Fabric bundles
 `fabric-permissions-api` 0.3.1; a compatible permission-provider mod is needed to
 configure named grants. The permission matrix and loader details are in
 [Security and permissions](SECURITY_AND_PERMISSIONS.md). If a grant is denied, check
@@ -183,7 +182,7 @@ parent inheritance.
 | What creative inventory or block action was recorded? | `/ig lookup near <dimension> <x> <y> <z> 32 CREATIVE_SLOT_EFFECT 50 1440` or `/ig lookup near <dimension> <x> <y> <z> 32 CREATIVE_BLOCK_RESULT 50 1440` | Staff-private action outcomes. Use `CREATIVE_SLOT_ATTEMPT`, `CREATIVE_BLOCK_ATTEMPT`, or `CREATIVE_BLOCK_UNRESOLVED` to check other outcomes. These records do not themselves prove a quantity change. |
 | What item quantity changed through creative inventory? | `/ig lookup filters action.creative_item_create radius.32 time.24h` (repeat with `action.creative_item_remove`) | Creative item-flow observations within 32 blocks of the issuing player over 24 hours. This filter is player-only and requires the audit permission. |
 | Was an item thrown, shot, or accepted into the world as a projectile? | `/ig lookup THROW_ITEM 50 1440` (repeat with `SHOOT_ITEM` or `PROJECTILE_SPAWN_ACCEPTED`) | These rows expose exact locations and require `itemgraph.command` + `itemgraph.command.lookup` + `itemgraph.audit`. `THROW_ITEM`/`SHOOT_ITEM` are attempts, not proof of spawn. An accepted spawn is not proof of impact, hit, damage, or item transfer. |
-| What changed in an automated inventory? | `/ig trace item <item-or-name> 50 60` | Requires `itemgraph.command` + `itemgraph.trace` + `itemgraph.audit`. NeoForge capability and Fabric hopper rows record an endpoint delta; caller/cause and remote endpoint can remain `UNKNOWN`. A generic capability delta alone does not prove a hopper transfer. Open a numeric observation with `/ig event <observationId>` (`itemgraph.command` + `itemgraph.event` + `itemgraph.audit`). |
+| What changed in an automated inventory? | `/ig trace item <item-or-name> 50 60` | Requires `itemgraph.command` + `itemgraph.trace` + `itemgraph.audit`. Forge capability and Fabric hopper rows record an endpoint delta; caller/cause and remote endpoint can remain `UNKNOWN`. A generic capability delta alone does not prove a hopper transfer. Open a numeric observation with `/ig event <observationId>` (`itemgraph.command` + `itemgraph.event` + `itemgraph.audit`). |
 | What changed on an anvil? | `/ig trace item <item-id> 50 1440` or `/ig lookup filters action.anvil_rename radius.32 time.24h` | Trace needs `itemgraph.command` + `itemgraph.trace` + `itemgraph.audit`; the player-only filter needs `itemgraph.command` + `itemgraph.command.lookup` + `itemgraph.audit`. Rename/repair records show metadata transitions and evidence IDs; matching fingerprints do not prove one physical item. |
 | What was recorded when a container was broken? | `/ig lookup near <dimension> <x> <y> <z> 16 CONTAINER_BREAK_COMPLETED 50 1440` (also check `CONTAINER_BREAK_UNRESOLVED`) | The parent break audit event. This event-type lookup requires `itemgraph.command.lookup`; it does not return the slot rows. `CONTAINER_DROP_RELATIONSHIP_NOT_AUTHORITATIVELY_LINKED` means the break/snapshot exists but no drop destination was established. `CONTAINER_SNAPSHOT_INCOMPLETE` means the snapshot itself is incomplete. |
 | Which item stacks were recorded in the broken container? | `/ig trace container <x> <y> <z> 50 1440` | If the destroyed container node resolves, the trace shows its slot-removal observations. It requires `itemgraph.trace` and `itemgraph.audit`; no destination or recipient is established. |
@@ -250,7 +249,7 @@ canonical metadata hash. Equal metadata does not identify one physical item. See
 
 Automated inventory coverage is loader-specific:
 
-- **NeoForge** observes completed (`simulate=false`) `IItemHandler` calls on
+- **Forge** observes completed (`simulate=false`) `IItemHandler` calls on
   registered vanilla inventories, including hoppers, dispensers, droppers,
   furnaces, chests, and shulker boxes. Each row identifies the changed
   container; caller and remote endpoint remain `UNKNOWN`.
@@ -412,7 +411,7 @@ Use this only when migrating a server with a supported GriefLogger database —
 do not enable the bridge for normal standalone ItemGraph operation. Read the
 [GriefLogger integration guide](GRIEFLOGGER_INTEGRATION.md) first, then:
 
-1. In NeoForge, set `general.grieflogger_integration_enabled=true` and
+1. In Forge, set `general.grieflogger_integration_enabled=true` and
    `general.grieflogger_database_path`; in Fabric, set
    `grieflogger_integration_enabled=true` and `grieflogger_database_path`.
    Use the source database path and the exact configuration file documented in
@@ -431,7 +430,7 @@ do not enable the bridge for normal standalone ItemGraph operation. Read the
 ### Optional: integrate another server mod
 
 The [ItemGraph API contract](API.md) describes the `PREVIEW_3` Java API for trusted
-NeoForge server mods; it is not an in-game command or a stable API guarantee. The
+Forge server mods; it is not an in-game command or a stable API guarantee. The
 [compiling consumer example](../examples/api-consumer) demonstrates registration,
 bounded observation submission, and asynchronous queries.
 
@@ -448,7 +447,7 @@ bounded observation submission, and asynchronous queries.
 
 ## Optional: choose the server message language
 
-Set NeoForge `general.language` or Fabric `language` in
+Set Forge `general.language` or Fabric `language` in
 `config/itemgraph.properties` to `en_us` (default), `nl_nl`, or `zh_tw`, then
 restart. ItemGraph validates this before opening its database and renders text
 on the server, so vanilla clients do not need the mod or network access. Missing
@@ -494,11 +493,11 @@ listed boundary; `Planned` means there is no user-facing implementation to use y
 | Item, player, and container chronology | `/ig trace item|player|container ...` | Shipped | `itemgraph.command` + `itemgraph.trace` + `itemgraph.audit`; async, read-only, capped at 100 hops. |
 | Vanilla menu flow browser | `/ig gui item|player|container ...` | Shipped | `itemgraph.command` + `itemgraph.gui` + `itemgraph.audit`; player-only, read-only, up to nine entries/page (also capped by `query.max_page_size`). Numbered chat entries map left-to-right to the first menu row; hovering an entry labels its exact menu slot and shows selectable details. Page controls are below. See [menu](test-evidence/m8-flow-browser/page-1-menu.png), [row labels](test-evidence/m8-flow-browser/page-1-companion.png), and [detail](test-evidence/m8-flow-browser/observation-detail.png) screenshots. |
 | In-world block history and container flow inspection | `/ig inspect [on|off|status]` | Shipped | `itemgraph.command` + `itemgraph.command.inspect`; protected audit evidence also requires `itemgraph.audit`. |
-| Automated inventory movement observations | `/ig trace container <x> <y> <z> [limit] [sinceMinutes]` | Partial | `itemgraph.command` + `itemgraph.trace` + `itemgraph.audit`; NeoForge records completed nonsimulated `IItemHandler` deltas only from registered vanilla providers (`CAPABILITY_INSERT`/`CAPABILITY_EXTRACT`), while Fabric records successful vanilla hopper net deltas (`HOPPER_INSERT`/`HOPPER_EXTRACT`). Each row proves a delta at the changed endpoint only; caller and remote endpoint remain `UNKNOWN`, so it does not prove a linked transfer. Unregistered Forge modded inventories, backpacks, pipes, Fabric Transfer API inventories, and proof that a dispenser launched an item are unsupported. Open a numeric observation with `/ig event <observationId>` or explain a separately returned inferred edge with `/ig explain <edgeId>`. |
+| Automated inventory movement observations | `/ig trace container <x> <y> <z> [limit] [sinceMinutes]` | Partial | `itemgraph.command` + `itemgraph.trace` + `itemgraph.audit`; Forge records completed nonsimulated `IItemHandler` deltas only from registered vanilla providers (`CAPABILITY_INSERT`/`CAPABILITY_EXTRACT`), while Fabric records successful vanilla hopper net deltas (`HOPPER_INSERT`/`HOPPER_EXTRACT`). Each row proves a delta at the changed endpoint only; caller and remote endpoint remain `UNKNOWN`, so it does not prove a linked transfer. Unregistered Forge modded inventories, backpacks, pipes, Fabric Transfer API inventories, and proof that a dispenser launched an item are unsupported. Open a numeric observation with `/ig event <observationId>` or explain a separately returned inferred edge with `/ig explain <edgeId>`. |
 | Optional GriefLogger source sync | `/ig ingest now` | Partial | `itemgraph.command` + `itemgraph.ingest`; requires the GriefLogger source integration. Native event capture runs automatically when enabled and does not require this command. |
 | Optional historical GriefLogger import | `/ig ingest history` | Partial | `itemgraph.command` + `itemgraph.ingest` + `itemgraph.import`; read-only source import, configured only. |
 | Database, queue, and query bounds | `config/itemgraph*.toml`; [configuration reference](CONFIGURATION.md) | Shipped | Operator configuration; restart may be required. |
-| Third-party mod integration | [API contract](API.md) and [compiling example](../examples/api-consumer) | Partial | `com.itemgraph.api` `PREVIEW_3` is preview-only server-side integration: a NeoForge server-mod API preview; not a player command. Trusted server-side code submits bounded observations and uses asynchronous queries. |
+| Third-party mod integration | [API contract](API.md) and [compiling example](../examples/api-consumer) | Partial | `com.itemgraph.api` `PREVIEW_3` is preview-only server-side integration: a Forge server-mod API preview; not a player command. Trusted server-side code submits bounded observations and uses asynchronous queries. |
 | Rich result hover and safe location actions | `/ig event`, `/ig explain`, `/ig trace`, paged lookups; click `[Go to ...]` | Shipped | `itemgraph.audit` plus the query's named permission; hover shows bounded evidence; the private, one-use location action expires after two minutes and rechecks query permissions. `/ig goto <token>` is internal and click-only; never type its token. |
 | Player-broken container break audit event | `/ig lookup near <dimension> <x> <y> <z> <radius> CONTAINER_BREAK_COMPLETED` or `CONTAINER_BREAK_UNRESOLVED` | Shipped | `itemgraph.command` + `itemgraph.command.lookup`; returns the parent break event, not the slot list. Slot-removal observations are documented in the Partial row above; destination remains `UNKNOWN` without an authoritative drop link. |
 

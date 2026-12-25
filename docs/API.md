@@ -3,11 +3,11 @@
 Status: **issue #45 implementation in progress** — preview boundary; no stable-API guarantee.
 Package: `com.itemgraph.api`
 API version: **`PREVIEW_3`**
-Minecraft: **1.21.1**
-Loaders: **NeoForge and Fabric**
+Minecraft: **1.20.1**
+Loaders: **Forge and Fabric**
 Minimum Java: **21**
 
-This document defines the public Java boundary for another server-side NeoForge or Fabric mod to
+This document defines the public Java boundary for another server-side Forge or Fabric mod to
 submit direct observed item evidence and query bounded, explainable flows. It is a preview
 API shipped inside the main ItemGraph JAR; it is not a stable API, a database contract, a
 network API, or a GriefLogger API.
@@ -83,32 +83,42 @@ promise forward or backward compatibility.
 Put the built main JAR, not a test/fixture JAR, in the consumer's local `libs/` directory:
 
 ```gradle
+plugins {
+    id 'net.neoforged.moddev.legacyforge' version '2.0.148'
+}
+
+legacyForge {
+    version = "1.20.1-47.1.33"
+}
+
 repositories {
-    mavenLocal()
-    mavenCentral()
+    flatDir { dirs 'libs' }
 }
 
 dependencies {
-    implementation "net.neoforged:neoforge:21.1.248"
-    compileOnly files("libs/itemgraph-0.3.2-neoforge.jar")
+    modImplementation "com.itemgraph:itemgraph-1.20.1:1.0.2:forge"
 }
 ```
 
-Declare the runtime mod dependency in `META-INF/neoforge.mods.toml`. Use `required` when
-the consumer cannot run without ItemGraph; use `optional` for an optional integration:
+This finds `libs/itemgraph-1.20.1-1.0.2-forge.jar`. The jar uses the names of a real Forge
+server, and `modImplementation` translates them to the names you develop with. That only
+works for a jar from a repository, which is why the example uses `flatDir` and not `files(...)`.
+
+Declare the runtime mod dependency in `META-INF/mods.toml`. Use `mandatory=true` when
+the consumer cannot run without ItemGraph; use `mandatory=false` for an optional integration:
 
 ```toml
 [[dependencies.examplemod]]
     modId="itemgraph"
-    type="required"
-    versionRange="[0.3.2]"
+    mandatory=true
+    versionRange="[1.0.2]"
     ordering="AFTER"
     side="SERVER"
 ```
 
-The `compileOnly` declaration is intentionally a local-file dependency for M7. Do not
+The dependency is intentionally a local file. Do not
 publish or fetch a separate `itemgraph-api` artifact. CI compiles and runs independent
-consumer fixtures against the built NeoForge and Fabric mod JARs in
+consumer fixtures against the built Forge and Fabric mod JARs in
 `examples/api-consumer/` and `examples/api-consumer-fabric/`; each fixture pins the exact
 ItemGraph version built by the current checkout. Widen a runtime dependency range only to
 releases known to implement the required preview API version.
@@ -129,7 +139,7 @@ if (!compatibility.compatible()) {
 
 The version number is recorded by the consumer, not read from the runtime constant, so the
 check detects API drift instead of comparing the runtime with itself. ItemGraph packages the
-same `com.itemgraph.api` types in the NeoForge and Fabric JARs. Loader event registration is
+same `com.itemgraph.api` types in the Forge and Fabric JARs. Loader event registration is
 adapter-specific; the service contract, source identity, observations, and negotiation result
 are shared.
 
@@ -212,7 +222,7 @@ public interface ItemGraphService {
 
 The futures never require the caller to block on the server thread. Consumers must not
 call `.join()` on the server thread. If a callback needs Minecraft state, the consumer
-must marshal it with `server.execute(Runnable)` or an equivalent NeoForge mechanism.
+must marshal it with `server.execute(Runnable)` or an equivalent Forge mechanism.
 ItemGraph worker threads are not a safe place to touch mutable world/player state.
 Null or malformed arguments to `ItemGraphService` methods produce the applicable
 `INVALID_INPUT` result rather than throwing. The public records preserve submitted values
@@ -259,8 +269,8 @@ public record RegistrationResult(
 }
 ```
 
-`modId` must be a valid NeoForge mod ID (`[a-z][a-z0-9_]{1,63}`), be present in
-`ModList`, and not be `itemgraph`, `minecraft`, or `neoforge`. `displayName` must be
+`modId` must be a valid Forge mod ID (`[a-z][a-z0-9_]{1,63}`), be present in
+`ModList`, and not be `itemgraph`, `minecraft`, or `forge`. `displayName` must be
 1–128 non-blank characters. Source handles are per-server-lifetime capabilities; a
 consumer must re-register after restart, but the same `modId` resolves to the same durable
 evidence source. Within the trusted-mod boundary a consumer can still claim another loaded
@@ -436,7 +446,7 @@ public record ExternalInventoryEndpoint(
 `inventoryId` is the inventory owner's stable identifier: 1–128 characters, non-blank,
 with no control characters or leading/trailing whitespace. It is case-sensitive and must
 not be normalized, so an uppercase UUID and a lowercase UUID remain distinct identities.
-`ownerModId` must use the same NeoForge mod-ID syntax as `SourceRegistration.modId` and
+`ownerModId` must use the same Forge mod-ID syntax as `SourceRegistration.modId` and
 scopes the value, so two mods can use `main` without colliding. `displayName` is optional
 and limited to 128 characters. `lastKnownLocation` is optional context and does not
 determine identity. A
@@ -747,9 +757,9 @@ Portable and other non-world-backed inventories use
 side)`. The integration must supply an opaque inventory ID that remains stable for that
 inventory across restart; ItemGraph does not derive identity from the `ItemStack` or assign
 an ItemGraph UUID to each item. Keep player identity and private inventory contents out of
-the ID. The location is always omitted. The NeoForge
-`NeoForgeItemHandlerAdapter` also accepts an `ExternalInventoryEndpoint` for portable item
-capabilities such as a backpack's `Capabilities.ItemHandler.ITEM`; it applies the actual
+the ID. The location is always omitted. The Forge
+`ForgeItemHandlerAdapter` also accepts an `ExternalInventoryEndpoint` for portable item
+capabilities such as a backpack's `ForgeCapabilities.ITEM_HANDLER`; it applies the actual
 slot policy to each captured delta. The Fabric `FabricTransferStorageAdapter` already
 accepts the equivalent `AutomationEndpoint` and wraps `Storage<ItemVariant>`.
 
@@ -759,13 +769,13 @@ positive amount. It rejects `movedAmount > requestedAmount`, copies the item's c
 metadata with the exact moved amount, and includes source mod, transfer ID, slots, sides,
 and endpoint slot policies in attributes. Pass the `SourceHandle` for the automation mod;
 `automationModId` must match that handle. Call it after Fabric's outermost transaction
-commit callback or after a NeoForge `IItemHandler` call with `simulate=false` returns.
+commit callback or after a Forge `IItemHandler` call with `simulate=false` returns.
 No callback exists in either API to intercept every other mod's storage operations, so
-integrations must opt in. Fabric API 0.116.12's Transfer API transactions support nested
-commit and rollback, but there is no global committed-transfer listener; NeoForge's
-capability providers are registered per block/block-entity type and `IItemHandler` does
+integrations must opt in. Fabric API 0.92's Transfer API transactions support nested
+commit and rollback, but there is no global committed-transfer listener; Forge's
+capability providers belong to each block entity and `IItemHandler` does
 not identify the caller. See the [Fabric Transfer API item-storage guide](https://wiki.fabricmc.net/tutorial%3Atransfer-api_item_storage)
-and [NeoForge 1.21.1 capability documentation](https://docs.neoforged.net/docs/1.21.1/inventories/capabilities/).
+and [Forge 1.20.1 capability documentation](https://docs.minecraftforge.net/en/1.20.1/datastorage/capabilities/).
 
 Fabric consumers may wrap a `Storage<ItemVariant>` with
 `com.itemgraph.fabric.automation.FabricTransferStorageAdapter`. The wrapper records exact
@@ -776,11 +786,11 @@ Its journal accepts at most 64 distinct item/direction deltas and 262,144 units 
 when either bound is exceeded, it omits all evidence from that transaction and logs the
 capture-bound event.
 
-NeoForge consumers may wrap `net.neoforged.neoforge.items.IItemHandler` with
-`com.itemgraph.neoforge.automation.NeoForgeItemHandlerAdapter`. It records the exact
+Forge consumers may wrap `net.minecraftforge.items.IItemHandler` with
+`com.itemgraph.forge.automation.ForgeItemHandlerAdapter`. It records the exact
 remainder/extraction delta only when `simulate=false`, uses the actual slot and queried
 face in its endpoint ID, preserves the delegate's return value, and leaves the other end
-UNKNOWN. For portable `Capabilities.ItemHandler.ITEM` providers, integrations pass the
+UNKNOWN. For portable `ForgeCapabilities.ITEM_HANDLER` providers, integrations pass the
 stable opaque `ExternalInventoryEndpoint` they own; the adapter adds the actual slot and
 side without deriving a permanent identity from the backpack `ItemStack`. The wrapper is
 opt-in; ItemGraph does not globally replace arbitrary mod capability providers.

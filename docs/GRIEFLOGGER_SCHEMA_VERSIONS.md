@@ -59,7 +59,8 @@ file state, and file discovery — not the table layout.
 1. **`data` blob contents.** `ItemRepository` stores
    `item.getTagBytes(level)` — `NbtIo`-serialized item metadata. The column is
    stable, but the blob's *meaning* depends on the server's Minecraft version
-   (pre-1.20.5 `tag` NBT vs 1.20.5+ `components`). ItemGraph stores it
+   (pre-1.20.5 `tag` NBT vs 1.20.5+ `components`). On 1.20.1, version 2.0.0 writes
+   compressed NBT and 1.2.4 writes NBT as ASCII text. ItemGraph stores it
    opaquely in `payload_blob`, so no version-aware decode exists today; any
    future feature that parses it must handle both eras.
 2. **`materials.name` normalization.** GL strips the `minecraft:` namespace
@@ -72,10 +73,10 @@ file state, and file discovery — not the table layout.
 4. **MySQL backend.** `useMysql` (default `false`) moves GL storage to
    MySQL/MariaDB — no local `database.db` exists at all. Discovery must report
    "no SQLite source" cleanly rather than fail.
-5. **File location.** GL writes `config/grieflogger/database.db` on every
-   version (`Platform.getConfigFolder()/grieflogger`). ItemGraph's default
-   `grieflogger_database_path` (`database.db`) resolves there automatically
-   whenever the mod is detected or the file exists; an explicit path is only
+5. **File location.** On Minecraft 1.20.1, GriefLogger 2.0.0 writes
+   `config/grieflogger/database.db`, but 1.2.4 writes `database.db` in the server folder
+   (checked on real servers, 2026-12-25). ItemGraph's default
+   `grieflogger_database_path` (`database.db`) finds the first one, or else the second; an explicit path is only
    needed for relocated sources.
 6. **WAL state.** A `database.db` copied while the source server was running
    may have uncheckpointed rows in `database.db-wal`. `?mode=ro` needs the

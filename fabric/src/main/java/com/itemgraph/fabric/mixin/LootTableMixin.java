@@ -25,8 +25,7 @@ import java.util.function.Consumer;
  * Records loot-table generation at the single funnel every public
  * {@code getRandomItems*}/{@code getRandomItemsRaw} entry point delegates to.
  * Neither loader exposes a documented generation event carrying level, table
- * identity, and rolled items (Forge {@code BlockDropsEvent} covers only the
- * block-break subset; Fabric's {@code LootTableEvents} are load-time), so the
+ * identity, and rolled items (Forge has none; Fabric's {@code LootTableEvents} are load-time), so the
  * mixin wraps the shared {@code getRandomItemsRaw(LootContext, Consumer)}
  * boundary with a collecting consumer.
  *

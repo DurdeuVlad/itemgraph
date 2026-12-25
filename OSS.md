@@ -6,7 +6,7 @@ Last reviewed: 2026-09-17
 ## Identity and license
 
 ItemGraph is an open-source, server-side Minecraft moderation and forensic
-analysis mod for NeoForge 1.21.1. The source is licensed under the MIT License;
+analysis mod for Forge 1.20.1. The source is licensed under the MIT License;
 see [LICENSE](LICENSE).
 
 The project is pre-1.0. Compatibility, storage, command output, and APIs may
@@ -32,7 +32,7 @@ tests are insufficient.
 - Report reproducible bugs through
   [GitHub Issues](https://github.com/DurdeuVlad/itemgraph/issues).
 - Read the technical documentation before opening a broad feature request.
-- Ask focused questions with the Minecraft, NeoForge, Java, dependency, and
+- Ask focused questions with the Minecraft, Forge, Java, dependency, and
   ItemGraph versions included.
 - There is no guaranteed response SLA for this pre-1.0 project.
 

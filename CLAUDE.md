@@ -17,8 +17,8 @@ no contradicting an earlier-stated detail later.
 - Mod ID: `itemgraph`
 - Command: `/itemgraph`
 - Alias: `/ig`
-- Minecraft: **1.21.1**
-- Loader: **NeoForge**
+- Minecraft: **1.20.1** on this branch (`ver/1.20.1`); **1.21.1** on `main`
+- Loader: **Forge 47 and Fabric** on this branch; **NeoForge and Fabric** on `main`
 - Primary goal: reconstruct item movement through time from authoritative evidence.
 
 ## Core principle
@@ -62,7 +62,7 @@ Never present inference as direct evidence.
 
 # Engineering rules
 
-1. Prefer documented NeoForge events and APIs.
+1. Prefer documented loader events and APIs.
 2. Mixins are a last resort and require written justification.
 3. Keep the mod server-side wherever practical.
 4. Never perform expensive graph traversal or database scans on the server thread.
@@ -83,7 +83,7 @@ Before writing significant code, inspect and document:
 - Git state
 - Java version
 - Minecraft version
-- NeoForge version
+- Forge or Fabric Loader version
 - GriefLogger version
 - GriefLogger database engine
 - GriefLogger schema

@@ -78,12 +78,12 @@ player-scoped; permissions do not relax the existing session-token ownership che
 
 ### Loader provider behavior
 
-- **NeoForge 1.21.1:** ItemGraph registers boolean `PermissionNode` values through
+- **Forge 1.20.1:** ItemGraph registers boolean `PermissionNode` values through
   `PermissionGatherEvent.Nodes` and resolves them with `PermissionAPI`. The default
   node resolver is `ServerPlayer.createCommandSourceStack().hasPermission(2)`. Console
-  and command-block sources use vanilla permission level 2 because NeoForge's node API
+  and command-block sources use vanilla permission level 2 because Forge's node API
   accepts a player.
-- **Fabric 1.21.1:** ItemGraph embeds `fabric-permissions-api` `0.3.1`, so no extra
+- **Fabric 1.20.1:** ItemGraph embeds `fabric-permissions-api` `0.3.1`, so no extra
   API mod is required. `Permissions.check(source, node, 2)` uses the compatible
   permission-provider decision when present and vanilla permission level 2 when the
   provider returns `DEFAULT` or no provider is installed. To assign named grants,
@@ -245,7 +245,7 @@ time where available; the number maps to the corresponding menu slot. It does no
 expose raw NBT/component payloads, unrelated players, or hidden inventories.
 
 `/ig inspect` requires both `itemgraph.command` and `itemgraph.command.inspect`.
-`InspectionListener` (NeoForge) and `FabricNativeAuditEventListener` (Fabric) recheck
+`InspectionListener` (Forge) and `FabricNativeAuditEventListener` (Fabric) recheck
 permission on every main-hand inspection click. Permission
 loss disables that player's inspection mode: the click that detects the revocation is
 consumed and the player is told the mode was disabled, so a denied click never breaks or
@@ -260,12 +260,12 @@ is consumed — except container right-clicks, which always fall through so a de
 request still opens the chest normally. Transient rejections such as a full query queue or
 an unavailable database preserve vanilla interaction for every target. Consumption covers
 the click's whole packet set, not only the block-use event: the off-hand `useItemOn` and
-the item-use twin packet (`ServerboundUseItemPacket`, NeoForge `RightClickItem` / Fabric
+the item-use twin packet (`ServerboundUseItemPacket`, Forge `RightClickItem` / Fabric
 `UseItemCallback`) are consumed while the mode is on or within five game ticks of a
 consumed click (`InspectionService.markInteractionConsumed`), so held or off-hand items
 cannot mutate the scene even on the revocation-detecting click whose twin arrives after
 the mode was already cleared. Entity right-clicks are likewise consumed while
-inspecting or within the same marker window (NeoForge `EntityInteract` /
+inspecting or within the same marker window (Forge `EntityInteract` /
 `EntityInteractSpecific` at `HIGHEST` priority, Fabric `UseEntityCallback`), and the
 denial is still recorded as `INTERACT_ENTITY_DENIED` evidence — armor-stand
 equipping, shearing, milking, leashing, and name tags cannot mutate the scene.

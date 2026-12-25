@@ -191,7 +191,7 @@ for required in ("itemgraph-pending-evidence.json", "itemgraph-pending-evidence.
     if required not in quick_start:
         fail(f"admin quick start is missing pending-evidence recovery guidance: {required}")
 for required in ("[API contract](API.md)", "[compiling example](../examples/api-consumer)",
-                "NeoForge server-mod API preview; not a player command"):
+                "Forge server-mod API preview; not a player command"):
     if required not in quick_start:
         fail(f"admin quick start is missing preview API discovery context: {required}")
 

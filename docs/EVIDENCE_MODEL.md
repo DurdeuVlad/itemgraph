@@ -191,7 +191,7 @@ capacity audit totals; `/ig explain <edgeId>` labels them as superseded.
 ## Preview API raw observations (V12)
 
 `EXTERNAL_API:<source_mod_id>` observations are direct evidence submitted by a registered
-NeoForge mod through `com.itemgraph.api`. They may carry a bounded display `detail` payload,
+Forge mod through `com.itemgraph.api`. They may carry a bounded display `detail` payload,
 `timestamp_end_ms`, and a durable `(source_mod_id, source_event_id)` deduplication key.
 The API accepts only a single hop's two endpoints and item/quantity facts: callers cannot
 submit inferred edges, confidence, schema IDs, or multi-hop claims. Endpoint kinds are
@@ -488,7 +488,7 @@ CREATE TABLE IF NOT EXISTS ig_item_transformations (
 
 Implemented transformation types:
 
-- `ANVIL_RENAME`: captured via NeoForge `AnvilRepairEvent` when an item receives a custom name or repair.
+- `ANVIL_RENAME`: captured via Forge `AnvilRepairEvent` when an item receives a custom name or repair.
 - `CRAFT_OUTPUT_UNRESOLVED` / `SMELT_OUTPUT_UNRESOLVED`: records the observed output stack, count, fingerprint, actor, time, and position. Inputs are explicitly unknown, the row is not a transformation edge, and it cannot create a trace link.
 - The raw fingerprint remains complete when a modded name or component summary is unusually long. Human-readable name/component summaries are capped at 512 characters and end with `…[truncated]`; this display bound does not alter the canonical fingerprint.
 - Legacy `CRAFT` / `SMELT` rows may contain a first-slot approximation or synthetic input from older captures. The current registry labels them unresolved and trace queries exclude them; their historical raw rows are preserved.

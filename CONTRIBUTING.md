@@ -15,15 +15,15 @@ explainability matter more than feature count.
 
 ## Development environment
 
-- Java 21
-- Minecraft 1.21.1
-- NeoForge 21.1.248
+- Java 17
+- Minecraft 1.20.1
+- Forge 47.1.33 (the released jar accepts 47.1.10 and newer) and Fabric Loader 0.16.9
 - Git
 - The repository Gradle wrapper
 
-The runtime dependency set includes GriefLogger, Architectury API, and
-SuperMartijn642's Config Lib. Use the versions documented by the active
-release metadata.
+ItemGraph needs no other mod. To test beside GriefLogger, use the files that
+`.github/scripts/server-boot.sh` downloads. A machine that cannot reach
+maven.fabricmc.net can build the Forge side with `-PskipFabric`.
 
 ## Contribution flow
 
@@ -33,7 +33,7 @@ release metadata.
 3. Make the smallest coherent change.
 4. Add or update tests and documentation when behavior or contracts change.
 5. Run the full build locally.
-6. Push the branch and open a pull request against main.
+6. Push the branch and open a pull request against `ver/1.20.1`, or against `main` for Minecraft 1.21.1.
 7. Respond to review feedback with follow-up commits.
 
 Do not push directly to main. Maintainers own merges, releases, and the
@@ -65,7 +65,7 @@ a regression test for the failure mode it addresses.
 - Keep GriefLogger read-only.
 - Keep expensive database work off the Minecraft server thread.
 - Use bounded queues and bounded query results.
-- Prefer documented NeoForge APIs over mixins.
+- Prefer documented Forge APIs over mixins.
 - Keep changes small enough to review and revert.
 
 ## Pull requests

@@ -29,21 +29,21 @@ The Gradle build is a multi-project build with this dependency direction:
 ```text
 fabric adapter ─┐
                 ├──> common runtime ───> core
-neoforge adapter┘
+forge adapter   ┘
 ```
 
-- `core/` contains Java-only domain records (`CanonicalItem`, `CorrelationResult`, and `NodeType`) and loader-neutral ports. It must not import Minecraft, Brigadier, Fabric, NeoForge, SQLite, or JDBC packages. `verifyCoreArchitecture` enforces that source boundary.
-- `common/` contains code shared by both mod jars. It compiles against Minecraft 1.21.1 with Mojang mappings and may use game APIs, but it must not import Fabric or NeoForge APIs. `verifySharedLoaderBoundary` enforces that boundary. ItemGraph-owned SQLite/MySQL/MariaDB persistence and migrations, including UUID-keyed name history derived from native `PLAYER_JOIN` evidence, are shared runtime components here. The optional GriefLogger read-only migration adapter is disabled by default.
+- `core/` contains Java-only domain records (`CanonicalItem`, `CorrelationResult`, and `NodeType`) and loader-neutral ports. It must not import Minecraft, Brigadier, Fabric, Forge, SQLite, or JDBC packages. `verifyCoreArchitecture` enforces that source boundary.
+- `common/` contains code shared by both mod jars. It compiles against Minecraft 1.20.1 with Mojang mappings and may use game APIs, but it must not import Fabric or Forge APIs. `verifySharedLoaderBoundary` enforces that boundary. ItemGraph-owned SQLite/MySQL/MariaDB persistence and migrations, including UUID-keyed name history derived from native `PLAYER_JOIN` evidence, are shared runtime components here. The optional GriefLogger read-only migration adapter is disabled by default.
 - `fabric/` owns Fabric metadata, config-file loading, Fabric Loader discovery, Fabric server lifecycle/command registration, and its Modrinth loader metadata. Its jar includes MariaDB Connector/J as a nested Fabric jar, ships `sqlite-jdbc` as an isolated `META-INF/iglibs/` resource, and lists GriefLogger under `suggests`.
-- `neoforge/` owns `@Mod`, NeoForge config, NeoForge event listeners, NeoForge metadata, and Jar-in-Jar packaging. Its jar bundles MariaDB Connector/J via JarJar, ships `sqlite-jdbc` as an isolated `META-INF/iglibs/` resource, and declares GriefLogger `optional`/`AFTER`.
+- `forge/` owns `@Mod`, Forge config, Forge event listeners, Forge metadata, and Jar-in-Jar packaging. Its jar bundles MariaDB Connector/J via JarJar, ships `sqlite-jdbc` as an isolated `META-INF/iglibs/` resource, and declares GriefLogger `optional`/`AFTER`.
 
 `RuntimeInformationPort` is declared in `core` and is implemented by both loader composition roots. `ItemGraphCommands` and API validation use this port for the mod version and installed-mod lookup instead of calling either loader's discovery API. Both adapters initialize the shared runtime with platform-owned config paths, server registry access, and server lifecycle callbacks.
 
-The adapters expose different event APIs but both now have native audit capture. NeoForge
+The adapters expose different event APIs but both now have native audit capture. Forge
 adds native container, item-entity, armor-stand, transformation, and item-action listeners;
 Fabric adds its supported session, chat, block, death, command-dispatch, fresh-projectile,
 completed-consumption, durability-break, transformation-result, and container-inspection callbacks.
-NeoForge command callbacks and the Fabric `CommandsMixin` are stored as
+Forge command callbacks and the Fabric `CommandsMixin` are stored as
 `COMMAND_ATTEMPT` because both hooks run before command execution. This matches
 GriefLogger's documented command-attempt behavior and avoids inventing a success result.
 
@@ -59,14 +59,14 @@ command callback remains an attempt; slot deltas are authoritative observations.
 For non-player entity slots where ItemGraph has no supported graph endpoint, the
 change is retained as an unresolved staff audit event and does not create a graph
 edge. Fabric records creative destruction from `PlayerBlockBreakEvents.AFTER`.
-NeoForge's `BlockEvent.BreakEvent` runs before block removal, so the NeoForge
+Forge's `BlockEvent.BreakEvent` runs before block removal, so the Forge
 adapter pairs that callback with the boolean returned by
 `ServerPlayerGameMode.destroyBlock`; this narrowly scoped mixin is required to
 record the actual result consistently across loaders.
 Placement is confirmed after `BlockItem.place` returns and bounded before/after
-state snapshots show the placed block. NeoForge's cancellable
+state snapshots show the placed block. Forge's cancellable
 `BlockEvent.EntityPlaceEvent` is not treated as completion because a later
-listener can still cancel it. The NeoForge BlockItem return wrapper mirrors the
+listener can still cancel it. The Forge BlockItem return wrapper mirrors the
 Fabric post-return capture and preserves the original result if capture fails.
 Both adapters use invocation-local snapshots, so nested modded placements do
 not overwrite their callers' state.
@@ -81,7 +81,7 @@ a captured delta and an exception after a captured mutation are unresolved
 outcomes. Generic command history suppresses `/execute` text to avoid retaining
 nested item-command arguments. Vanilla item commands require permission level 2;
 the root attempt records the issuer's permission outcome before execution.
-NeoForge-only inventory hooks remain an explicit platform coverage boundary in
+Forge-only inventory hooks remain an explicit platform coverage boundary in
 `docs/GRIEFLOGGER_PARITY.md`; Fabric `BlockItemMixin` captures completed BlockItem
 placements, `LivingEntityMixin` captures completed eat/drink uses, `ItemStackMixin` captures
 durability breaks at the shrink boundary. Both loaders use a `ProjectileMixin` at
@@ -99,7 +99,7 @@ into the shared ledger. Both loaders
 share the read-only `FlowBrowserService` for coordinate inspection; GriefLogger ingestion
 remains optional and read-only on both loaders.
 
-The root `build` task runs both loader builds, both jar verifiers, and the core/shared boundary checks. Release files use explicit `fabric` or `neoforge` classifiers; the temporary `grieflogger-compatible` coexistence jars were retired once ItemGraph learned to isolate its SQLite driver and coexist with the GriefLogger mod.
+The root `build` task runs both loader builds, both jar verifiers, and the core/shared boundary checks. Release files use explicit `fabric` or `forge` classifiers; the temporary `grieflogger-compatible` coexistence jars were retired once ItemGraph learned to isolate its SQLite driver and coexist with the GriefLogger mod.
 
 The architecture is designed around four requirements:
 
@@ -136,9 +136,9 @@ A node is not necessarily permanent. Some are long-lived, such as a chest at fix
 session, chat, command, entity, and projectile-use audit records are stored in the separate
 `ig_audit_events` ledger so they cannot be mistaken for item transfers. The
 ledger uses the same bounded asynchronous persistence service and read-only query
-dispatcher as item evidence. NeoForge consume and durability-break events remain
+dispatcher as item evidence. Forge consume and durability-break events remain
 quantity-flow observations because they carry an observed item identity and amount.
-NeoForge and Fabric projectile spawn callbacks record only the spawned projectile type,
+Forge and Fabric projectile spawn callbacks record only the spawned projectile type,
 source item ID, and location as audit evidence: they do not assert that one item left an
 inventory or that the projectile reached the ground. This preserves quantity
 conservation for Infinity bows, multishot, and throwable items without a matching
@@ -379,7 +379,7 @@ dispatch, return 1       format lines or TracePage          open/update menu
 The hand-back is `source.getServer().execute(Runnable)`. `MinecraftServer` extends
 `ReentrantBlockableEventLoop<TickTask>`, so `execute` appends the task to the server's
 pending-task queue and the next tick drains it on the server thread. This is the same
-mechanism NeoForge's `enqueueWork` uses for parallel-dispatch events.
+mechanism Forge's `enqueueWork` uses for parallel-dispatch events.
 
 One caveat is handled explicitly: `MinecraftServer.scheduleExecutables()` returns false
 once the server is stopping, and `BlockableEventLoop.execute` then runs the task *inline
@@ -463,7 +463,7 @@ requests.
 ### Preview mod-integration API worker
 
 `com.itemgraph.api.ItemGraphServiceImpl` exposes the `PREVIEW_3` API from shared code
-packaged in both NeoForge and Fabric mod JARs. Both loader adapters install and stop the
+packaged in both Forge and Fabric mod JARs. Both loader adapters install and stop the
 same `ItemGraphApiLifecycle`; CI consumer mods compile and run against each packaged API.
 Consumers negotiate their required API number before registration; preview versions require
 an exact match and return a diagnostic without touching evidence on mismatch. It uses one
@@ -582,7 +582,7 @@ Authoritative Minecraft `ItemEntity` UUIDs are tracked only after the entity is 
 - When a drop and pickup share an exact unique `ItemEntity` UUID, correlation boosts confidence to `0.9990` and documents direct entity continuity in the scoring explanation.
 
 ### Armor Stand Tracking
-- NeoForge and Fabric retain entity interaction attempts with the target UUID when available. Their `ArmorStandInteractionMixin` hooks the `ArmorStand.interactAt` override at `RETURN`, while `EntityInteractionMixin` hooks inherited `Entity.interact` at `RETURN`, storing consuming results as `INTERACT_ENTITY_COMPLETED`, `FAIL` as `INTERACT_ENTITY_DENIED`, and a generic-method `PASS` as `INTERACT_ENTITY_UNRESOLVED`. The mixin is necessary because NeoForge's documented interaction pipeline calls `EntityInteractSpecific` before `Entity#interactAt`, and Fabric's `UseEntityCallback` is pre-use; neither callback proves the method result. NeoForge retains canceled specific and generic callbacks. Fabric decorates the aggregate `UseEntityCallback` invoker at event creation: it snapshots the actor, target, position, hand, and held-item fingerprint before listeners execute, invokes the original aggregate exactly once, records its final non-`PASS` result, and returns that result unchanged. This captures short-circuits before or after ItemGraph's listener without reordering or replaying listeners. Fabric metadata requires the exact API version used to verify this initializer hook. Runtime player-interaction replay remains unverified. Attempt rows store held stack registry ID, count, and canonical fingerprint, not raw component values. The earlier pre-use listener that projected armor-stand clicks into equip/unequip quantity observations was removed because the callback did not prove a transfer occurred. No quantity or equipment-slot transition is inferred from the returned result.
+- Forge and Fabric retain entity interaction attempts with the target UUID when available. Their `ArmorStandInteractionMixin` hooks the `ArmorStand.interactAt` override at `RETURN`, while `EntityInteractionMixin` hooks inherited `Entity.interact` at `RETURN`, storing consuming results as `INTERACT_ENTITY_COMPLETED`, `FAIL` as `INTERACT_ENTITY_DENIED`, and a generic-method `PASS` as `INTERACT_ENTITY_UNRESOLVED`. The mixin is necessary because Forge's documented interaction pipeline calls `EntityInteractSpecific` before `Entity#interactAt`, and Fabric's `UseEntityCallback` is pre-use; neither callback proves the method result. Forge retains canceled specific and generic callbacks. Fabric decorates the aggregate `UseEntityCallback` invoker at event creation: it snapshots the actor, target, position, hand, and held-item fingerprint before listeners execute, invokes the original aggregate exactly once, records its final non-`PASS` result, and returns that result unchanged. This captures short-circuits before or after ItemGraph's listener without reordering or replaying listeners. Fabric metadata requires the exact API version used to verify this initializer hook. Runtime player-interaction replay remains unverified. Attempt rows store held stack registry ID, count, and canonical fingerprint, not raw component values. The earlier pre-use listener that projected armor-stand clicks into equip/unequip quantity observations was removed because the callback did not prove a transfer occurred. No quantity or equipment-slot transition is inferred from the returned result.
 
 ## Native Container & Ground Observation (M5, 0.2.0)
 
@@ -681,14 +681,14 @@ were not stored.
   A pickup that overtakes a still-pending drop emits the drop at the pickup position
   first — the same GROUND node the pickup row records.
   The `ItemEntityTracker` returns an exact UUID only when the spatial/time match is unique.
-- **Partial-pickup gap (NeoForge 21.1.248)**: `ItemEntity.playerTouch` gates `Post`
+- **Partial-pickup gap (Forge 47)**: `ItemEntity.playerTouch` gates `ItemPickupEvent`
   on `Inventory.add()` returning true, but `Inventory.addItem` returns false when
-  only part of the stack fit — a partial pickup absorbs items yet fires no Post
-  (and no vanilla pickup stat). `ItemEntityPickupEvent.Pre` therefore records a
-  pending attempt (entity, player, pre-add count); a `ServerTickEvent.Post` sweep
+  only part of the stack fit — a partial pickup absorbs items yet fires no `ItemPickupEvent`
+  (and no vanilla pickup stat). `EntityItemPickupEvent` therefore records a
+  pending attempt (entity, player, pre-add count); a sweep at the end of the server tick
   reads the entity's live stack — a reduced count on a still-alive entity is an
   absorbed partial and emits `PICKUP_ITEM` with the exact delta, tagged
-  `{"detection":"pre_post_pairing"}` in `raw_data`. A fired Post consumes the
+  `{"detection":"pre_post_pairing"}` in `raw_data`. A fired `ItemPickupEvent` consumes the
   pending entry so full pickups are never double-counted; entries on removed
   entities are dropped without emitting (merge/despawn indistinguishable from
   absorb) and all entries expire after 1s under a 512-entry bound.
@@ -698,7 +698,7 @@ were not stored.
   with its returned stack count and UUID; an `END_SERVER_TICK` resolver then
   emits `DROP_ITEM`/`DEATH_DROP` at the settle position — `onGround()`,
   near-zero delta movement, removal (last known position), or TTL expiry —
-  matching the NeoForge pending-drop contract and the GROUND node a later
+  matching the Forge pending-drop contract and the GROUND node a later
   pickup records (issue #166). A pickup that overtakes a still-pending drop
   emits the drop at the pickup position first. Pickup records the exact
   before/after stack-count delta, including partial absorption, and maps the
@@ -711,7 +711,7 @@ were not stored.
 - `ContainerCapabilityRegistrar` registers `ContainerCapabilityWrapper` providers
   for `Capabilities.ItemHandler.BLOCK` at `EventPriority.HIGHEST`. Priority matters:
   `BlockCapability.getCapability` returns the first non-null provider in
-  registration order, and NeoForge's own vanilla providers register at normal
+  registration order, and Forge's own vanilla providers register at normal
   priority — the wrapper must land earlier or it is never invoked.
 - Each provider wraps the *same* handler vanilla would return, so interception is
   observation-only: `SidedInvWrapper` for `WorldlyContainer` types (face rules
@@ -741,11 +741,11 @@ were not stored.
   the accepted quantity as `TRANSFER_ITEM`; evidence contains both slot policies, sides,
   automation mod ID, and transfer ID. Integrations call it only after the outermost
   transaction commits.
-- This adapter is opt-in. Fabric Transfer API 5.4.4 exposes per-storage insert/extract
+- This adapter is opt-in. The Fabric Transfer API exposes per-storage insert/extract
   methods and nested transaction commit/rollback, but no global callback for all third-party
-  storage calls. NeoForge 21.1 capabilities register per block or block entity type;
+  storage calls. Forge 47 capabilities belong to each block entity;
   `IItemHandler` has a per-call `simulate` flag but no caller identity. ItemGraph therefore
-  does not claim automatic interception of arbitrary modded inventories. NeoForge's
+  does not claim automatic interception of arbitrary modded inventories. Forge's
   native capability wrappers cover the vanilla providers listed above. Vanilla hopper
   transfers use a separate `HopperBlockEntity.tryMoveItems` hook on both loaders because
   the vanilla path mutates `Container` directly. Both loaders share
@@ -759,7 +759,7 @@ were not stored.
   only an accepted `ItemEntity` after `Level.addFreshEntity` succeeds. That observed
   path becomes a source-container-to-ground row with the entity UUID; custom behaviors,
   projectiles, buckets, and rejected spawns are outside the contract. The pinned Fabric
-  0.116.12+1.21.1 event set and NeoForge 21.1.248 API do not provide a global hopper or
+  0.92.13+1.20.1 event set and the Forge 47 API do not provide a global hopper or
   dispenser committed-transfer event, so these vanilla hooks are loader-local and
   modded inventories use the explicit adapter contract.
 - Fabric integrations can use `FabricTransferStorageAdapter` to wrap a `Storage<ItemVariant>`
@@ -771,7 +771,7 @@ were not stored.
   both ends directly. If a transaction exceeds 64 distinct item/direction deltas or
   262,144 units for one delta, ItemGraph omits the whole transaction's evidence and logs
   a bounded warning counter; it never persists a partial transaction as complete.
-- NeoForge integrations can use `NeoForgeItemHandlerAdapter` to wrap an `IItemHandler`.
+- Forge integrations can use `ForgeItemHandlerAdapter` to wrap an `IItemHandler`.
   It preserves delegate results, ignores `simulate=true`, records exact insert/extract
   quantities by slot, and leaves the caller/opposite endpoint UNKNOWN unless the
   integration submits a paired observation through the shared API. Block-backed storage
@@ -796,7 +796,7 @@ were not stored.
   preserve an UNKNOWN endpoint or omit the observation. It must not infer a player from
   proximity or report simulated/rolled-back movement as observed.
 - API references: [Fabric Transfer API item storage](https://wiki.fabricmc.net/tutorial%3Atransfer-api_item_storage)
-  and [NeoForge 1.21.1 capabilities](https://docs.neoforged.net/docs/1.21.1/inventories/capabilities/).
+  and [Forge 1.20.1 capabilities](https://docs.minecraftforge.net/en/1.20.1/datastorage/capabilities/).
 
 ### Player container transfers (Issue 3)
 - Player GUI clicks mutate the menu's `Container` directly
@@ -831,11 +831,11 @@ were not stored.
 
 ### Player-broken containers (#140)
 - Fabric takes the immutable slot snapshot in `PlayerBlockBreakEvents.BEFORE` and
-  persists it only in `AFTER`; `CANCELED` discards it. On NeoForge 1.21.1,
+  persists it only in `AFTER`; `CANCELED` discards it. On Forge 1.20.1,
   `BlockEvent.BreakEvent` is pre-mutation, so `AdminCreativeBlockResultMixin` wraps
   `ServerPlayerGameMode.destroyBlock`, snapshots before the call, and requires both
   a successful return and a changed block/block-entity state before recording. The
-  wrapper is a narrow mixin because NeoForge exposes no post-result player-break event.
+  wrapper is a narrow mixin because Forge exposes no post-result player-break event.
 - `ContainerBreakCapture` copies at most 512 non-empty slot values on the server
   thread: slot number, item registry ID, canonical component fingerprint, count,
   player actor, dimension, container position, timestamp, and UUID event identity.
@@ -876,7 +876,7 @@ were not stored.
 
 - `/ig inspect` stores only per-player UUID state in `InspectionService`; it is cleared on
   logout and server stop and is not persisted.
-- NeoForge's `InspectionListener` handles `PlayerInteractEvent.RightClickBlock` at `HIGHEST`
+- Forge's `InspectionListener` handles `PlayerInteractEvent.RightClickBlock` at `HIGHEST`
   priority and left-click starts; Fabric's `FabricNativeAuditEventListener` applies the same
   selection through `UseBlockCallback` and `AttackBlockCallback`.
 - A consumed right-click produces more packets than the block-use itself: the client also
@@ -893,10 +893,10 @@ were not stored.
   `InteractionResult.FAIL`, not the default `PASS`, so the client does not retry
   further interactions) at `HIGHEST` priority, and Fabric returns `FAIL` from
   `UseEntityCallback`. Entity left-clicks (attacks) are consumed the same way —
-  NeoForge cancels `AttackEntityEvent` at `HIGHEST` and Fabric returns `FAIL`
+  Forge cancels `AttackEntityEvent` at `HIGHEST` and Fabric returns `FAIL`
   from `AttackEntityCallback` at `ServerPlayer.attack` HEAD — so a predicted
   hit cannot damage, knock back, or pop the inspected entity. The denial
-  remains audit evidence — NeoForge's LOWEST
+  remains audit evidence — Forge's LOWEST
   entity handlers record `INTERACT_ENTITY_DENIED` for a canceled interact and
   `ATTACK_ENTITY_DENIED` for a canceled attack, and Fabric records the same
   rows from its callbacks — so armor-stand equipping, shearing, milking,
@@ -924,7 +924,7 @@ were not stored.
 - Left-clicks call the bounded exact-position audit-history query once per dig:
   Fabric's `AttackBlockCallback` mixin already filters to `START_DESTROY_BLOCK`
   (`fabric-events-interaction-v0` `ServerPlayerInteractionManagerMixin` ignores
-  STOP/ABORT), matching NeoForge's `Action.START` filter — one dispatch per
+  STOP/ABORT), matching Forge's `Action.START` filter — one dispatch per
   left-click on both loaders, never one per action packet. Non-container
   right-clicks also query block history: supported functional blocks select the clicked
   block, while ordinary blocks select the adjacent block on the clicked face. When a
@@ -947,7 +947,7 @@ were not stored.
   non-container right-clicks use the block-history route described above. If the
   `itemgraph.command.inspect` grant is revoked while the mode is enabled, the click that
   detects the revocation disables the mode, notifies the player, and is consumed
-  (`FAIL`-equivalent on Fabric, canceled on NeoForge) rather than falling through.
+  (`FAIL`-equivalent on Fabric, canceled on Forge) rather than falling through.
 
 ### Expanded Query UX
 - `/ig trace player <playerName>`: reconstructs all item transfers, container events, and ground movements involving a player.
@@ -997,7 +997,7 @@ The `/ig audit` command runs this engine on the query worker and outputs a compr
                               |
 +-----------------------------v------------------------+
 |                Evidence Ingestion Layer              |
-| GriefLogger reader | NeoForge hooks | adapters       |
+| GriefLogger reader | Forge hooks | adapters       |
 +-----------------------------+------------------------+
                               |
 +-----------------------------v------------------------+
@@ -1041,7 +1041,7 @@ ItemGraph jar at `META-INF/iglibs/sqlite-jdbc-3.46.1.0.jar` (indexed by
 `URLClassLoader` by `com.itemgraph.db.SqliteJdbc`; `org.sqlite.*` never lands
 on the mod's own module or classpath, so it cannot collide with the copy
 embedded inside the GriefLogger jar. MariaDB Connector/J `3.5.7` is bundled
-via JarJar (NeoForge) or a nested jar (Fabric) for MySQL/MariaDB network
+via JarJar (Forge) or a nested jar (Fabric) for MySQL/MariaDB network
 storage. Dev runs launch the mod from `build/classes`, where common's
 processed resources already supply `META-INF/iglibs/`; `build.gradle` still
 adds the driver to `additionalRuntimeClasspath` only when no jar in `run/mods`

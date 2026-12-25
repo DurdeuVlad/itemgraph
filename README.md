@@ -3,7 +3,7 @@
 **Trace item movement through time.**
 
 ItemGraph is a server-side Minecraft moderation and forensic analysis mod for
-**NeoForge and Fabric 1.21.1**. It answers the question ordinary grief loggers
+**Forge and Fabric 1.20.1**. It answers the question ordinary grief loggers
 cannot: *given the recorded evidence, how did this item plausibly move from one
 place to another?*
 
@@ -12,6 +12,10 @@ evidence into its own database — plausible item-type and stack-quantity
 movement across players, supported vanilla containers, and ground/entity
 observations over time, plus a native audit ledger for non-item events — and
 builds an explainable temporal item-flow graph from it.
+
+This is the Minecraft 1.20.1 line. The line for NeoForge and Fabric 1.21.1 is on the
+[`main` branch](https://github.com/DurdeuVlad/itemgraph/tree/main); what differs is listed in
+[Minecraft 1.20.1 notes](docs/MINECRAFT_1.20.1.md).
 
 **New here?** Start with the [admin quick start](docs/ADMIN_QUICK_START.md) —
 it maps common incident questions to the exact command that answers each one.
@@ -46,26 +50,26 @@ ItemGraph records vanilla hopper, dispenser, and dropper movement on both loader
 what a player moves through a storage screen: vanilla containers, chest minecarts and
 boats, and blocks or entities of other mods that use a standard storage screen.
 Other mods can opt into exact transfer evidence through the Fabric Transfer API or
-NeoForge `IItemHandler` adapter documented in [the Java API guide](docs/API.md).
+Forge `IItemHandler` adapter documented in [the Java API guide](docs/API.md).
 Portable inventories must provide a stable opaque inventory ID. Arbitrary third-party
 inventory calls are not globally intercepted; the owning mod must integrate the adapter.
 
 ## Install
 
 Releases ship exactly two files. Pick the one matching the server's loader —
-NeoForge is the primary loader and Fabric is also supported.
+Forge is the primary loader and Fabric is also supported.
 
-- `itemgraph-<version>-neoforge.jar`
-- `itemgraph-<version>-fabric.jar`
+- `itemgraph-1.20.1-<version>-forge.jar` for Forge 47.1.10 or newer, and for NeoForge 47.1
+- `itemgraph-1.20.1-<version>-fabric.jar` for Fabric Loader 0.16.9 or newer with Fabric API 0.92.0 or newer
 
 Place the jar in the server's `mods/` folder and restart. ItemGraph targets
-Minecraft **1.21.1** on dedicated servers. Both versions also work in singleplayer and LAN
+Minecraft **1.20.1** on dedicated servers. Both versions also work in singleplayer and LAN
 worlds, where each world keeps its own history.
 
 ItemGraph **replaces** GriefLogger and can also run beside it. The SQLite
 driver is embedded at `META-INF/iglibs/` and loaded in a private classloader,
 so it never collides with the `org.sqlite.*` copy inside the GriefLogger jar —
-NeoForge marks GriefLogger `optional`/`AFTER`, Fabric lists it under
+Forge marks GriefLogger `optional`/`AFTER`, Fabric lists it under
 `suggests`. When the GriefLogger mod is detected at server start, ItemGraph
 automatically migrates its history read-only (see the migration steps below);
 set `grieflogger_auto_migrate=false` to run both mods untouched. The
@@ -75,7 +79,7 @@ them.
 
 **ItemGraph runs independently of GriefLogger.** Native capture, storage,
 reconstruction, and native queries require neither the GriefLogger jar nor its
-database. Fabric and NeoForge use loader-specific event adapters over the same
+database. Fabric and Forge use loader-specific event adapters over the same
 ItemGraph ledger. Native replacement coverage is tracked in
 [GriefLogger replacement parity](docs/GRIEFLOGGER_PARITY.md).
 
@@ -88,22 +92,25 @@ file.
 
 1. Install the standard ItemGraph jar for the loader — beside GriefLogger or
    after removing it. If GriefLogger is removed, **keep its `database.db`
-   file** (`config/grieflogger/`).
+   file**. GriefLogger 2.0.0 keeps it in `config/grieflogger/`, GriefLogger 1.2 in the
+   server folder.
 2. With GriefLogger still installed: restart; ItemGraph detects the mod,
-   resolves the source to `config/grieflogger/database.db`, queues the
+   finds its database in either place, queues the
    historical import, and keeps polling new rows — no config change needed.
-3. With GriefLogger already removed: set NeoForge
+3. With GriefLogger already removed: set Forge
    `general.grieflogger_integration_enabled=true` or Fabric
    `grieflogger_integration_enabled=true`; the default
-   `grieflogger_database_path` already resolves to
-   `config/grieflogger/database.db`. Restart — the import is queued at startup,
+   `grieflogger_database_path` already finds
+   `config/grieflogger/database.db`, or else `database.db` in the server folder. Restart — the import is queued at startup,
    or run `/ig ingest history` manually.
 4. The source database stays read-only; ItemGraph writes imported rows and
    reports only to its own database. `/ig status` shows the source state and
    import progress.
 
-Only the GriefLogger `1.2.10-1.21.1` schema is a tested import source; other
-versions are rejected cleanly rather than mis-imported. Queries over imported
+GriefLogger `1.2.4` and `2.0.0` for Minecraft 1.20.1 are the tested import sources; a
+database with other tables is rejected cleanly rather than mis-imported. GriefLogger 1.2
+saves item data as plain ASCII, so accents and other special characters in item names were
+already replaced by `?` in its database. Queries over imported
 legacy rows require a completed source sync/import. Full procedure:
 [GriefLogger integration](docs/GRIEFLOGGER_INTEGRATION.md).
 
@@ -117,10 +124,10 @@ the [configuration reference](docs/CONFIGURATION.md); the essentials:
 | --- | --- |
 | MySQL/MariaDB instead of SQLite | `database_backend=mysql_mariadb` plus `database_host`, `database_port`, `database_name`, `database_username`, `database_password`, `database_ssl_mode`, `database_connection_timeout_ms` |
 | TLS to MySQL/MariaDB | `database_ssl_mode=verify-full` for production (use `verify-ca` with an explicitly trusted CA); `verify-full`/`verify-ca` are required for MySQL `caching_sha2_password`. `disable` is intended for a server authentication method that does not require RSA key retrieval, keeps database traffic plaintext, and warns when used with a non-loopback host |
-| Optional non-unique lookup indexes | Enabled by default. Set NeoForge `storage.use_indexes=false` or Fabric `use_indexes=false` and restart to drop them; set `true` and restart to recreate. Required unique indexes stay for deduplication; MySQL/MariaDB also retain an index when it alone supports a foreign key |
+| Optional non-unique lookup indexes | Enabled by default. Set Forge `storage.use_indexes=false` or Fabric `use_indexes=false` and restart to drop them; set `true` and restart to recreate. Required unique indexes stay for deduplication; MySQL/MariaDB also retain an index when it alone supports a foreign key |
 | Query page size | Output defaults to ten rows; `[limit]` asks for more, up to `query.max_page_size`/`max_page_size` (range 1–100) |
 
-NeoForge's database connection keys are under `general`; the index setting is
+Forge's database connection keys are under `general`; the index setting is
 under `storage` in its server TOML. Evidence is kept forever by
 default; a [retention setting and `/ig purge`](docs/CONFIGURATION.md#deleting-old-evidence)
 delete old records when you ask for it. Legacy V3–V5 topology
@@ -284,7 +291,7 @@ The first useful vertical slice (the MVP contract) should:
 
 ## Server message language
 
-Server messages can use `en_us`, `nl_nl`, or `zh_tw` through NeoForge
+Server messages can use `en_us`, `nl_nl`, or `zh_tw` through Forge
 `general.language` or Fabric `language`. Text is rendered server-side for
 vanilla clients; missing keys fall back to English. Help entry text and
 navigation labels have translated entries; 174 authored source phrases
@@ -299,7 +306,7 @@ Trusted server mods can use `com.itemgraph.api` `PREVIEW_3` to register their ow
 identity, submit bounded raw observations, and run asynchronous item/player/container
 queries. The API is shipped in this JAR, uses a service-issued `SourceHandle`, and returns
 immutable DTOs plus opaque evidence URIs—not JDBC, schema IDs, mutable Minecraft state, or
-caller-provided inference. A compiling NeoForge fixture lives in `examples/api-consumer`.
+caller-provided inference. A compiling Forge fixture lives in `examples/api-consumer`.
 The complete boundary and authorization rules are in [Preview integration API](docs/API.md).
 
 ## Project identity
@@ -308,8 +315,8 @@ The complete boundary and authorization rules are in [Preview integration API](d
 - **Mod ID:** `itemgraph`
 - **Primary command:** `/itemgraph`
 - **Alias:** `/ig`
-- **Platforms:** Fabric, NeoForge
-- **Target Minecraft version:** 1.21.1
+- **Platforms:** Fabric, Forge
+- **Target Minecraft version:** 1.20.1
 - **Primary deployment model:** dedicated server; singleplayer and LAN worlds also work
 - **Preview integration API:** `com.itemgraph.api` `PREVIEW_3` in the main JAR
 - **Changelog:** [`CHANGELOG.md`](CHANGELOG.md)
@@ -323,6 +330,7 @@ For server admins and moderators:
 - [Query model](docs/QUERY_MODEL.md) — full command and filter reference
 - [Security and permissions](docs/SECURITY_AND_PERMISSIONS.md) — exact permission nodes
 - [Configuration reference](docs/CONFIGURATION.md) — every config key
+- [Minecraft 1.20.1 notes](docs/MINECRAFT_1.20.1.md): what differs from the 1.21.1 line
 - [GriefLogger integration](docs/GRIEFLOGGER_INTEGRATION.md) — read-only history import
 - [ItemGraph event taxonomy](docs/EVENT_TAXONOMY.md) — captured event types
 
@@ -357,7 +365,7 @@ Records and project state:
 
 ItemGraph is developed in the open under the MIT License. External
 contributions use forks and pull requests. The configured non-publishing CI
-workflow runs on pull requests and pushes to main; release publishing remains
+workflow runs on pull requests and pushes to `ver/1.20.1`; release publishing remains
 a maintainer-only tag operation and never exposes release credentials to fork
 contributors.
 

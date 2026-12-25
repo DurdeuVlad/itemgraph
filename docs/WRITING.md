@@ -13,7 +13,7 @@ Every reader-facing doc names its primary audience in its first screen.
 | First-time server admin | `README.md`, then [admin quick start](ADMIN_QUICK_START.md) | Minecraft server admin basics, jar files, permission plugins | ItemGraph's evidence model, commands, or coverage limits |
 | Moderator / investigator | [admin quick start](ADMIN_QUICK_START.md), [query model](QUERY_MODEL.md), [security and permissions](SECURITY_AND_PERMISSIONS.md) | The incident they are investigating | Which command answers which question; what evidence labels mean |
 | Operator migrating from GriefLogger | `README.md` migration section, [GriefLogger integration](GRIEFLOGGER_INTEGRATION.md) | Their existing GriefLogger install | Which import path is read-only, which source version is tested |
-| Mod integrator | [Preview integration API](API.md), `examples/api-consumer` | Java, NeoForge modding | ItemGraph's preview boundary and submission rules |
+| Mod integrator | [Preview integration API](API.md), `examples/api-consumer` | Java, Forge modding | ItemGraph's preview boundary and submission rules |
 | Contributor / maintainer | [architecture](ARCHITECTURE.md), [test plan](TEST_PLAN.md), `AGENTS.md`/`CLAUDE.md` | The codebase context they are working in | Where each contract lives and what is forbidden |
 
 ## Rules
