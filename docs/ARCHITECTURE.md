@@ -802,14 +802,20 @@ were not stored.
 - Player GUI clicks mutate the menu's `Container` directly
   (`AbstractContainerMenu.moveItemStackTo`); they never traverse `IItemHandler`, so
   a capability wrapper cannot observe them. `ContainerSessionListener` binds
-  `PlayerContainerEvent.Open`/`Close` to `ContainerInteractionTracker` and emits a
-  fingerprint-level session net delta. `timestamp_ms` and `timestamp_end_ms` bound the
+  `PlayerContainerEvent.Open`/`Close` to `ContainerInteractionTracker`, and
+  `ContainerClickMixin` on both loaders surrounds the server's only call of
+  `AbstractContainerMenu.clicked` with `ContainerClicks.begin`/`end`. The tracker counts the
+  container and the player's own items around each click and emits a fingerprint-level session
+  net delta per player. The mixin is needed because neither loader has an event around a click,
+  and a comparison of only the open and closed state loses a deposit that a hopper takes away. `timestamp_ms` and `timestamp_end_ms` bound the
   interval; the row is not click-time evidence.
 - Withdraw-and-return activity with zero net change emits no row. That absence does not
   prove that no interaction occurred. Exact click/slot chronology remains out of scope.
-- Capability deltas are excluded from the player residual whether their raw row queued
-  or was rejected, preventing machine traffic from being attributed to a viewer.
-- One open participant → attributed `ADD_ITEM`/`REMOVE_ITEM`. Multiple participants →
+- A change between clicks is attributed only as far as a viewer's own inventory changed in
+  the opposite direction between clicks. Capability deltas and hopper moves are excluded
+  first, whether their raw row queued or was rejected.
+- Clicks → attributed `ADD_ITEM`/`REMOVE_ITEM` per player, also with several viewers. A change
+  between clicks that the inventories of several viewers explain →
   one `[ambiguous]` observation (UNKNOWN actor endpoint, candidates preserved in
   `raw_data`) rather than N rows manufacturing quantity.
 - Ender Chest menus use `EnderChestInteractionTracker` on both loaders. The tracker

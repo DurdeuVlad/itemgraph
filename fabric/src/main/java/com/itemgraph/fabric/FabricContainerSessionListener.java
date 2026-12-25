@@ -1,13 +1,11 @@
 package com.itemgraph.fabric;
 
-import com.itemgraph.canon.CanonicalItem;
-import com.itemgraph.canon.ItemCanonicalizer;
 import com.itemgraph.command.BlockInspectionTargets;
 import com.itemgraph.listener.ContainerInteractionTracker;
 import com.itemgraph.listener.ContainerInteractionTracker.ContainerKey;
-import com.itemgraph.listener.ContainerInteractionTracker.InventoryTotals;
 import com.itemgraph.listener.EnderChestInteractionTracker;
 import com.itemgraph.listener.MenuTransferTracker;
+import com.itemgraph.listener.StackCounter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.CompoundContainer;
 import net.minecraft.server.level.ServerLevel;
@@ -16,11 +14,9 @@ import net.minecraft.world.Container;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.PlayerEnderChestContainer;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -75,13 +71,14 @@ public final class FabricContainerSessionListener {
             }
         }
 
+        StackCounter counter = new StackCounter();
         String levelId = player.level().dimension().location().toString();
         if (enderContainer != null) {
             Container observed = enderContainer;
             EnderChestInteractionTracker.getInstance().openSession(
                     player.getUUID(), player.getGameProfile().getName(), levelId,
                     player.getX(), player.getY(), player.getZ(),
-                    () -> snapshotTotals(observed));
+                    () -> counter.contents(observed));
             return;
         }
         if (containerEntity != null) {
@@ -91,7 +88,9 @@ public final class FabricContainerSessionListener {
             ContainerInteractionTracker.getInstance().openSession(
                     player.getUUID(), player.getGameProfile().getName(),
                     key(levelId, canonical),
-                    () -> snapshotTotals(observed), aliases(levelId, pos, canonical, player.level()));
+                    () -> counter.contents(observed),
+                    () -> counter.carried(player, menu),
+                    aliases(levelId, pos, canonical, player.level()));
             return;
         }
         BlockPos clicked = click != null && click.levelId().equals(levelId)
@@ -107,7 +106,9 @@ public final class FabricContainerSessionListener {
         ContainerInteractionTracker.getInstance().openSession(
                 player.getUUID(), player.getGameProfile().getName(),
                 key(levelId, canonical),
-                () -> snapshotTotals(observed), aliases(levelId, clicked, canonical, player.level()));
+                () -> counter.contents(observed),
+                () -> counter.carried(player, menu),
+                aliases(levelId, clicked, canonical, player.level()));
     }
 
     private static ContainerKey key(String levelId, BlockPos pos) {
@@ -150,20 +151,5 @@ public final class FabricContainerSessionListener {
         MenuTransferTracker.closeAll();
         ContainerInteractionTracker.getInstance().closeAllSessions();
         EnderChestInteractionTracker.getInstance().closeAllSessions();
-    }
-
-    static InventoryTotals snapshotTotals(Container container) {
-        Map<String, Long> counts = new HashMap<>();
-        Map<String, CanonicalItem> exemplars = new HashMap<>();
-        for (int i = 0; i < container.getContainerSize(); i++) {
-            ItemStack stack = container.getItem(i);
-            if (stack.isEmpty()) {
-                continue;
-            }
-            CanonicalItem canonical = ItemCanonicalizer.canonicalizeStack(stack);
-            counts.merge(canonical.fingerprintHash(), (long) stack.getCount(), Long::sum);
-            exemplars.putIfAbsent(canonical.fingerprintHash(), canonical);
-        }
-        return new InventoryTotals(counts, exemplars);
     }
 }
