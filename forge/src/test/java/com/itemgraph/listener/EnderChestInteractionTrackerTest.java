@@ -275,7 +275,7 @@ class EnderChestInteractionTrackerTest {
 
         ContainerInteractionTracker.ContainerKey key =
                 new ContainerInteractionTracker.ContainerKey("minecraft:overworld", 10, 64, 10);
-        blocks.openSession(player, "Steve", key, () -> empty, List.of());
+        blocks.openSession(player, "Steve", key, () -> empty, () -> empty, List.of());
 
         assertEquals(1, ender.sessionCount());
         assertFalse(blocks.isWatched(key));
@@ -300,7 +300,7 @@ class EnderChestInteractionTrackerTest {
                 throw new IllegalStateException("synthetic snapshot failure");
             }
             return empty;
-        }, List.of());
+        }, () -> empty, List.of());
         fail.set(true);
 
         ender.openSession(player, "Steve", "minecraft:overworld", 1, 64, 1, () -> empty);

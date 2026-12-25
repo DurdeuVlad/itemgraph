@@ -136,14 +136,12 @@ public class ContainerCapabilityWrapper implements IItemHandler {
 
     private void emitObservation(String direction, ItemStack stack) {
         try {
-            CanonicalItem canonical = ItemCanonicalizer.canonicalizeStack(stack);
             if (HopperTransferCapture.isWatching(dimension.location().toString(), pos)) {
-                // The hopper capture stores this change with its action. Only keep player
-                // session totals correct here, or the same items would be counted twice.
-                recordSessionDelta(direction, stack.getCount(), canonical, true);
+                // The hopper capture stores this change with its action and keeps it out of the
+                // player sessions. Here the same items would be counted twice.
                 return;
             }
-            submitObservation(direction, stack.getCount(), canonical);
+            submitObservation(direction, stack.getCount(), ItemCanonicalizer.canonicalizeStack(stack));
         } catch (Exception e) {
             LOGGER.error("ContainerCapabilityWrapper: error submitting observation for {} at {}", direction, pos, e);
         }

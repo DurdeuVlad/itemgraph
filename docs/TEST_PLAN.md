@@ -330,6 +330,12 @@ A viewer opens a container at total 10, the total changes to 7, and the viewer c
 session net delta. A 10 → 5 → 10 withdraw-and-return before close emits no net row; this is a
 known coverage limit, not evidence that no interaction occurred.
 
+A player shift-clicks a sword into a chest above a hopper and keeps the chest open until the
+hopper has taken the sword and a cobblestone: exactly one `ADD_ITEM 1` sword names the player,
+and no row names the player for the cobblestone (`DrainedDepositConformanceFixture`, both loaders).
+A viewer who touches nothing while a hopper, dropper, hopper minecart, dispenser, or furnace changes
+the open container gets no row.
+
 ### Stack split
 
 ```text
@@ -900,7 +906,7 @@ Run with `./gradlew test` (or `java -classpath "gradle/wrapper/gradle-wrapper.ja
 | `ExplainQueryServiceTest` | evidence resolved back to observation detail, no cross-edge evidence leakage, unjustifiable edges reported, evidence cap, and SQL NULL confidence rejection (8 tests) |
 | `TraceQueryServiceTest` | OBSERVED/INFERRED merge order, session intervals, limit capping, exact dimension/coordinates and player labels, ambiguous node/fingerprint/numeric-ID candidates, target-ID pinning, and bidirectional tie-safe cursor pages (20 tests) |
 | `ContainerCapabilityWrapperTest` | capability action labels, UNKNOWN caller/endpoints, open-session reconciliation, and queue rejection recovery (9 tests) |
-| `ContainerInteractionTrackerTest`, `ContainerSessionListenerTest` | open/close net deltas, timestamp intervals, multi-viewer ambiguity, capability-credit subtraction, and zero-net limitation (14 + 1 tests) |
+| `ContainerInteractionTrackerTest`, `ContainerSessionListenerTest` | net deltas of a player's clicks, hoppers and machines that work between clicks, changes without a click confirmed by the player's inventory, one row per clicking viewer, ambiguity, timestamp intervals, capability-credit subtraction, and zero-net limitation |
 | `V9InternalObservationDedupTest`, `V10InternalDedupEntityUuidTest` | partial-index, UUID, destination-sensitive dedup, NULL-UUID preservation, and V11 idempotence (5 + 6 tests) |
 | `ItemEntityEventListenerPartialPickupTest` | pending-pickup resolution: emit on reduced count, drop on removal/expiry, keep while unchanged |
 | `ItemEntityEventListenerTest` pending-drop cases (NeoForge), `FabricNativeAuditEventListenerTest` pending-drop cases (Fabric) | settle-position drop endpoints on both loaders (issue #166): airborne entities wait for rest, removed entities confirm at last known position, TTL expiry emits at fallback position, a pickup overtaking a pending drop emits it at the shared pickup position, and a requeued entity UUID leaves `DROP_UNRESOLVED`/`DEATH_DROP_UNRESOLVED` with `pending_entity_reused` |

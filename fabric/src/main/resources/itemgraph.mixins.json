@@ -28,6 +28,7 @@
     "ItemStackMixin",
     "HopperBlockEntityMixin",
     "PendingLootMixin",
+    "ContainerClickMixin",
     "DispenserBlockMixin",
     "DropperBlockMixin",
     "DefaultDispenseItemBehaviorMixin",
