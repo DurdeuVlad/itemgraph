@@ -449,6 +449,7 @@ public class InternalObservationService {
     private volatile int maxBatchSize = DEFAULT_MAX_BATCH_SIZE;
     private volatile int databaseHeartbeatIntervalMs = 30_000;
     private volatile boolean captureEnabled = true;
+    private volatile long captureStartedMs;
     private volatile Thread workerThread;
 
     private InternalObservationService() {}
@@ -533,6 +534,13 @@ public class InternalObservationService {
         return captureEnabled;
     }
 
+    /** When the running capture began to accept events, or 0 while none are recorded. */
+    public long captureStartedMs() {
+        CaptureState state = getCaptureState();
+        return state == CaptureState.ACTIVE || state == CaptureState.RECOVERY_LOADING && captureEnabled
+                ? captureStartedMs : 0;
+    }
+
     /** Reports capture admission and recovery state without asserting database health. */
     public CaptureState getCaptureState() {
         if (recoveryState == RecoveryState.FAILED) return CaptureState.RECOVERY_BLOCKED;
@@ -576,6 +584,7 @@ public class InternalObservationService {
     }
 
     private void startAfterShutdownWorkersLocked() {
+        captureStartedMs = System.currentTimeMillis();
         acceptingSubmissions = true;
         pendingSpoolWriter = null;
         recoveryLoadFailed = true;

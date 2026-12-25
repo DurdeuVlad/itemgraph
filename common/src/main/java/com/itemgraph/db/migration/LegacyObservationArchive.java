@@ -10,12 +10,21 @@ import java.sql.Statement;
  * active ledger. These rows remain immutable evidence but are not queried as current
  * graph observations because their endpoints were recorded with obsolete semantics.
  */
-final class LegacyObservationArchive {
+public final class LegacyObservationArchive {
 
     private LegacyObservationArchive() {}
 
     static void preserveBeforeReset(Connection connection, int migrationVersion) throws SQLException {
         ensureArchiveTable(connection);
+        archive(connection, migrationVersion, "");
+    }
+
+    /** Archives single observations before they leave the active ledger; {@code ids} is a list such as {@code (1,2)}. */
+    public static void preserve(Connection connection, int schemaVersion, String ids) throws SQLException {
+        archive(connection, schemaVersion, " AND o.id IN " + ids);
+    }
+
+    private static void archive(Connection connection, int migrationVersion, String condition) throws SQLException {
         String archiveSql = """
                 INSERT INTO ig_legacy_observation_evidence (
                     archive_migration_version, original_observation_id, source_type,
@@ -36,7 +45,7 @@ final class LegacyObservationArchive {
                     WHERE archived.archive_migration_version = ?
                       AND archived.original_observation_id = o.id
                 )
-                """;
+                """ + condition;
         try (PreparedStatement statement = connection.prepareStatement(archiveSql)) {
             statement.setInt(1, migrationVersion);
             statement.setInt(2, migrationVersion);

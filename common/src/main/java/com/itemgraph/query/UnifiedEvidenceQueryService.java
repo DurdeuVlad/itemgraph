@@ -1,6 +1,7 @@
 package com.itemgraph.query;
 
 import com.itemgraph.audit.EventTaxonomy;
+import com.itemgraph.ingest.IngestionService;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -193,10 +194,22 @@ public final class UnifiedEvidenceQueryService {
                  AND s.source_key_prefix = SUBSTR(g.source_key, 1, 191)
                  AND HEX(s.source_key) = HEX(g.source_key)
                 WHERE (NOT EXISTS (SELECT 1 FROM ig_grieflogger_import_runs WHERE status = 'COMPLETE')
-                       OR g.source_sha256 = (SELECT source_sha256 FROM ig_grieflogger_import_runs
-                                             WHERE status = 'COMPLETE'
-                                             ORDER BY completed_at DESC, id DESC LIMIT 1))
-                """);
+                       -- The run that stored the whole history, and those that added to it since.
+                       OR g.source_sha256 IN (
+                           SELECT source_sha256 FROM ig_grieflogger_import_runs
+                           WHERE status = 'COMPLETE' AND id >= COALESCE(
+                               (SELECT last_source_rowid FROM ig_source_checkpoints
+                                WHERE source_name = 'grieflogger_history_snapshot_run'),
+                               (SELECT id FROM ig_grieflogger_import_runs WHERE status = 'COMPLETE'
+                                ORDER BY completed_at DESC, id DESC LIMIT 1))))
+                  -- The live sync stores the same item and container rows as observations.
+                  AND NOT EXISTS (
+                      SELECT 1 FROM ig_observations o
+                      WHERE o.source_type = 'GRIEFLOGGER'
+                        AND o.source_event_id = CASE g.table_name WHEN 'items' THEN g.source_rowid
+                                                WHEN 'containers' THEN g.source_rowid + %d END
+                        AND o.timestamp_ms = g.timestamp_ms)
+                """.formatted(IngestionService.CONTAINER_EVENT_ID_OFFSET));
         if (activeInspectorHistory) {
             sql.append(" AND s.source_sha256 IS NULL");
         }
