@@ -1,5 +1,6 @@
 package com.itemgraph.gametest;
 
+import com.itemgraph.gametest.ExplosionActorConformanceFixture;
 import com.itemgraph.gametest.ExplosionWorldEventConformanceFixture;
 import com.itemgraph.gametest.StoredEvidenceWait;
 import com.itemgraph.gametest.WorldEventReplayReportFixture;
@@ -34,6 +35,18 @@ public final class WorldEventGameTests {
                         helper, "neoforge", "explosion", watermark, cutoffWatermark)) {
                     helper.succeed();
                 }
+            });
+        });
+    }
+
+    @GameTest(templateNamespace = "itemgraph", template = "empty", batch = "aa_itemgraph_world_explosion_actor", timeoutTicks = 500)
+    public static void explosionNamesOnlyThePlayerTheGameReports(GameTestHelper helper) {
+        InternalObservationService.getInstance().start();
+        helper.runAfterDelay(100, () -> {
+            ExplosionActorConformanceFixture.Scenario scenario = ExplosionActorConformanceFixture.trigger(helper);
+            helper.runAfterDelay(100, () -> {
+                StoredEvidenceWait.awaitStored(() -> ExplosionActorConformanceFixture.assertActors(helper, scenario));
+                helper.succeed();
             });
         });
     }

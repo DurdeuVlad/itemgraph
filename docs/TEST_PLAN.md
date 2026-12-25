@@ -51,7 +51,9 @@ NeoForge and Fabric GameTests use the shared
 and `EnvironmentalWorldEventConformanceFixture` against ItemGraph's own database. The
 successful case requires a confirmed before/after block-state delta, dimension
 and block endpoint, one stable cause ID shared across affected blocks, unique
-ItemGraph evidence IDs, an unknown actor, and `quantity=NONE`. A no-block-effect
+ItemGraph evidence IDs, and `quantity=NONE`. The actor is the source player for
+explosions (`ExplosionActorConformanceFixture` covers TNT, end crystals, ownerless
+TNT and creepers) and unknown for the rest. A no-block-effect
 explosion must leave no confirmed-change row. Partial snapshot coverage must
 emit `WORLD_EFFECT_UNRESOLVED` with `WORLD_EFFECT_PARTIAL`. No game-thread code
 may perform database queries or load chunks to complete the snapshot.

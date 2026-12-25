@@ -1,5 +1,6 @@
 package com.itemgraph.fabric.gametest;
 
+import com.itemgraph.gametest.ExplosionActorConformanceFixture;
 import com.itemgraph.gametest.ExplosionWorldEventConformanceFixture;
 import com.itemgraph.gametest.PistonWorldEventConformanceFixture;
 import com.itemgraph.gametest.StoredEvidenceWait;
@@ -30,6 +31,18 @@ public final class WorldEventGameTests implements FabricGameTest {
                         helper, "fabric", "explosion", watermark, cutoffWatermark)) {
                     helper.succeed();
                 }
+            });
+        });
+    }
+
+    @GameTest(template = "fabric-gametest-api-v1:empty", batch = "aa_itemgraph_world_explosion_actor", timeoutTicks = 500)
+    public void explosionNamesOnlyThePlayerTheGameReports(GameTestHelper helper) {
+        InternalObservationService.getInstance().start();
+        helper.runAfterDelay(100, () -> {
+            ExplosionActorConformanceFixture.Scenario scenario = ExplosionActorConformanceFixture.trigger(helper);
+            helper.runAfterDelay(100, () -> {
+                StoredEvidenceWait.awaitStored(() -> ExplosionActorConformanceFixture.assertActors(helper, scenario));
+                helper.succeed();
             });
         });
     }
