@@ -253,10 +253,14 @@ class IngestionServiceTest {
         try {
             service.start();
             assertTrue(service.requestHistoricalImportAsync());
+            // The single worker runs requests in order, so a result of the later one means that
+            // the import request is done.
+            assertTrue(service.requestIngestionAsync());
             long deadline = System.nanoTime() + java.time.Duration.ofSeconds(10).toNanos();
-            while (!service.requestHistoricalImportAsync() && System.nanoTime() < deadline) {
+            while (service.getLastResult() == null && System.nanoTime() < deadline) {
                 Thread.sleep(10);
             }
+            assertNotNull(service.getLastResult());
             assertNull(service.getLastHistoricalImport());
 
             java.nio.file.Files.copy(griefLoggerDbPath, firstStart,

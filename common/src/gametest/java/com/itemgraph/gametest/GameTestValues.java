@@ -9,6 +9,8 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.chat.LastSeenMessages;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.time.Instant;
@@ -39,14 +41,25 @@ public final class GameTestValues {
      */
     public static ServerPlayer mockServerPlayerInLevel(GameTestHelper helper) {
         var server = helper.getLevel().getServer();
-        ServerPlayer player = new ServerPlayer(server, helper.getLevel(),
-                new GameProfile(UUID.randomUUID(), "test-mock-player")) {
-            @Override public boolean isSpectator() { return false; }
-            @Override public boolean isCreative() { return true; }
-        };
+        ServerPlayer player = new CreativeMockPlayer(server, helper.getLevel(),
+                new GameProfile(UUID.randomUUID(), "test-mock-player"));
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
         new EmbeddedChannel(connection);
         server.getPlayerList().placeNewPlayer(connection, player);
         return player;
+    }
+
+    /**
+     * Not an anonymous class: CI compiles against Minecraft's own class files, where every
+     * parameter of this constructor is named {@code o}, and javac copies those names into an
+     * anonymous class's constructor.
+     */
+    private static final class CreativeMockPlayer extends ServerPlayer {
+        CreativeMockPlayer(MinecraftServer server, ServerLevel level, GameProfile profile) {
+            super(server, level, profile);
+        }
+
+        @Override public boolean isSpectator() { return false; }
+        @Override public boolean isCreative() { return true; }
     }
 }
