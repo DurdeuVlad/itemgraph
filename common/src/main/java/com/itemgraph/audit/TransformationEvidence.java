@@ -91,7 +91,7 @@ public final class TransformationEvidence {
 
     /**
      * Full form. {@code unobservedOutput=true} permits a completed operation
-     * whose result endpoint the boundary cannot expose (e.g. the NeoForge
+     * whose result endpoint the boundary cannot expose (e.g. a modded
      * grindstone take event carries only the consumed inputs and XP); the
      * result then persists as the non-item endpoint with an explicit
      * {@code unobserved_output} detail instead of a fabricated stack.

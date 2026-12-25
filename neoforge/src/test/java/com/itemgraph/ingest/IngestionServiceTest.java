@@ -662,4 +662,32 @@ class IngestionServiceTest {
             restartedService.stop();
         }
     }
+
+    @Test
+    void historyImportWaitsUntilGriefLoggerHasCreatedItsTables() throws Exception {
+        java.nio.file.Path firstStart = griefLoggerDbPath.resolveSibling("first-start.db");
+        java.nio.file.Files.createFile(firstStart);
+        IngestionService service = new IngestionService(new GriefLoggerAdapter(firstStart), dbManager);
+        try {
+            service.start();
+            assertTrue(service.requestHistoricalImportAsync());
+            // The single worker runs requests in order, so a result of the later one means that
+            // the import request is done.
+            assertTrue(service.requestIngestionAsync());
+            long deadline = System.nanoTime() + java.time.Duration.ofSeconds(10).toNanos();
+            while (service.getLastResult() == null && System.nanoTime() < deadline) {
+                Thread.sleep(10);
+            }
+            assertNotNull(service.getLastResult());
+            assertNull(service.getLastHistoricalImport());
+
+            java.nio.file.Files.copy(griefLoggerDbPath, firstStart,
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            assertTrue(service.runIngestion().success());
+            assertNotNull(service.getLastHistoricalImport());
+            assertEquals("COMPLETE", service.getLastHistoricalImport().status());
+        } finally {
+            service.stop();
+        }
+    }
 }

@@ -1,5 +1,6 @@
 package com.itemgraph.listener;
 
+import com.itemgraph.audit.ShiftClickedResult;
 import com.itemgraph.audit.TransformationCapture;
 import com.itemgraph.audit.TransformationEvidence;
 import com.itemgraph.audit.TransformationOutputEvidence;
@@ -26,6 +27,9 @@ import net.neoforged.neoforge.event.entity.player.TradeWithVillagerEvent;
  */
 public class TransformationEventListener {
 
+    /** The stack a player is taking out of a grindstone right now. Server thread only. */
+    private static ItemStack takenGrindstoneResult = ItemStack.EMPTY;
+
     private final InternalObservationService observationService;
 
     public TransformationEventListener() {
@@ -44,8 +48,8 @@ public class TransformationEventListener {
         }
 
         ItemStack left = event.getLeft();
-        ItemStack output = event.getOutput();
-        if (left == null || left.isEmpty() || output == null || output.isEmpty()) {
+        ItemStack output = ShiftClickedResult.taken(player, event.getOutput());
+        if (left == null || left.isEmpty() || output.isEmpty()) {
             return;
         }
 
@@ -217,16 +221,28 @@ public class TransformationEventListener {
         if ((newTop != null && !newTop.isEmpty()) || (newBottom != null && !newBottom.isEmpty())) {
             extra.addProperty("kept_input", true);
         }
-        // The grindstone output item is the disenchanted/repaired result;
-        // the event carries the post-operation inputs, so the output stack
-        // itself is not exposed — record it as an unobserved output via the
-        // kept inputs rather than fabricating the result stack.
+        // The event does not carry the result. GrindstoneResultSlotMixin supplies it; without
+        // that (another mod's grindstone firing the event) the output stays unobserved.
+        ItemStack output = takenGrindstoneResult;
         TransformationCapture.submit("GRINDSTONE",
                 player.getUUID().toString(), player.getGameProfile().getName(),
                 level[0], position[0], position[1], position[2],
-                inputs, false, null, true,
+                inputs, false,
+                output.isEmpty() ? null : new TransformationEvidence.ItemAmount(
+                        ItemCanonicalizer.canonicalizeStack(output), output.getCount()),
+                output.isEmpty(),
                 TransformationEvidence.Outcome.COMPLETED, "grindstone",
                 "NeoForge GrindstoneEvent.OnTakeItem", extra);
+    }
+
+    /** Runs a grindstone take while {@link #onGrindstoneTake} can read the stack the player receives. */
+    public static void whileTakingGrindstoneResult(ItemStack result, Runnable take) {
+        takenGrindstoneResult = result.copy();
+        try {
+            take.run();
+        } finally {
+            takenGrindstoneResult = ItemStack.EMPTY;
+        }
     }
 
     private static String typedActor(net.minecraft.world.entity.Entity entity) {

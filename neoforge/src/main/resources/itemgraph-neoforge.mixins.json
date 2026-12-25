@@ -31,6 +31,8 @@
     "DropperBlockMixin",
     "DefaultDispenseItemBehaviorMixin",
     "SmithingMenuMixin",
+    "ShiftClickedResultMixin",
+    "GrindstoneResultSlotMixin",
     "ItemCombinerMenuAccessor",
     "BrewingStandMixin",
     "LootTableMixin"

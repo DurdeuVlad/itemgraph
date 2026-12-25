@@ -1,5 +1,6 @@
 package com.itemgraph.neoforge.mixin;
 
+import com.itemgraph.listener.ItemEntityEventListener;
 import com.itemgraph.listener.NativeItemActionEventListener;
 import com.itemgraph.audit.AdminMutationCapture;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -22,6 +23,9 @@ public final class ServerLevelMixin {
                                               CallbackInfoReturnable<Boolean> callback) {
         if (entity instanceof ItemEntity itemEntity) {
             AdminMutationCapture.recordGiveDropEntityAdmissionSafely(itemEntity, callback.getReturnValueZ());
+            if (callback.getReturnValueZ()) {
+                ItemEntityEventListener.onItemEntityAdded(itemEntity);
+            }
         }
         NativeItemActionEventListener.onProjectileAdded(entity, callback.getReturnValueZ());
     }

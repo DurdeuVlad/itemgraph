@@ -30,10 +30,10 @@ commands allowed, or "Open to LAN" with "Allow Commands: ON".
 1. Choose the release file for the server's loader — NeoForge is the primary
    loader and Fabric is also supported. Current file names and compatibility
    targets are listed in the [README](../README.md).
-2. **Remove the GriefLogger mod jar first.** ItemGraph replaces GriefLogger:
-   both loaders declare the conflict in metadata and the server will refuse to
-   boot with both mods present. Keep the GriefLogger database file for the
-   optional read-only history import described in the README.
+2. GriefLogger may stay. ItemGraph replaces it but also runs beside it. If you remove
+   GriefLogger, keep its `database.db` file for the optional read-only history import
+   described in the README. GriefLogger 1.2 writes that file to the server folder,
+   later versions to `config/grieflogger/`.
 3. Place the downloaded release file in the server's `mods/` folder.
 4. Restart the server.
 

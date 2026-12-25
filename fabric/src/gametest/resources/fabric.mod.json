@@ -13,6 +13,7 @@
       "com.itemgraph.fabric.gametest.AdminMutationGameTests",
       "com.itemgraph.fabric.gametest.VanillaAutomationGameTests",
       "com.itemgraph.fabric.gametest.AutomationAdapterGameTests",
+      "com.itemgraph.fabric.gametest.PlayerActionGameTests",
       "com.itemgraph.fabric.gametest.WorldEventGameTests"
     ]
   }

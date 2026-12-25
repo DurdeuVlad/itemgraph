@@ -46,6 +46,7 @@
     "EnchantmentMenuMixin",
     "SmithingMenuMixin",
     "GrindstoneResultSlotMixin",
+    "ShiftClickedResultMixin",
     "BrewingStandMixin",
     "LootTableMixin"
   ]
