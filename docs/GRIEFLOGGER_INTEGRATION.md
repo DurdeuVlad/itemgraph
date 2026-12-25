@@ -144,7 +144,11 @@ ItemGraph's own records. Imported original rows in `ig_grieflogger_rows` stay; o
 lookup go.
 
 At server start the history is imported only if GriefLogger holds an event that neither an earlier
-import nor ItemGraph has. `/ig ingest history` always runs an import.
+import nor ItemGraph has. `/ig ingest history` always runs an import. The first import stores the
+whole history. Later ones add only the rows after the last one that was read, which
+`ig_source_checkpoints` keeps per table as `grieflogger_history:<table>`. The lookup reads the first
+import, `grieflogger_history_snapshot_run`, and everything added since. If another GriefLogger database
+takes the place of the old one, its whole history is imported and shown instead.
 
 ## Integration principle
 

@@ -153,6 +153,36 @@ class NativeCaptureCoverageTest {
 
         inSource("INSERT INTO blocks VALUES (" + (NOW + 5_000) + ", 1, 1, 9, 0, 0, 2, 1)");
         assertTrue(importer().hasNewHistory(), "ItemGraph ran but did not record this block");
+        assertEquals(1, importer().importAll().rowsImported(), "only the new row is stored");
+        assertFalse(importer().hasNewHistory());
+        assertEquals(0, importer().importAll().rowsImported());
+        assertEquals(2, lookup().size(), "the lookup shows the rows of both imports");
+    }
+
+    @Test
+    void anImportOfAnOlderVersionIsContinued() throws Exception {
+        inSource("INSERT INTO blocks VALUES (" + (NOW - 2 * HOUR) + ", 1, 1, 0, 0, 0, 2, 0)");
+        importer().importAll();
+        inTarget("DELETE FROM ig_source_checkpoints WHERE source_name LIKE 'grieflogger_history%'");
+        assertEquals(1, lookup().size());
+
+        inSource("INSERT INTO blocks VALUES (" + (System.currentTimeMillis() + 1_000) + ", 1, 1, 0, 0, 0, 2, 1)");
+        assertTrue(importer().hasNewHistory());
+        assertEquals(1, importer().importAll().rowsImported());
+        assertEquals(2, lookup().size());
+    }
+
+    @Test
+    void anotherDatabaseAtTheSamePathIsImportedInFull() throws Exception {
+        inSource("INSERT INTO blocks VALUES (" + (NOW - 2 * HOUR) + ", 1, 1, 0, 0, 0, 2, 0)");
+        importer().importAll();
+        inSource("DELETE FROM blocks",
+                "INSERT INTO blocks VALUES (" + (NOW - 3 * HOUR) + ", 1, 1, 0, 0, 0, 2, 0), ("
+                        + (NOW - 3 * HOUR + 5_000) + ", 1, 1, 0, 0, 0, 2, 1)");
+
+        assertTrue(importer().hasNewHistory());
+        importer().importAll();
+        assertEquals(2, lookup().size(), "the replaced history is no longer shown");
     }
 
     @Test
@@ -162,12 +192,15 @@ class NativeCaptureCoverageTest {
         ingest(service());
         importer().importAll();
 
+        assertEquals(1, lookup().size());
+    }
+
+    private List<?> lookup() throws SQLException {
         try (Connection connection = database.openReadOnlyConnection()) {
-            var filters = new com.itemgraph.query.AuditLookupFilters(List.of(), List.of(), List.of(), List.of(), 5.0,
+            var filters = new com.itemgraph.query.AuditLookupFilters(List.of(), List.of(), List.of(), List.of(), 20.0,
                     com.itemgraph.query.QueryWindow.unbounded());
-            var rows = new com.itemgraph.query.UnifiedEvidenceQueryService().findFiltered(
+            return new com.itemgraph.query.UnifiedEvidenceQueryService().findFiltered(
                     connection, filters, "minecraft:overworld", 1, 2, 3, 20, 0);
-            assertEquals(1, rows.size(), rows.toString());
         }
     }
 

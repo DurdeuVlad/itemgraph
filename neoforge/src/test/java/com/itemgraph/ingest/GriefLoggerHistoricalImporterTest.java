@@ -175,6 +175,11 @@ class GriefLoggerHistoricalImporterTest {
             assertEquals(1, statement.executeUpdate());
         }
 
+        try (Statement statement = database.getConnection().createStatement()) {
+            // Versions with these long keys did not note up to which row an import went.
+            statement.executeUpdate("DELETE FROM ig_source_checkpoints");
+        }
+
         GriefLoggerHistoricalImporter.ImportReport resumed = importer.importAll();
         assertEquals("COMPLETE", resumed.status());
         assertEquals(1, resumed.rowsImported());

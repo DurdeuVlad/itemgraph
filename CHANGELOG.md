@@ -19,7 +19,7 @@ Versions follow `MAJOR.MINOR.PATCH`. Before 1.0.0, minor versions could change b
 - `/ig lookup` no longer shows blocks, chats and logins a second time from GriefLogger, or an
   imported chest move twice.
 - A restart no longer copies GriefLogger's whole history into ItemGraph's database again. It is
-  imported only when it holds something new.
+  imported only when it holds something new, and then only the new part is added.
 - The history of GriefLogger 1.2 is found without a setting. That version keeps its database in the
   server folder, where ItemGraph did not look.
 
