@@ -36,12 +36,18 @@ Make ItemGraph your own without code. Nothing changes until you change a setting
 
 ## [1.0.7] - 2026-12-26
 
-### Changed
+### Security
 
-- On NeoForge, the MySQL and MariaDB connection settings have their own file, `config/itemgraph-database.toml`.
-  ItemGraph moves yours there at the first start. If you use MySQL or MariaDB, please update.
+- **If your NeoForge server stores ItemGraph data in MySQL or MariaDB, update now and change the password of
+  that database user.** Versions 0.4.0 to 1.0.6 kept the database address, user name and password in
+  `itemgraph-server.toml`, and NeoForge sends that file to every player who joins, even without ItemGraph
+  installed. Anyone who joined your server could have read them.
+- These settings now live in `config/itemgraph-database.toml`, which never leaves the server. ItemGraph
+  moves yours there at the first start and removes them from the old file, so you only have to change
+  the password: stop the server, change it in the database and in the new file, and start again.
 
-Servers that use the default SQLite storage need to do nothing. The Fabric file has no changes.
+Servers that use the default SQLite storage have no password to lose and need to do nothing. Fabric
+was never affected; its 1.0.7 file has no changes.
 
 ## [1.0.6] - 2026-12-25
 
