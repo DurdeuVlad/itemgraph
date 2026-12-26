@@ -57,7 +57,9 @@ class RecordingRulesTest {
                 "entities", Set.of("INTERACT_ENTITY", "KILL_ENTITY", "ENTITY_KILL", "THROW_ITEM", "PROJECTILE_IMPACT"),
                 "world_changes", Set.of("EXPLOSION_BLOCK_CHANGE", "PISTON_BLOCK_MOVE", "FLUID_BLOCK_CHANGE"),
                 "automation", Set.of("o:HOPPER_INSERT", "o:DROPPER_DROP", "o:CAPABILITY_EXTRACT", "o:TRANSFER_ITEM"),
-                "crafting", Set.of("t:TRADE", "t:LOOT_GENERATION", "t:ANVIL_RENAME", "CRAFT_OUTPUT_UNRESOLVED", "TRANSFORMATION_UNRESOLVED"));
+                "crafting", Set.of("t:TRADE", "t:LOOT_GENERATION", "t:ANVIL_RENAME", "CRAFT_OUTPUT_UNRESOLVED", "TRANSFORMATION_UNRESOLVED"),
+                // Changes what is remembered about a moved item, never which movements are recorded.
+                "item_contents", Set.of());
         Set<String> never = Set.of("CONTAINER_BREAK_COMPLETED", "ADMIN_ITEM_COMMAND_EFFECT", "CREATIVE_SLOT_EFFECT",
                 "ITEM_ENTITY_SPAWN", "ITEM_ENTITY_DESPAWN", "o:ADD_ITEM", "o:REMOVE_ITEM", "o:DROP_ITEM", "o:PICKUP_ITEM",
                 "o:THROW_ITEM", "o:DEATH_DROP", "o:ADD_ITEM_ENDER", "o:ADMIN_ITEM_CREATE", "o:CREATIVE_ITEM_CREATE",

@@ -6,6 +6,7 @@ import com.itemgraph.command.ItemGraphCommands;
 import com.itemgraph.command.BlockInspectionTargets;
 import com.itemgraph.audit.AdminMutationCapture;
 import com.itemgraph.audit.ContainerBreakCapture;
+import com.itemgraph.audit.ContainerPlacementCapture;
 import com.itemgraph.query.AuditEventQueryService;
 import com.itemgraph.neoforge.mixin.BucketItemAccessor;
 import net.minecraft.commands.CommandSourceStack;
@@ -167,6 +168,7 @@ public final class NativeAuditEventListener {
             return;
         }
         submit("PLACE_BLOCK", player, level, event.getPos(), blockId(event.getPlacedBlock()), null);
+        ContainerPlacementCapture.record(player, level, event.getPos());
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)

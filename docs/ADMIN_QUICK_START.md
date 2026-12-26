@@ -240,12 +240,22 @@ The filtered lookup accepts `action`, `user`, `include`, `exclude`, `time`, and 
 /ig lookup action.break_block "include.stone,diamond" radius.50 time.1h
 ```
 
-**Not implemented:** these filters do not select enchantments, trims, custom
-names, arbitrary components, or fingerprint hashes, and do not accept absolute
-UTC `after`, `before`, or `between` timestamps. In particular,
-`CAPABILITY_INSERT`/`CAPABILITY_EXTRACT` are not accepted by the
-current filtered lookup action registry; use `/ig trace container` and read the recorded
-action instead. Use `/ig trace item` to resolve candidate fingerprints and hover for the full
+The same command also accepts exact item details and dates. It takes at most 12 filters
+in total, and item details need `itemgraph.metadata`:
+
+```text
+/ig lookup name."Old Reliable" radius.100
+/ig lookup enchantment.minecraft:mending radius.100 time.7d
+/ig lookup trim.minecraft:gold/minecraft:sentry radius.100 after.2026-12-24T18:00:00.000Z
+```
+
+The other details are `damage`, `lore`, `component`, and `fingerprint`. The other dates are `before` and
+`between`. `/ig help lookup metadata` lists them with their exact form.
+
+Filters by item also look inside shulker boxes, bundles, and other items that carry items: a
+search for diamonds also finds the player who picked up a box of diamonds.
+
+Use `/ig trace item` to resolve candidate fingerprints and hover for the full
 canonical metadata hash. Equal metadata does not identify one physical item. See the
 [Query model](QUERY_MODEL.md) for current behavior and planned extensions.
 
@@ -268,6 +278,19 @@ that open a storage screen, and for chest minecarts and chest boats. For storage
 use the vanilla container class, ItemGraph records only what the player's own inventory confirms.
 It cannot see items moved while two players change the same such storage in opposite directions,
 items thrown from its screen onto the ground, or the contents of backpacks.
+
+### Items inside shulker boxes and bundles
+
+A trail does not end when someone puts the item in a shulker box and carries the box away.
+`/ig trace item` also shows every step of a shulker box, bundle, or other item that had
+the item inside, such as `64x inside red_shulker_box`. Tracing the box itself shows what it holds.
+
+What ItemGraph does not see:
+
+- **A box broken without a player**, by an explosion or a piston: there is no record of the contents
+  leaving the container. The next pickup of the box shows them again.
+- **Backpacks and other storage** that keeps its contents outside the item.
+- **More than 256 different items** in one box. No vanilla box comes near that.
 
 The planned `DISPENSER_EFFECT` taxonomy entry does not prove that a dispenser
 launched an item. Do not assume a backpack, pipe, or arbitrary modded

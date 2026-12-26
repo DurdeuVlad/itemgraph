@@ -68,7 +68,8 @@ public final class EventQueryService {
         try (PreparedStatement pstmt = conn.prepareStatement(BY_EVENT_UUID)) {
             pstmt.setString(1, eventUuid.toLowerCase(java.util.Locale.ROOT));
             try (ResultSet rs = pstmt.executeQuery()) {
-                return rs.next() ? Optional.of(ObservationQueries.map(rs)) : Optional.empty();
+                return rs.next() ? Optional.of(ObservationQueries.withAmbiguousCandidates(conn,
+                        java.util.List.of(ObservationQueries.map(rs))).get(0)) : Optional.empty();
             }
         }
     }

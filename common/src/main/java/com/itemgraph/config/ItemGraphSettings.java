@@ -118,6 +118,8 @@ public final class ItemGraphSettings {
                 "Off, a trail ends where a machine takes the item.");
         record("crafting", "Crafting, smelting, trading, enchanting, brewing, anvils and generated loot.",
                 "Off, a trail ends where an item is turned into another one.");
+        record("item_contents", "What is inside shulker boxes, bundles and other items that carry items.",
+                "Off, a trail ends where someone carries an item away inside a box.");
 
         exclude("items", RecordingRules::cleanIdOrTag, "Items to leave out of every record: ids, #tags, or patterns with *.",
                 "Example: minecraft:cobblestone, #minecraft:planks, create:*");

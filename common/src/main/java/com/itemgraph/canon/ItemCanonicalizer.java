@@ -316,7 +316,7 @@ public class ItemCanonicalizer {
         }
     }
 
-    private static RegistryAccess registryAccessOrFallback() {
+    static RegistryAccess registryAccessOrFallback() {
         RegistryAccess registryAccess = activeRegistryAccess;
         if (registryAccess != null) {
             return registryAccess;
@@ -578,7 +578,7 @@ public class ItemCanonicalizer {
         String componentSummary = summaryParts.isEmpty() ? null : String.join("; ", summaryParts);
 
         return new CanonicalItem(itemId, fingerprintHash, customName, rarity, componentSummary,
-                searchableComponents, componentIndexComplete ? "COMPLETE" : "PARTIAL");
+                searchableComponents, componentIndexComplete ? "COMPLETE" : "PARTIAL", ItemContents.of(componentMap));
     }
 
     @SuppressWarnings("unchecked")

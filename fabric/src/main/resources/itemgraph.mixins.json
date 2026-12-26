@@ -19,6 +19,7 @@
     "ServerLevelMixin",
     "BlockItemMixin",
     "ServerPlayerMixin",
+    "ServerPlayerGameModeMixin",
     "ItemEntityMixin",
     "LivingEntityMixin",
     "LivingEntityDeathDropMixin",

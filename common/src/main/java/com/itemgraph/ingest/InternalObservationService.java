@@ -2308,6 +2308,15 @@ public class InternalObservationService {
                                     obs.targetX(), obs.targetY(), obs.targetZ());
                             targetNodeId = unknownNode(conn, nodeManager, obs);
                         }
+                        case "CONTAINER_ITEM_DROP" -> {
+                            // A broken container dropped as an item with its contents still inside.
+                            originNodeId = nodeManager.getOrCreateContainerNode(
+                                    conn, obs.targetLevelName(),
+                                    obs.targetX(), obs.targetY(), obs.targetZ());
+                            targetNodeId = nodeManager.getOrCreateGroundNode(
+                                    conn, obs.targetLevelName(),
+                                    obs.targetX(), obs.targetY(), obs.targetZ());
+                        }
                         case "ADMIN_CREATE_GROUND", "CREATIVE_CREATE_GROUND" -> {
                             originNodeId = unknownNode(conn, nodeManager, obs);
                             targetNodeId = nodeManager.getOrCreateGroundNode(
