@@ -31,6 +31,11 @@ Make ItemGraph your own without code. Nothing changes until you change a setting
 - Forge has a third config file, `config/itemgraph-recording.toml`, for what is recorded.
 - The Fabric file `config/itemgraph.properties` explains every setting. Your values, comments, and line order stay.
 
+### Fixed
+
+- Forge: a change you made in `itemgraph-server.toml` while the server ran could be undone when the server stopped.
+- Forge: a settings file that is emptied while the server runs gets the settings in use back, not the defaults.
+
 ## [1.0.8+mc1.20.1] - 2026-12-26
 
 ### Fixed

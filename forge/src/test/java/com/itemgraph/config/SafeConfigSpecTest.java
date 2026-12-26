@@ -79,6 +79,42 @@ class SafeConfigSpecTest {
     }
 
     @Test
+    void aFileThatStaysEmptyGetsTheSettingsInUseBack() throws IOException {
+        for (String empty : List.of("", "# nothing here\n")) {
+            CommentedFileConfig config = load("[general]\nrows = 25\n");
+            spec.save(config, seconds.getPath(), 30);
+            Files.writeString(file, empty);
+            config.load();
+
+            assertTrue(spec.isCorrect(config), "Forge would save the defaults");
+            spec.acceptChange(config);
+
+            assertEquals(25, rows.get());
+            assertTrue(Files.readString(file).contains("rows = 25") && Files.readString(file).contains("seconds = 30"));
+            assertEquals(25, config.getInt("general.rows"));
+        }
+    }
+
+    @Test
+    void anEditThatForgeMissedSurvivesItsLastSave() throws IOException {
+        CommentedFileConfig config = load("[general]\nrows = 25\nseconds = 30\n");
+
+        Files.writeString(file, "[general]\nrows = 40\nseconds = 30\n");
+        spec.acceptMissedChange(config);
+        config.save();
+        assertTrue(Files.readString(file).contains("rows = 40"));
+
+        Files.writeString(file, "[general]\nrows = \n");
+        spec.acceptMissedChange(config);
+        assertEquals(40, config.getInt("general.rows"));
+
+        Files.writeString(file, "");
+        spec.acceptMissedChange(config);
+        config.save();
+        assertTrue(Files.readString(file).contains("rows = 25"), "the settings in use");
+    }
+
+    @Test
     void aSavedValueReachesTheFileAndLeavesTheRestAlone() throws IOException {
         CommentedFileConfig config = load("[general]\nrows = 25\nseconds = 30\n");
 

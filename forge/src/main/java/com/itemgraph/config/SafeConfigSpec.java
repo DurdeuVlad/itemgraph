@@ -32,10 +32,13 @@ import java.util.function.Consumer;
  */
 public final class SafeConfigSpec extends UnmodifiableConfigWrapper<ForgeConfigSpec>
         implements IConfigSpec<SafeConfigSpec> {
+    private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
     private static final int READ_ATTEMPTS = 100;
     private static final long READ_PAUSE_MS = 10;
 
     private final Consumer<CommentedConfig> beforeLoading;
+    /** The settings of the loaded file, or null while there is none. */
+    private volatile CommentedConfig inUse;
 
     /** @param beforeLoading may change the corrected settings of a file before they are saved and used */
     SafeConfigSpec(ForgeConfigSpec spec, Consumer<CommentedConfig> beforeLoading) {
@@ -52,13 +55,15 @@ public final class SafeConfigSpec extends UnmodifiableConfigWrapper<ForgeConfigS
         if (data instanceof FileConfig file) {
             use(file, read(file.getNioPath()));
         } else {
+            inUse = null;
             config.acceptConfig(data);
         }
     }
 
     /**
      * Uses the settings of a file that changed after it was loaded. Nothing changes while the file is incomplete:
-     * something is still writing it, and that causes the next call.
+     * something is still writing it, and that causes the next call. A file that stays without any setting gets the
+     * settings in use back, because the next start would fill it with defaults.
      */
     public void acceptChange(FileConfig file) {
         for (int attempt = 0; attempt < READ_ATTEMPTS; attempt++) {
@@ -75,6 +80,36 @@ public final class SafeConfigSpec extends UnmodifiableConfigWrapper<ForgeConfigS
                 return;
             }
         }
+        restoreIfEmpty(file);
+    }
+
+    /**
+     * Forge saves its copy of the file when a world closes. Its watcher misses a change made of two quick writes, as
+     * most editors do, so the copy can be older than the file. Without this the owner's change would be undone.
+     */
+    public void acceptMissedChange(FileConfig file) {
+        restoreIfEmpty(file);
+        try {
+            read(file.getNioPath()); // A mistake in the file must not empty the copy.
+            file.load();
+        } catch (ParsingException mistake) {
+            LOGGER.warn("{} can't be read, so the last settings are kept: {}", file.getNioPath().getFileName(), mistake.getMessage());
+        }
+    }
+
+    private void restoreIfEmpty(FileConfig file) {
+        synchronized (SafeConfigSpec.class) {
+            CommentedConfig settings = inUse;
+            try {
+                if (settings == null || !read(file.getNioPath()).isEmpty()) {
+                    return;
+                }
+            } catch (ParsingException mistake) {
+                return; // The owner's text is still there to be repaired.
+            }
+            LOGGER.warn("{} was emptied. ItemGraph saved the settings in use to it again.", file.getNioPath().getFileName());
+            replaceFile(file, settings);
+        }
     }
 
     private void use(FileConfig file, CommentedConfig settings) {
@@ -86,6 +121,7 @@ public final class SafeConfigSpec extends UnmodifiableConfigWrapper<ForgeConfigS
                 replaceFile(file, settings);
             }
             config.acceptConfig(settings);
+            inUse = settings;
         }
     }
 
@@ -99,10 +135,14 @@ public final class SafeConfigSpec extends UnmodifiableConfigWrapper<ForgeConfigS
             settings.set(path, value);
             replaceFile(file, settings);
             config.acceptConfig(settings);
+            inUse = settings;
         }
     }
 
-    /** Forge asks this after it has read a changed file, and writes the defaults if the answer is no. */
+    /**
+     * Forge asks this after it has read a changed file, and writes the defaults if the answer is no. For a file that
+     * stays without any setting the answer is yes, because {@link #acceptChange} then restores the settings in use.
+     */
     @Override
     public boolean isCorrect(CommentedConfig data) {
         boolean correct = config.isCorrect(data);
@@ -115,6 +155,7 @@ public final class SafeConfigSpec extends UnmodifiableConfigWrapper<ForgeConfigS
                     // Read it again; a real mistake in the file is still there after the last attempt.
                 }
             }
+            return correct || (inUse != null && data.isEmpty());
         }
         return correct;
     }

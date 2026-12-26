@@ -46,6 +46,7 @@ public class ItemGraph {
                 Setting.Store.RECORDING.fileName());
         IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
         modEventBus.addListener((ModConfigEvent.Reloading event) -> onConfigChanged(event));
+        modEventBus.addListener((ModConfigEvent.Unloading event) -> onConfigClosing(event));
         RuntimeInformationPort runtimeInformation = new RuntimeInformationPort() {
             @Override
             public String modVersion() {
@@ -94,6 +95,13 @@ public class ItemGraph {
         if (event.getConfig().getSpec() instanceof SafeConfigSpec spec
                 && event.getConfig().getConfigData() instanceof CommentedFileConfig file) {
             spec.acceptChange(file);
+        }
+    }
+
+    private static void onConfigClosing(ModConfigEvent.Unloading event) {
+        if (event.getConfig().getSpec() instanceof SafeConfigSpec spec
+                && event.getConfig().getConfigData() instanceof CommentedFileConfig file) {
+            spec.acceptMissedChange(file);
         }
     }
 
