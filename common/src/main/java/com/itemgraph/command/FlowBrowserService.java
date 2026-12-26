@@ -47,6 +47,8 @@ public final class FlowBrowserService {
     static int pageSize() { return QueryLimits.clampGuiPageSize(ROWS_PER_PAGE); }
     private static final int PREVIOUS_SLOT = 45;
     private static final int PAGE_LABEL_SLOT = 49;
+    /** Fits a window of the default size at the automatic interface scale. */
+    private static final int HOVER_LINE_PIXELS = 396;
     private static final int BACK_OR_CLOSE_SLOT = 52;
     private static final int NEXT_SLOT = 53;
     private static final TraceQueryService TRACE_QUERIES = new TraceQueryService();
@@ -716,8 +718,9 @@ public final class FlowBrowserService {
         if (transformation && hop.item() != null) {
             lore.add(t("browser.related_fingerprint", "Related fingerprint: {0}", hop.item().describeFull()));
         }
-        lore.add(t("browser.details", "Details: {0}", hop.detail()));
-        ItemStack icon = icon(hop.item());
+        lore.add(t("browser.details", "Details: {0}", hop.detailWithoutHolder()));
+        // The box as the icon shows at a glance which steps an item made inside one.
+        ItemStack icon = icon(hop.containedIn() == null ? hop.item() : hop.containedIn());
         return display(icon, title, lore);
     }
 
@@ -769,9 +772,13 @@ public final class FlowBrowserService {
     private static ItemStack display(ItemStack stack, String name, List<String> lore) {
         // Names and lore may contain raw item/node values; translate only their authored template segments.
         stack.set(DataComponents.CUSTOM_NAME, Component.literal(name));
+        // The icon only stands for the item, so its own attack damage or "0/64" would be misleading.
+        stack.set(DataComponents.HIDE_ADDITIONAL_TOOLTIP, net.minecraft.util.Unit.INSTANCE);
+        stack.set(DataComponents.ATTRIBUTE_MODIFIERS, net.minecraft.world.item.component.ItemAttributeModifiers.EMPTY);
         if (!lore.isEmpty()) {
             stack.set(DataComponents.LORE, new ItemLore(
-                    lore.stream().<Component>map(Component::literal).toList(), List.of()));
+                    lore.stream().flatMap(line -> wrapped(line).stream())
+                            .<Component>map(Component::literal).toList(), List.of()));
         }
         return stack;
     }
@@ -796,6 +803,28 @@ public final class FlowBrowserService {
             }
         }
         return title;
+    }
+
+    /** Splits text that would run off the screen, because the game never wraps an item's hover text. */
+    static List<String> wrapped(String line) {
+        List<String> lines = new ArrayList<>();
+        String rest = line;
+        while (true) {
+            int width = 0;
+            int end = 0;
+            while (end < rest.length() && width <= HOVER_LINE_PIXELS) {
+                width += rest.charAt(end++) < 0x250 ? 6 : 9;
+            }
+            if (width <= HOVER_LINE_PIXELS) {
+                lines.add(rest);
+                return lines;
+            }
+            int space = rest.lastIndexOf(' ', end - 1);
+            // A long id has no good place to break; it is cut, and never within a surrogate pair.
+            int cut = space > end / 2 ? space : Character.isLowSurrogate(rest.charAt(end - 1)) ? end - 2 : end - 1;
+            lines.add(rest.substring(0, cut));
+            rest = "  " + rest.substring(cut).stripLeading();
+        }
     }
 
     private static String shortText(String line) {

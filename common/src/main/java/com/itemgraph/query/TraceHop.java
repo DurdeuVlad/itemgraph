@@ -97,9 +97,19 @@ public record TraceHop(
     /** This movement of a holder, told as the movement of {@code amountInside} of {@code content} in each of them. */
     TraceHop insideOf(FingerprintRef content, int amountInside) {
         return new TraceHop(kind, refId, origin, destination, times(amount, amountInside), timestampMs, endMs,
-                confidence, detail + " [inside fingerprint#" + item.id() + " " + item.itemId() + "]", content, source,
+                confidence, detail + insideText(item), content, source,
                 evidenceClass, reasonCode, candidateEvidenceIds, candidateEvidenceTruncated,
                 times(quantityImpact, amountInside), item.withContents(null));
+    }
+
+    private static String insideText(FingerprintRef holder) {
+        return " [inside fingerprint#" + holder.id() + " " + holder.itemId() + "]";
+    }
+
+    /** The detail text for places that name the holder on a line of its own. */
+    public String detailWithoutHolder() {
+        return containedIn != null && detail != null && detail.endsWith(insideText(containedIn))
+                ? detail.substring(0, detail.length() - insideText(containedIn).length()) : detail;
     }
 
     private static int times(int holders, int inside) {

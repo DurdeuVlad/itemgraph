@@ -152,6 +152,31 @@ class FlowBrowserMenuTest {
     }
 
     @Test
+    void stepsInsideABoxShowTheBoxAndNameItOnce() {
+        FingerprintRef box = new FingerprintRef(5, "minecraft:red_shulker_box", null, "hash-box");
+        ItemStack icon = FlowBrowserService.hopItem(new TraceHop(TraceHop.Kind.OBSERVED, 11, null, null, 64,
+                1_000L, 1_000L, null, "PICKUP_ITEM [inside fingerprint#5 minecraft:red_shulker_box]",
+                new FingerprintRef(7, "minecraft:diamond", null, null), TraceHop.Source.OBSERVATION,
+                com.itemgraph.audit.EventTaxonomy.EvidenceClass.OBSERVED, null, List.of(), false, 64, box));
+        assertEquals(Items.RED_SHULKER_BOX, icon.getItem());
+        List<String> lore = icon.get(DataComponents.LORE).lines().stream()
+                .map(net.minecraft.network.chat.Component::getString).toList();
+        assertTrue(lore.contains("Inside: minecraft:red_shulker_box"), lore.toString());
+        assertTrue(lore.contains("Details: PICKUP_ITEM"), lore.toString());
+    }
+
+    @Test
+    void longHoverTextIsSplitWithoutLosingAnything() {
+        String text = "Contains: 1x 'Old Reliable', 40x diamond, 12x emerald, 64x cobbled_deepslate, +22 more hash="
+                + "0123456789abcdef".repeat(8);
+        List<String> lines = FlowBrowserService.wrapped(text);
+        assertTrue(lines.size() > 2 && lines.stream().allMatch(line -> line.length() <= 66), lines.toString());
+        assertEquals(text.replace(" ", ""), String.join("", lines).replace(" ", ""));
+        assertEquals(List.of("Amount: 1x"), FlowBrowserService.wrapped("Amount: 1x"));
+        assertEquals(List.of(""), FlowBrowserService.wrapped(""));
+    }
+
+    @Test
     void selectableEntryHoverNamesMatchCompanionNumbersAndMenuSlots() {
         String previousLocale = com.itemgraph.i18n.ItemGraphLanguage.getLocale();
         try {
@@ -345,7 +370,8 @@ class FlowBrowserMenuTest {
         assertTrue(rows.get(0).endsWith("[ambiguous]"), rows.get(0));
         assertTrue(rows.get(1).contains("crafting into"));
         assertTrue(FlowBrowserService.hopItem(ambiguous).get(DataComponents.LORE).lines().stream()
-                .anyMatch(line -> line.getString().contains("no independent quantity capacity")),
+                .map(line -> line.getString().strip()).collect(java.util.stream.Collectors.joining(" "))
+                .contains("no independent quantity capacity"),
                 "the ambiguity explanation remains available on hover");
     }
 }
