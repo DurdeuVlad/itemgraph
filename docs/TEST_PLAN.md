@@ -37,12 +37,13 @@ and a full audit of every user-visible message surface remain batch-end checks.
 Unit tests cover each switch against every event type of the taxonomy, every list, the files of both loaders, and
 the GriefLogger import. `ConfigCommandGameTests` runs `/ig config` against real registries and files.
 
-A player bot repeated it on real servers with the built 1.1.0 files: NeoForge 21.1.248, and Fabric Loader 0.16.10 with
-Fabric API 0.116.19. It chatted, ran `/login`, broke a block, filled a chest and a hopper, crafted, killed a pig, and moved a piston,
-first with the defaults, then with all switches off, then with lists. Checked in the database after each round: only the
-chosen events were missing. Also checked: settings, own texts, and rules after a restart; tab completion; refused values and
-logins; the `itemgraph.config` node with LuckPerms 5.4.150; and that GriefLogger 1.2.10 does not bring back what was left out.
-The bot found that tab completion of values failed after `/ig` (it worked after `/itemgraph`); a GameTest now covers both.
+A player bot repeated it on real servers with the built 1.1.0 files: Forge 47.4.10, and Fabric Loader 0.16.10. It chatted, ran
+`/login`, broke a block, filled a chest and a hopper, crafted, killed a pig, and moved a piston, first with the defaults, then with
+all switches off, then with lists. Checked in the database after each round: only the chosen events were missing. Also checked:
+settings, own texts, and rules after a restart; tab completion; and refused values and logins.
+
+On Forge, 150 random `/ig config set` commands ran while six busy loops kept the processor full. All settings were read back after
+every change and compared with the files at the end: none fell back to its default.
 
 ## Objective
 
