@@ -6,6 +6,15 @@ Versions follow `MAJOR.MINOR.PATCH`. Before 1.0.0, minor versions could change b
 
 ## [Unreleased]
 
+## [1.0.7+mc1.20.1] - 2026-12-26
+
+### Changed
+
+- On Forge, the MySQL and MariaDB connection settings have their own file, `config/itemgraph-database.toml`.
+  ItemGraph moves yours there at the first start. If you use MySQL or MariaDB, please update.
+
+Servers that use the default SQLite storage need to do nothing. The Fabric file has no changes.
+
 ## [1.0.6+mc1.20.1] - 2026-12-25
 
 ### Fixed
