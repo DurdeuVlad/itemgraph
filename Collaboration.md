@@ -56,7 +56,7 @@ External contributors may not:
 
 - push directly to the official main branch;
 - access release tokens or repository secrets;
-- publish to the official Modrinth, CurseForge, or GitHub release channels;
+- publish to the official CurseForge or GitHub release channels;
 - access production or private staging data;
 - modify the GriefLogger database.
 
@@ -65,5 +65,5 @@ External contributors may not:
 Maintainers update the version, changelog, and release metadata, then push a
 matching vX.Y.Z tag. The release workflow builds and publishes only from
 that tag, extracts the matching `## [X.Y.Z]` section from `CHANGELOG.md` into
-`release-notes.md`, and sends those same notes to GitHub Releases, CurseForge,
-and Modrinth. Pull requests never receive release credentials.
+`release-notes.md`, and sends those same notes to GitHub Releases and
+CurseForge. Pull requests never receive release credentials.
