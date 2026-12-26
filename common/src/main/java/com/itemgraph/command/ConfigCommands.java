@@ -272,12 +272,17 @@ final class ConfigCommands {
         return setting;
     }
 
+    /** For suggestions: after the {@code /ig} redirect the typed key is in the innermost context. */
+    private static Setting typedSetting(CommandContext<CommandSourceStack> ctx) {
+        return ItemGraphSettings.find(StringArgumentType.getString(ctx.getLastChild(), "key"));
+    }
+
     private static List<String> entries(Setting setting) throws IOException {
         return ((List<?>) ItemGraphSettings.store().read(setting)).stream().map(String::valueOf).toList();
     }
 
     private static CompletableFuture<Suggestions> suggestValues(CommandContext<CommandSourceStack> ctx, SuggestionsBuilder builder) {
-        Setting setting = ItemGraphSettings.find(StringArgumentType.getString(ctx, "key"));
+        Setting setting = typedSetting(ctx);
         if (setting == null) return builder.buildFuture();
         if (setting.isList()) return suggestNewEntries(ctx, builder);
         Stream<String> values = switch (setting.key()) {
@@ -289,7 +294,7 @@ final class ConfigCommands {
     }
 
     private static CompletableFuture<Suggestions> suggestNewEntries(CommandContext<CommandSourceStack> ctx, SuggestionsBuilder builder) {
-        Setting setting = ItemGraphSettings.find(StringArgumentType.getString(ctx, "key"));
+        Setting setting = typedSetting(ctx);
         if (setting == null || !setting.isList()) return builder.buildFuture();
         var server = ctx.getSource().getServer();
         Registry<?> registry = RecordingRules.registry(setting.name());
@@ -309,7 +314,7 @@ final class ConfigCommands {
     }
 
     private static CompletableFuture<Suggestions> suggestOwnEntries(CommandContext<CommandSourceStack> ctx, SuggestionsBuilder builder) {
-        Setting setting = ItemGraphSettings.find(StringArgumentType.getString(ctx, "key"));
+        Setting setting = typedSetting(ctx);
         if (setting == null || !setting.isList()) return builder.buildFuture();
         try {
             String typed = builder.getRemaining().toLowerCase(Locale.ROOT);

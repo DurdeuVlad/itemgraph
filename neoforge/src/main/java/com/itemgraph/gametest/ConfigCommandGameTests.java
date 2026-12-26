@@ -4,6 +4,7 @@ import com.itemgraph.config.ItemGraphSettings;
 import com.itemgraph.ingest.InternalObservationService;
 import com.itemgraph.recording.RecordingRules;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.suggestion.Suggestion;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.gametest.framework.GameTest;
@@ -49,6 +50,13 @@ public final class ConfigCommandGameTests {
             helper.assertTrue(run(helper, console, "ig config") == 1, "the list failed: " + answers);
             helper.assertTrue(!answers.toString().contains("password"), "the list names a login: " + answers);
 
+            for (String root : List.of("ig", "itemgraph")) {
+                helper.assertTrue(suggestions(helper, console, root + " config add exclude.items #minecraft:pl")
+                        .contains("#minecraft:planks"), "/" + root + " offers no tags");
+                helper.assertTrue(suggestions(helper, console, root + " config set record.chat ").contains("false"),
+                        "/" + root + " offers no values");
+            }
+
             run(helper, console, "ig config add exclude.items #minecraft:decorated_pot_sherds");
             run(helper, console, "ig config set record.chat false");
             RecordingRules rules = InternalObservationService.getInstance().recordingRules();
@@ -77,6 +85,12 @@ public final class ConfigCommandGameTests {
 
     private static Object saved(String key) throws IOException {
         return ItemGraphSettings.store().read(ItemGraphSettings.get(key));
+    }
+
+    private static List<String> suggestions(GameTestHelper helper, CommandSourceStack source, String typed) {
+        var dispatcher = helper.getLevel().getServer().getCommands().getDispatcher();
+        return dispatcher.getCompletionSuggestions(dispatcher.parse(typed, source)).join().getList().stream()
+                .map(Suggestion::getText).toList();
     }
 
     private static int run(GameTestHelper helper, CommandSourceStack source, String command) {
