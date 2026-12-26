@@ -85,5 +85,5 @@ description. Do not hide important assumptions in chat or review comments.
 
 Contributors propose release-ready changes through pull requests. Only
 maintainers update gradle.properties, create matching vX.Y.Z tags, and
-trigger the publishing workflow. Never request or submit Modrinth,
-CurseForge, or GitHub release tokens in an issue or pull request.
+trigger the publishing workflow. Never request or submit
+CurseForge or GitHub release tokens in an issue or pull request.
