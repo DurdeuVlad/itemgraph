@@ -45,7 +45,8 @@ public final class ItemContents {
     private static void addStacks(List<ItemStack> stacks, Tag items) {
         if (!(items instanceof ListTag list)) return;
         for (Tag entry : list) {
-            if (entry instanceof CompoundTag stack) stacks.add(ItemStack.of(stack));
+            // A copy, because the game writes a missing Damage value into the tag it loads a tool from.
+            if (entry instanceof CompoundTag stack) stacks.add(ItemStack.of(stack.copy()));
         }
     }
 

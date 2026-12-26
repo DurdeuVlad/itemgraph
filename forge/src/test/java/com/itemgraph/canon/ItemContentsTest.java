@@ -23,6 +23,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ItemContentsTest {
@@ -148,6 +149,19 @@ class ItemContentsTest {
         CanonicalItem bundle = ItemCanonicalizer.canonicalizeStack(bundle(sword));
         component = ItemContents.COMPONENT_IDS.get(1);
         assertEquals(bundle.contents(), ItemContents.fromStored(component, bundle.searchableComponents().get(component)));
+    }
+
+    @Test
+    void lookingInsideDoesNotChangeTheItem() {
+        ItemStack sword = named(Items.DIAMOND_SWORD, "Old Reliable");
+        sword.removeTagKey("Damage");
+        ItemStack box = box(sword);
+        box.getTagElement("BlockEntityTag").getList("Items", 10).getCompound(0).getCompound("tag").remove("Damage");
+        CompoundTag before = box.getTag().copy();
+        ItemCanonicalizer.canonicalComponents(box);
+        assertEquals(before, box.getTag());
+        assertSame(ItemCanonicalizer.canonicalizeStack(box), ItemCanonicalizer.canonicalizeStack(box.copy()),
+                "an unchanged box must come from the cache");
     }
 
     @Test
