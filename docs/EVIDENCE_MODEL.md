@@ -415,6 +415,16 @@ patch decodes but one or more values cannot be canonically serialized, its SHA-2
 to the partial fingerprint as a conservative discriminator; equal known fields cannot make
 two different raw patches appear to be the same fingerprint.
 
+### Items inside an item
+
+A filled shulker box is one item with its own fingerprint, and the fingerprint covers its contents. A recorded
+movement of the box is therefore also direct evidence for everything inside: the game moved both in the same step.
+ItemGraph shows it with the evidence class of the box's own row, never as a separate observation, and
+names the box. An inferred movement of the box stays inferred for its contents.
+
+Quantity is not counted twice. The movement belongs to the box, and the ledgers only know the box. The amount shown for
+an item inside is the number of boxes moved times the number of items in each.
+
 ## Quantity model
 
 Quantity is part of evidence.

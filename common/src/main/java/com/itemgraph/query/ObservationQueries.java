@@ -56,6 +56,9 @@ final class ObservationQueries {
                        WHEN o.source_type = 'ITEMGRAPH_INTERNAL'
                          AND substr(CAST(o.raw_data AS TEXT), 1, 128) LIKE '%\"capture\":\"merged_transfers\"%'
                            THEN 'merged_transfers'
+                       WHEN o.source_type = 'ITEMGRAPH_INTERNAL'
+                         AND substr(CAST(o.raw_data AS TEXT), 1, 128) LIKE '%\"capture\":\"container_placed_with_contents\"%'
+                           THEN 'container_placed_with_contents'
                        ELSE NULL
                    END AS o_capture_type,
                    o.action_type AS o_action_type,
@@ -177,11 +180,12 @@ final class ObservationQueries {
     /**
      * Loads a bounded, deterministic candidate prefix for each ambiguous group in a result
      * page. The extra row marks truncation; candidates remain evidence references and are
-     * never quantity allocations.
+     * never quantity allocations. Also adds what each moved item carries inside.
      */
     static List<ObservationDetail> withAmbiguousCandidates(Connection conn,
                                                             List<ObservationDetail> observations)
             throws SQLException {
+        observations = ItemContentQueries.observationsWithContents(conn, observations);
         LinkedHashSet<Long> groupIds = new LinkedHashSet<>();
         for (ObservationDetail observation : observations) {
             ObservationDetail.SourceGroup group = observation.sourceGroup();

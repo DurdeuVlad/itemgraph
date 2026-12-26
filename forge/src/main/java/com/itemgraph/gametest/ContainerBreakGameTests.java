@@ -29,6 +29,12 @@ public final class ContainerBreakGameTests {
                 ContainerBreakGameTests::attemptCanceledBreak);
     }
 
+    @GameTest(templateNamespace = "itemgraph", template = "empty", batch = "itemgraph_filled_container",
+            timeoutTicks = 1_000)
+    public static void itemsInACarriedShulkerBoxKeepTheirTrail(GameTestHelper helper) {
+        FilledContainerConformanceFixture.run(helper, GameTestValues.mockServerPlayerInLevel(helper));
+    }
+
     private static void cancelSelectedBreak(BlockEvent.BreakEvent event) {
         BlockPos selected = CANCELED_BREAK_POSITION.get();
         if (selected != null && selected.equals(event.getPos())) event.setCanceled(true);

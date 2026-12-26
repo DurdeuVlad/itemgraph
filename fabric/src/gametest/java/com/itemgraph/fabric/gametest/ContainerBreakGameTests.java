@@ -2,6 +2,7 @@ package com.itemgraph.fabric.gametest;
 
 import com.itemgraph.gametest.GameTestValues;
 import com.itemgraph.gametest.ContainerBreakConformanceFixture;
+import com.itemgraph.gametest.FilledContainerConformanceFixture;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.core.BlockPos;
@@ -26,6 +27,11 @@ public final class ContainerBreakGameTests implements FabricGameTest {
         ServerPlayer player = GameTestValues.mockServerPlayerInLevel(helper);
         ContainerBreakConformanceFixture.run(helper, player, "fabric",
                 ContainerBreakGameTests::attemptCanceledBreak);
+    }
+
+    @GameTest(template = "itemgraph:empty", batch = "itemgraph_filled_container", timeoutTicks = 1_000)
+    public void itemsInACarriedShulkerBoxKeepTheirTrail(GameTestHelper helper) {
+        FilledContainerConformanceFixture.run(helper, GameTestValues.mockServerPlayerInLevel(helper));
     }
 
     private static boolean attemptCanceledBreak(ServerPlayer player, BlockPos position) {

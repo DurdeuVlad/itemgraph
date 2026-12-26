@@ -57,6 +57,9 @@ public class IngestionService {
     private volatile long skippedSourceRows;
 
     private volatile IngestionResult lastResult = null;
+    private static final int CONTENTS_BATCH = 100;
+    /** Highest fingerprint whose contents were filled in since the start; -1 when done. */
+    private volatile long contentsFilledInUpTo;
     private volatile GriefLoggerHistoricalImporter.ImportReport lastHistoricalImport = null;
     private volatile long lastRunTimestamp = 0;
 
@@ -161,6 +164,7 @@ public class IngestionService {
             historicalImportWaiting = false;
             skippedSourceRows = 0;
             coverage.reset();
+            contentsFilledInUpTo = 0;
             running.set(true);
             try {
                 cleanup.loadHistory();
@@ -230,7 +234,34 @@ public class IngestionService {
             }
         }
         runCorrelationSafely();
+        fillInItemContentsSafely();
         runScheduledCleanupSafely();
+    }
+
+    /** Once per start: boxes and bundles recorded before contents were remembered become searchable by them. */
+    private void fillInItemContentsSafely() {
+        if (contentsFilledInUpTo < 0 || !dbManager.isInitialized()) return;
+        try {
+            while (contentsFilledInUpTo >= 0 && running.get()) {
+                Connection conn = dbManager.getConnection();
+                synchronized (conn) {
+                    boolean autoCommit = conn.getAutoCommit();
+                    conn.setAutoCommit(false);
+                    try {
+                        contentsFilledInUpTo = com.itemgraph.canon.FingerprintContents.backfill(
+                                conn, contentsFilledInUpTo, CONTENTS_BATCH);
+                        conn.commit();
+                    } catch (SQLException | RuntimeException failure) {
+                        conn.rollback();
+                        throw failure;
+                    } finally {
+                        conn.setAutoCommit(autoCommit);
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            LOGGER.error("ItemGraph could not read the contents of earlier recorded boxes; it is retried on the next cycle", t);
+        }
     }
 
     private void openCoverageSafely() {

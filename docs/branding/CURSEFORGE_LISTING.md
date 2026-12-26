@@ -84,6 +84,7 @@ Hover a line for the exact time and item, or click it for the evidence behind it
 ## What it records
 
 - Chests, barrels, shulker boxes, ender chests, chest minecarts, chest boats, and storage screens of other mods
+- Items inside shulker boxes and bundles: the trail goes on when someone breaks a full box and carries it off
 - Drops, pickups, and deaths, and what hoppers, droppers, and dispensers move
 - Broken and placed blocks, explosions, pistons, fire, Endermen, and falling blocks
 - Crafting, smelting, anvils, trades, enchanting, brewing, and smithing
@@ -106,7 +107,7 @@ Every line that was not seen directly says so: `inferred`, `ambiguous`, or `part
 Everything works without setup. If you want it different, no code is needed:
 
 - `/ig config` shows and changes the settings in game, with tab completion and an explanation for each.
-- Turn off what you do not need: chat, commands, joins, blocks, entities, world changes, automation, or crafting.
+- Turn off what you do not need: chat, commands, joins, blocks, entities, world changes, automation, crafting, or what is inside carried boxes.
 - Leave out items, blocks, entities, commands, players, or whole worlds: `/ig config add exclude.items #minecraft:planks`.
 - Reword any message or add your own language in `config/itemgraph/lang/`.
 - Modpacks can ship all of it as config files. `/ig config history` tells staff what was left out and since when.

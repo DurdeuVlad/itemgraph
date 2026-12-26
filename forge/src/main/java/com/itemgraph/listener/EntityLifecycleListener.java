@@ -1,5 +1,6 @@
 package com.itemgraph.listener;
 
+import com.itemgraph.audit.ContainerBreakCapture;
 import com.itemgraph.audit.EntityLifecycleCapture;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
@@ -56,6 +57,7 @@ public class EntityLifecycleListener {
         String entityUuid = entity.getUUID().toString();
         if (entity instanceof ItemEntity itemEntity) {
             ItemStack stack = itemEntity.getItem();
+            ContainerBreakCapture.itemAppeared(itemEntity);
             EntityLifecycleCapture.submit("ITEM_ENTITY_SPAWN", dimension,
                     entity.getX(), entity.getY(), entity.getZ(),
                     stack.isEmpty() ? null : BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(),

@@ -45,6 +45,16 @@ settings, own texts, and rules after a restart; tab completion; and refused valu
 On Forge, 150 random `/ig config set` commands ran while six busy loops kept the processor full. All settings were read back after
 every change and compared with the files at the end: none fell back to its default.
 
+## Items inside shulker boxes and bundles (1.2.0)
+
+`FilledContainerConformanceFixture` runs on both loaders: a player breaks a shulker box with a named stack and a filled
+bundle, picks it up, and places it elsewhere. The trail of each item inside must have every step once, a lookup by the
+item's name must find the pickup of the box, and no break may end in an unresolved drop. A box placed in creative mode must
+not take items from the player.
+
+`ItemContentsTest` covers what counts as inside, limits, storage, filling in older records, and the setting.
+`ItemContentQueriesTest` covers amounts, order, page limits, and filters.
+
 ## Objective
 
 ItemGraph must be reliable enough for moderation disputes.
@@ -1658,7 +1668,7 @@ with all 27 slots occupied (including component variants), and one half of a
 double chest with different contents in each half. It also cancels a real break
 through each loader's cancellation hook. Read-only database assertions require
 one completed parent per successful break, one unresolved drop-link row only for
-each nonempty snapshot, one
+each nonempty chest snapshot (a shulker box has its own test above), one
 `REMOVE_ITEM` row per non-empty slot, exact slot/count/fingerprint provenance,
 the broken container as source, `UNKNOWN` as destination, and a stable
 `break_event_id` link to the matching standard `BREAK_BLOCK` row. The double-
@@ -1693,7 +1703,8 @@ entities: the available 1.21.1 callbacks do not establish per-stack identity.
 For a nonempty snapshot the parent row records `drop_link_status=UNRESOLVED`, and a
 linked unresolved audit row records the stable reason code. An empty snapshot has no
 item-drop relation and records neither field nor unresolved drop-link row.
-Fabric obtains the successful-result boundary from `PlayerBlockBreakEvents.AFTER`;
+Fabric obtains the successful-result boundary from `PlayerBlockBreakEvents.AFTER` and
+completes the record when `destroyBlock` returns;
 NeoForge uses the narrow `ServerPlayerGameMode.destroyBlock` wrapper because its
 `BlockEvent.BreakEvent` runs before mutation. The complete M8 loader and GameTest
 batch passed on 2026-10-05; see the milestone batch above. No GriefLogger jar or

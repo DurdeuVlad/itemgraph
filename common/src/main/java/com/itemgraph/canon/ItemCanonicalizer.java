@@ -510,7 +510,7 @@ public class ItemCanonicalizer {
         String componentSummary = summaryParts.isEmpty() ? null : String.join("; ", summaryParts);
 
         return new CanonicalItem(itemId, fingerprintHash, customName, rarity, componentSummary,
-                searchableComponents, componentIndexComplete ? "COMPLETE" : "PARTIAL");
+                searchableComponents, componentIndexComplete ? "COMPLETE" : "PARTIAL", ItemContents.of(tag));
     }
 
     /** Entries the fingerprint already names in readable form, before the generic component list. */

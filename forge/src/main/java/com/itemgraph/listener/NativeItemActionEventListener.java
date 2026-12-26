@@ -58,7 +58,9 @@ public final class NativeItemActionEventListener {
         if (player == null || player.level().isClientSide()) {
             return;
         }
-        if (original != null && !original.isEmpty()) {
+        // Forge also sends this event for the last block of a stack that is placed and the last food eaten.
+        // Those have their own records; only a worn-out tool or armor piece breaks.
+        if (original != null && !original.isEmpty() && original.isDamageableItem()) {
             submitUnknown(player, "BREAK_ITEM", original.copy(), 1);
         }
     }

@@ -12,9 +12,20 @@ package com.itemgraph.query;
  * @param itemId          registry id, e.g. {@code minecraft:netherite_chestplate}
  * @param customName      custom name if the item carried one, else null
  * @param fingerprintHash deterministic canonical-metadata hash
+ * @param contents        short text of what the item carries inside, or null when nothing is known to be inside
  */
 public record FingerprintRef(long id, String itemId, String customName, String fingerprintHash,
-                             boolean componentDecodeFailed, boolean componentIndexUnresolved) {
+                             boolean componentDecodeFailed, boolean componentIndexUnresolved, String contents) {
+
+    public FingerprintRef(long id, String itemId, String customName, String fingerprintHash,
+                          boolean componentDecodeFailed, boolean componentIndexUnresolved) {
+        this(id, itemId, customName, fingerprintHash, componentDecodeFailed, componentIndexUnresolved, null);
+    }
+
+    public FingerprintRef withContents(String contents) {
+        return new FingerprintRef(id, itemId, customName, fingerprintHash, componentDecodeFailed,
+                componentIndexUnresolved, contents);
+    }
 
     public FingerprintRef(long id, String itemId, String customName, String fingerprintHash) {
         this(id, itemId, customName, fingerprintHash, false, false);
@@ -34,14 +45,17 @@ public record FingerprintRef(long id, String itemId, String customName, String f
         return itemId != null;
     }
 
-    /** Short form used inline: {@code 'Old Reliable' (minecraft:netherite_chestplate)}. */
+    /**
+     * Short form used inline: {@code 'Old Reliable' (minecraft:netherite_chestplate)}, or
+     * {@code minecraft:shulker_box holding 64x diamond}.
+     */
     public String describe() {
         if (!resolved()) {
             return "fingerprint#" + id + " (no such row in ig_item_fingerprints)";
         }
-        return (customName != null && !customName.isBlank())
+        return ((customName != null && !customName.isBlank())
                 ? ("'" + customName + "' (" + itemId + ")")
-                : itemId;
+                : itemId) + (contents == null ? "" : " holding " + contents);
     }
 
     /** Detail form, adding the fingerprint id and hash for cross-referencing. */

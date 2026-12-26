@@ -30,7 +30,7 @@ import java.util.Set;
  */
 public final class RecordingRules {
     public static final List<String> KINDS = List.of("chat", "commands", "sessions", "blocks", "entities",
-            "world_changes", "automation", "crafting");
+            "world_changes", "automation", "crafting", "item_contents");
     public static final List<String> LISTS = List.of("items", "blocks", "entities", "commands", "players", "worlds");
     public static final RecordingRules EVERYTHING = new RecordingRules(Set.of(), Map.of(), Map.of());
 
@@ -168,6 +168,11 @@ public final class RecordingRules {
     /** For crafted items that GriefLogger reports. */
     public boolean keepsCrafting() {
         return !kindsOff.contains("crafting");
+    }
+
+    /** Whether a filled shulker box or bundle is also found by what is inside it. */
+    public boolean keepsItemContents() {
+        return !kindsOff.contains("item_contents");
     }
 
     private boolean outside(String world) {
