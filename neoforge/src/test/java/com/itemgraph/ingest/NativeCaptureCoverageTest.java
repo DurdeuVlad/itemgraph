@@ -195,6 +195,27 @@ class NativeCaptureCoverageTest {
         assertEquals(1, lookup().size());
     }
 
+    @Test
+    void griefLoggerDoesNotBringBackWhatTheSettingsLeaveOut() throws Exception {
+        captureStart = 0;
+        inSource("CREATE TABLE commands (time integer, user integer, level integer, x integer, y integer, z integer, command text)",
+                "INSERT INTO commands VALUES (1000, 1, 1, 0, 0, 0, '/login secret'), (2000, 1, 1, 0, 0, 0, '/home')",
+                "INSERT INTO blocks VALUES (3000, 1, 1, 0, 0, 0, 2, 0)");
+        logged("containers", 4_000, 1, 1, ADD);
+        logged("containers", 5_000, 2, 2, ADD);
+        InternalObservationService.getInstance().configureRecording(com.itemgraph.recording.RecordingRules.of(java.util.Map.of(
+                "record.blocks", false, "exclude.commands", List.of("login"), "exclude.players", List.of("Alice2", "bob"))));
+        try {
+            assertEquals(1, ingest(service()));
+            assertEquals(List.of("ADD_ITEM 1"), griefLoggerCopies());
+            importer().importAll();
+            assertEquals(List.of("2000", "4000"), strings("SELECT timestamp_ms FROM ig_grieflogger_lookup ORDER BY 1"));
+            assertFalse(importer().hasNewHistory());
+        } finally {
+            InternalObservationService.getInstance().configureRecording(com.itemgraph.recording.RecordingRules.EVERYTHING);
+        }
+    }
+
     private List<?> lookup() throws SQLException {
         try (Connection connection = database.openReadOnlyConnection()) {
             var filters = new com.itemgraph.query.AuditLookupFilters(List.of(), List.of(), List.of(), List.of(), 20.0,

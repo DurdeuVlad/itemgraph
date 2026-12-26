@@ -69,7 +69,7 @@ class ItemGraphConfigTest {
         assertEquals(20, ItemGraphConfig.QUEUE_FREQUENCY_TICKS.getDefault());
         assertEquals(100, ItemGraphConfig.MAX_BATCH_SIZE.getDefault());
         assertEquals(Boolean.TRUE, ItemGraphConfig.CAPTURE_ENABLED.getDefault());
-        assertEquals(300, ItemGraphConfig.DEFAULT_GROUND_BRIDGE_MAX_SECONDS);
+        assertEquals(300, ItemGraphSettings.DEFAULT_GROUND_BRIDGE_MAX_SECONDS);
     }
 
     @Test
@@ -259,7 +259,10 @@ class ItemGraphConfigTest {
         assertEquals(100, config.getInt(List.of("ingestion", "max_batch_size")));
         assertEquals(Boolean.TRUE, config.get(List.of("capture", "enabled")));
 
+        // A client reads the settings of the server it joins, which can use a language of its own.
         config.set(List.of("general", "language"), "fr_fr");
+        assertTrue(ItemGraphConfig.SPEC.isCorrect(config));
+        config.set(List.of("general", "language"), "no language");
         IllegalArgumentException languageError = assertThrows(IllegalArgumentException.class,
                 () -> ItemGraphConfig.SPEC.correct(config));
         assertTrue(languageError.getMessage().contains("general.language"));
