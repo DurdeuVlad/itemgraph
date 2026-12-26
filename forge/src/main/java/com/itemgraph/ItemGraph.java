@@ -1,9 +1,11 @@
 package com.itemgraph;
 
+import com.electronwill.nightconfig.core.file.CommentedFileConfig;
 import com.itemgraph.command.ItemGraphCommands;
 import com.itemgraph.config.ItemGraphConfig;
 import com.itemgraph.config.ItemGraphSettings;
 import com.itemgraph.config.Setting;
+import com.itemgraph.config.SafeConfigSpec;
 import com.itemgraph.canon.ItemCanonicalizer;
 import com.itemgraph.command.ItemGraphCommands;
 import com.itemgraph.core.port.RuntimeInformationPort;
@@ -37,14 +39,13 @@ public class ItemGraph {
         ModContainer modContainer = ModLoadingContext.get().getActiveContainer();
         com.itemgraph.i18n.ItemGraphLanguage.setOverrideDirectory(
                 net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get().resolve("itemgraph").resolve("lang"));
-        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ItemGraphConfig.SPEC);
-        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, ItemGraphConfig.CONNECTION_SPEC,
+        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ItemGraphConfig.SAFE_SPEC);
+        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, ItemGraphConfig.SAFE_CONNECTION_SPEC,
                 ItemGraphConfig.CONNECTION_FILE);
-        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, ItemGraphConfig.RECORDING_SPEC,
+        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, ItemGraphConfig.SAFE_RECORDING_SPEC,
                 Setting.Store.RECORDING.fileName());
         IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
-        modEventBus.addListener((ModConfigEvent.Loading event) -> onServerConfigRead(event));
-        modEventBus.addListener((ModConfigEvent.Reloading event) -> onServerConfigRead(event));
+        modEventBus.addListener((ModConfigEvent.Reloading event) -> onConfigChanged(event));
         RuntimeInformationPort runtimeInformation = new RuntimeInformationPort() {
             @Override
             public String modVersion() {
@@ -86,13 +87,13 @@ public class ItemGraph {
     }
 
     /**
-     * Runs before players can join and again whenever the file changes. A client also reads the server config that
-     * a remote server sent; it has no current server then, and another server's login must not be stored here.
+     * Uses the settings of a file that changed while the game runs. A client also gets this event with the
+     * settings of a remote server, which have no file and are already in use.
      */
-    private static void onServerConfigRead(ModConfigEvent event) {
-        if (event.getConfig().getSpec() == ItemGraphConfig.SPEC
-                && net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer() != null) {
-            ItemGraphConfig.moveConnectionOutOfServerConfig();
+    private static void onConfigChanged(ModConfigEvent.Reloading event) {
+        if (event.getConfig().getSpec() instanceof SafeConfigSpec spec
+                && event.getConfig().getConfigData() instanceof CommentedFileConfig file) {
+            spec.acceptChange(file);
         }
     }
 

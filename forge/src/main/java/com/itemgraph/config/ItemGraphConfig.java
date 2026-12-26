@@ -1,6 +1,7 @@
 package com.itemgraph.config;
 
 import com.electronwill.nightconfig.core.CommentedConfig;
+import com.electronwill.nightconfig.core.file.FileConfig;
 import com.itemgraph.db.DatabaseManager;
 import com.itemgraph.db.DatabaseSettings;
 import com.itemgraph.i18n.ItemGraphLanguage;
@@ -68,10 +69,7 @@ public class ItemGraphConfig {
 
         @Override
         public void write(Setting setting, Object newValue) {
-            CommentedConfig file = loadedConfig(setting.store().fileName());
-            setQuietly(file, value(setting.key()), newValue);
-            spec(setting).afterReload();
-            writeAtomically(file);
+            spec(setting).save(loadedFile(setting.store().fileName()), value(setting.key()).getPath(), newValue);
         }
 
         @Override
@@ -80,12 +78,16 @@ public class ItemGraphConfig {
         }
     };
 
-    private static ForgeConfigSpec spec(Setting setting) {
+    private static SafeConfigSpec spec(Setting setting) {
         return switch (setting.store()) {
-            case SERVER -> SPEC;
-            case DATABASE -> CONNECTION_SPEC;
-            case RECORDING -> RECORDING_SPEC;
+            case SERVER -> SAFE_SPEC;
+            case DATABASE -> SAFE_CONNECTION_SPEC;
+            case RECORDING -> SAFE_RECORDING_SPEC;
         };
+    }
+
+    private static FileConfig loadedFile(String name) {
+        return (FileConfig) net.minecraftforge.fml.config.ConfigTracker.INSTANCE.fileMap().get(name).getConfigData();
     }
 
     @SuppressWarnings("unchecked") // the type follows from the default of the setting
@@ -171,20 +173,30 @@ public class ItemGraphConfig {
                 && (Integer.valueOf(0).equals(value) || isIntegerInRange(value, key, minimum, maximum)), Integer.class));
     }
 
+    /** {@link #SPEC} as Forge loads it. */
+    public static final SafeConfigSpec SAFE_SPEC =
+            new SafeConfigSpec(SPEC, ItemGraphConfig::moveConnectionOutOfServerConfig);
+
+    /** {@link #CONNECTION_SPEC} as Forge loads it. */
+    public static final SafeConfigSpec SAFE_CONNECTION_SPEC = new SafeConfigSpec(CONNECTION_SPEC, settings -> { });
+
+    /** {@link #RECORDING_SPEC} as Forge loads it. */
+    public static final SafeConfigSpec SAFE_RECORDING_SPEC = new SafeConfigSpec(RECORDING_SPEC, settings -> { });
+
     /**
      * Moves connection details that an owner entered in the server config, where versions up to 1.0.6 kept them,
      * to {@link #CONNECTION_SPEC} and empties them in the server config. A connection that is already set up in
      * the new file wins. Throws if a file cannot be written, which stops the server instead of leaving the
      * password in a file that players receive.
      *
-     * @return true if the server config held anything
+     * @param server the complete settings of the server config, not yet saved
      */
-    public static synchronized boolean moveConnectionOutOfServerConfig() {
+    private static void moveConnectionOutOfServerConfig(CommentedConfig server) {
         var entered = new java.util.LinkedHashMap<ForgeConfigSpec.ConfigValue<Object>, Object>();
         boolean conflict = false;
         boolean changed = false;
         for (var moved : MOVED_KEYS.entrySet()) {
-            Object old = moved.getValue().get();
+            Object old = server.get(moved.getValue().getPath());
             if (old.equals(moved.getValue().getDefault())) {
                 continue;
             }
@@ -194,21 +206,19 @@ public class ItemGraphConfig {
             conflict |= !old.equals(target.get()) && !target.get().equals(target.getDefault());
         }
         if (entered.isEmpty()) {
-            return false;
+            return;
         }
-        boolean hadPassword = !MOVED_KEYS.get("database_password").get().equals("");
+        boolean hadPassword = !server.get(MOVED_KEYS.get("database_password").getPath()).equals("");
         if (changed && !conflict) {
-            CommentedConfig connection = loadedConfig(CONNECTION_FILE);
-            entered.forEach((target, value) -> setQuietly(connection, target, value));
-            CONNECTION_SPEC.afterReload();
-            writeAtomically(connection);
+            FileConfig file = loadedFile(CONNECTION_FILE);
+            CommentedConfig connection = SafeConfigSpec.read(file.getNioPath());
+            entered.forEach((target, value) -> connection.set(target.getPath(), value));
+            SafeConfigSpec.replaceFile(file, connection);
+            CONNECTION_SPEC.acceptConfig(connection);
         }
-        CommentedConfig server = loadedConfig("itemgraph-server.toml");
         for (var moved : MOVED_KEYS.values()) {
-            setQuietly(server, moved, moved.getDefault());
+            server.set(moved.getPath(), moved.getDefault());
         }
-        SPEC.afterReload();
-        SPEC.save();
 
         if (conflict) {
             LOGGER.warn("Ignored and removed the MySQL/MariaDB connection settings in itemgraph-server.toml: "
@@ -221,34 +231,6 @@ public class ItemGraphConfig {
             LOGGER.warn("itemgraph-server.toml contained a database password. Forge sends that file to every player "
                     + "who joins, so change the password of that database user and enter the new one in config/{}.",
                     CONNECTION_FILE);
-        }
-        return true;
-    }
-
-    private static CommentedConfig loadedConfig(String fileName) {
-        return net.minecraftforge.fml.config.ConfigTracker.INSTANCE.fileMap().get(fileName).getConfigData();
-    }
-
-    /**
-     * ConfigValue.set rewrites the whole file for every single value. Forge's file watcher could read a half
-     * written file meanwhile and reset it to defaults, so the section is changed in memory and saved once.
-     */
-    private static void setQuietly(CommentedConfig file, ForgeConfigSpec.ConfigValue<?> value, Object content) {
-        CommentedConfig section = file.get(value.getPath().subList(0, value.getPath().size() - 1));
-        section.set(value.getPath().get(value.getPath().size() - 1), content);
-    }
-
-    /** Replaces a file in one step, so no reader ever sees an incomplete one. */
-    private static void writeAtomically(CommentedConfig config) {
-        java.nio.file.Path file = ((com.electronwill.nightconfig.core.file.FileConfig) config).getNioPath();
-        java.nio.file.Path complete = file.resolveSibling(file.getFileName() + ".tmp");
-        try {
-            java.nio.file.Files.writeString(complete, com.electronwill.nightconfig.toml.TomlFormat.instance()
-                    .createWriter().writeToString(config));
-            java.nio.file.Files.move(complete, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                    java.nio.file.StandardCopyOption.ATOMIC_MOVE);
-        } catch (java.io.IOException failure) {
-            throw new java.io.UncheckedIOException("Could not write " + file, failure);
         }
     }
 

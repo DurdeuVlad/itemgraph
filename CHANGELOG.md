@@ -30,7 +30,18 @@ Make ItemGraph your own without code. Nothing changes until you change a setting
 
 - Forge has a third config file, `config/itemgraph-recording.toml`, for what is recorded.
 - The Fabric file `config/itemgraph.properties` explains every setting. Your values, comments, and line order stay.
-- On Forge, `/ig config` replaces a file in one step, so a busy server never reads a half-written one.
+
+## [1.0.8+mc1.20.1] - 2026-12-26
+
+### Fixed
+
+- On Forge, a very busy server could put ItemGraph's settings back to their defaults at the first start
+  after an update.
+- On Forge, saving `itemgraph-server.toml` or `itemgraph-database.toml` in a text editor while the server
+  runs no longer puts all settings back to their defaults.
+
+If you use 1.0.6 or older with MySQL or MariaDB, please update straight to this version. The Fabric file
+has no changes.
 
 ## [1.0.7+mc1.20.1] - 2026-12-26
 
