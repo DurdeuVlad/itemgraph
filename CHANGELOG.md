@@ -38,6 +38,18 @@ Make ItemGraph your own without code. Nothing changes until you change a setting
 
 ## [1.0.8+mc1.20.1] - 2026-12-26
 
+### Security
+
+- **If your Forge server stores ItemGraph data in MySQL or MariaDB, update to 1.0.8 and change the password of
+  that database user.** Versions 1.0.2 to 1.0.6 kept the database address, user name and password in
+  `itemgraph-server.toml`, and Forge sends that file to every player who joins, even without ItemGraph
+  installed. Anyone who joined your server could have read them.
+- These settings now live in `config/itemgraph-database.toml`, which never leaves the server. ItemGraph
+  moves yours there at the first start and removes them from the old file, so you only have to change
+  the password: stop the server, change it in the database and in the new file, and start again.
+- Already on 1.0.7? It moved the settings too, but on a very busy server it could, rarely, leave the password in
+  the old file. 1.0.8 moves it at the next start. Change the password if you have not done so yet.
+
 ### Fixed
 
 - On Forge, a very busy server could put ItemGraph's settings back to their defaults at the first start
@@ -45,17 +57,23 @@ Make ItemGraph your own without code. Nothing changes until you change a setting
 - On Forge, saving `itemgraph-server.toml` or `itemgraph-database.toml` in a text editor while the server
   runs no longer puts all settings back to their defaults.
 
-If you use 1.0.6 or older with MySQL or MariaDB, please update straight to this version. The Fabric file
+Servers that use the default SQLite storage have no password to lose. Fabric was never affected; its 1.0.8 file
 has no changes.
 
 ## [1.0.7+mc1.20.1] - 2026-12-26
 
-### Changed
+### Security
 
-- On Forge, the MySQL and MariaDB connection settings have their own file, `config/itemgraph-database.toml`.
-  ItemGraph moves yours there at the first start. If you use MySQL or MariaDB, please update.
+- **If your Forge server stores ItemGraph data in MySQL or MariaDB, update to 1.0.8 and change the password of
+  that database user.** Versions 1.0.2 to 1.0.6 kept the database address, user name and password in
+  `itemgraph-server.toml`, and Forge sends that file to every player who joins, even without ItemGraph
+  installed. Anyone who joined your server could have read them.
+- These settings now live in `config/itemgraph-database.toml`, which never leaves the server. ItemGraph
+  moves yours there at the first start and removes them from the old file, so you only have to change
+  the password: stop the server, change it in the database and in the new file, and start again.
 
-Servers that use the default SQLite storage need to do nothing. The Fabric file has no changes.
+Servers that use the default SQLite storage have no password to lose and need to do nothing. Fabric
+was never affected; its 1.0.7 file has no changes.
 
 ## [1.0.6+mc1.20.1] - 2026-12-25
 

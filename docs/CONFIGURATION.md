@@ -38,14 +38,20 @@ initialization logs also identify the selected backend.
 
 ## MySQL and MariaDB login on Forge
 
-The address and login of a network database have their own file, `config/itemgraph-database.toml`,
-which is created with the default values at the first start. Edit it while the server is stopped. The
-table below marks its keys with "database file".
+Forge sends the text of `itemgraph-server.toml` to every player who joins. The address and login of a
+network database therefore have their own file, `config/itemgraph-database.toml`, which stays on the
+server. It is created with the default values at the first start. Edit it while the server is stopped.
+The table below marks its keys with "database file".
 
 Versions up to 1.0.6 kept the login in `itemgraph-server.toml`. ItemGraph moves it to the new file at
-the next start and empties the old keys. Leave them empty.
+the next start and empties the old keys. **Change the password of that database user**, because players
+who joined before the update received the old one.
 
-Fabric keeps everything in `config/itemgraph.properties`.
+Leave the old keys empty. ItemGraph moves whatever is entered there at the next start at the latest, or
+removes it if `config/itemgraph-database.toml` already has a different connection. Forge may keep a backup of the
+old file with the old password beside it (`itemgraph-server-1.toml.bak`); it is not sent to players.
+
+Fabric keeps everything in `config/itemgraph.properties`, which was never sent to players.
 
 ## Change settings by command
 
