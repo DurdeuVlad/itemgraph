@@ -286,6 +286,26 @@ class ItemGraphConfigTest {
         assertEquals(100_000, config.getInt(List.of("correlation", "ground_bridge_max_seconds")));
     }
 
+    @Test
+    void theServerConfigHoldsNoConnectionDetailsByDefault() {
+        CommentedConfig server = CommentedConfig.inMemory();
+        ItemGraphConfig.SPEC.correct(server);
+        for (String key : List.of("host", "name", "username", "password", "ssl_mode")) {
+            assertEquals("", server.get(List.of("general", "database_" + key)), key);
+        }
+        assertEquals(0, server.getInt(List.of("general", "database_port")));
+        assertEquals(0, server.getInt(List.of("general", "database_connection_timeout_ms")));
+
+        // Every connection key of the new file has an emptied counterpart that catches old settings.
+        CommentedConfig connection = CommentedConfig.inMemory();
+        ItemGraphConfig.CONNECTION_SPEC.correct(connection);
+        CommentedConfig keys = connection.get("general");
+        assertEquals(keys.valueMap().keySet(), ItemGraphConfig.MOVED_KEYS.keySet());
+        server.set(List.of("general", "database_port"), 65_536);
+        assertTrue(assertThrows(IllegalArgumentException.class, () -> ItemGraphConfig.SPEC.correct(server))
+                .getMessage().contains("general.database_port"));
+    }
+
     private static void assertRejectedValue(ForgeConfigSpec.ConfigValue<?> configValue, Object value, String key) {
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
                 () -> specOf(configValue).test(value), key + " must reject " + value);
@@ -299,6 +319,7 @@ class ItemGraphConfigTest {
 
     /** Forge 1.20.1 keeps the value specs on the config spec, not on the values. */
     private static ForgeConfigSpec.ValueSpec specOf(ForgeConfigSpec.ConfigValue<?> configValue) {
-        return ItemGraphConfig.SPEC.get(configValue.getPath());
+        ForgeConfigSpec.ValueSpec spec = ItemGraphConfig.CONNECTION_SPEC.get(configValue.getPath());
+        return spec != null ? spec : ItemGraphConfig.SPEC.get(configValue.getPath());
     }
 }

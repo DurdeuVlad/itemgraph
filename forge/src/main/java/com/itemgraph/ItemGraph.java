@@ -8,10 +8,13 @@ import com.itemgraph.core.port.RuntimeInformationPort;
 import com.itemgraph.correlation.CorrelationEngine;
 import com.itemgraph.db.DatabaseManager;
 import com.mojang.logging.LogUtils;
+import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.ModContainer;
 import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.fml.event.config.ModConfigEvent;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.server.ServerAboutToStartEvent;
@@ -31,6 +34,11 @@ public class ItemGraph {
         LOGGER.info("ItemGraph initializing...");
         ModContainer modContainer = ModLoadingContext.get().getActiveContainer();
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ItemGraphConfig.SPEC);
+        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, ItemGraphConfig.CONNECTION_SPEC,
+                ItemGraphConfig.CONNECTION_FILE);
+        IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
+        modEventBus.addListener((ModConfigEvent.Loading event) -> onServerConfigRead(event));
+        modEventBus.addListener((ModConfigEvent.Reloading event) -> onServerConfigRead(event));
         RuntimeInformationPort runtimeInformation = new RuntimeInformationPort() {
             @Override
             public String modVersion() {
@@ -68,6 +76,17 @@ public class ItemGraph {
         // ContainerInteractionTracker watches so player-driven transfers are observed
         // as interval-bounded session net deltas (GUI clicks never traverse IItemHandler).
         MinecraftForge.EVENT_BUS.register(new com.itemgraph.listener.ContainerSessionListener());
+    }
+
+    /**
+     * Runs before players can join and again whenever the file changes. A client also reads the server config that
+     * a remote server sent; it has no current server then, and another server's login must not be stored here.
+     */
+    private static void onServerConfigRead(ModConfigEvent event) {
+        if (event.getConfig().getSpec() == ItemGraphConfig.SPEC
+                && net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer() != null) {
+            ItemGraphConfig.moveConnectionOutOfServerConfig();
+        }
     }
 
     private void onRegisterCommands(RegisterCommandsEvent event) {
