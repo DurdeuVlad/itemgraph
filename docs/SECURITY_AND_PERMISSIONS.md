@@ -49,6 +49,7 @@ Thus a lookup-only moderator must receive both `itemgraph.command` and
 | `/ig explain ...` | `itemgraph.command` + `itemgraph.explain` + `itemgraph.audit` | Command execution and asynchronous result delivery |
 | `/ig audit` | `itemgraph.command` + `itemgraph.audit` | Command execution and asynchronous result delivery |
 | `/ig gui ...`, container flow menus | `itemgraph.command` + `itemgraph.gui` + `itemgraph.audit` | Command execution, async page/detail delivery, menu validity, and every menu click/navigation action |
+| `/ig config ...` | `itemgraph.command` + `itemgraph.config` (level 4 when unset); `retention.raw_evidence` can be changed from the server console only | Command execution; `history` also at async result delivery |
 | `/ig ingest now` | `itemgraph.command` + `itemgraph.ingest` | Command execution |
 | `/ig ingest history` | `itemgraph.command` + `itemgraph.ingest` + `itemgraph.import` | Command execution |
 
@@ -102,6 +103,15 @@ There is no required LuckPerms or other permission-manager dependency. Keep defa
 access at level 2 when the provider is absent. Do not assign permissions by wildcard
 unless the installed provider's documented policy explicitly expands that wildcard.
 See `/ig help permissions` and the [copyable role recipes in the admin quick start](ADMIN_QUICK_START.md#2-grant-a-moderator-the-exact-permissions-they-need).
+
+### What `/ig config` protects
+
+- Database logins and paths are never shown, suggested, or accepted by the command.
+- `exclude.*` can name players and private worlds, so on NeoForge those lists have their own file,
+  `itemgraph-recording.toml`, and `/ig status` shows how many players are left out, never who.
+- Someone with `itemgraph.config` can stop ItemGraph from recording. Every change to what is recorded is stored in
+  `ig_recording_changes` with its time and its author, `/ig config history` shows it, and staff item commands stay recorded
+  whatever the settings say. Give the node only to people you trust with the server's files.
 
 ## Player-facing mode
 
@@ -194,8 +204,9 @@ Item metadata predicates (`item`, `fingerprint`, `name`, `damage`, `trim`,
 filtered traces, the filtered flow browser, and exports. Incident bundles require
 `itemgraph.export` plus `itemgraph.audit`; unredacted bundles also require
 `itemgraph.export.full`. `/ig purge` requires `itemgraph.purge`; in game it cannot delete records
-newer than 30 days, so a stolen operator account cannot wipe fresh evidence.
-`itemgraph.metadata`, `itemgraph.export.full`, and `itemgraph.purge` fall back to
+newer than `retention.purge_minimum_days` (30 by default, changeable only in the config file), so a stolen
+operator account cannot wipe fresh evidence.
+`itemgraph.metadata`, `itemgraph.export.full`, `itemgraph.purge`, and `itemgraph.config` fall back to
 vanilla permission level 4 when a provider leaves them unset; every other node falls back
 to level 2. All of them are rechecked on the server thread before results, progress, or a
 finished export are delivered. Component query values are bounded canonical JSON; queries

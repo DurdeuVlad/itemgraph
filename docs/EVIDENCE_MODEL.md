@@ -114,6 +114,13 @@ normalized lookup projection remain stored. `/ig inspect` shows active history a
 the link; `/ig lookup` can still return the original row with `superseded_by=audit#…`
 and the reason code. This is a deterministic lifecycle fact, not an inferred transfer.
 
+#### Evidence that was left out on purpose
+
+A server owner can choose not to record some events ([settings](CONFIGURATION.md#choose-what-is-recorded)). ItemGraph then
+makes the gap visible instead of hiding it: `ig_recording_changes` stores every change of those rules with its time and author, and
+`/ig status` and empty results mention it. A missing event is never evidence that nothing happened, and a rule never
+changes the confidence of an inference.
+
 ### 2. Inferred
 
 A relationship constructed from two or more observations.

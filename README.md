@@ -117,7 +117,8 @@ the [configuration reference](docs/CONFIGURATION.md); the essentials:
 | MySQL/MariaDB instead of SQLite | `database_backend=mysql_mariadb` plus `database_host`, `database_port`, `database_name`, `database_username`, `database_password`, `database_ssl_mode`, `database_connection_timeout_ms` |
 | TLS to MySQL/MariaDB | `database_ssl_mode=verify-full` for production (use `verify-ca` with an explicitly trusted CA); `verify-full`/`verify-ca` are required for MySQL `caching_sha2_password`. `disable` is intended for a server authentication method that does not require RSA key retrieval, keeps database traffic plaintext, and warns when used with a non-loopback host |
 | Optional non-unique lookup indexes | Enabled by default. Set NeoForge `storage.use_indexes=false` or Fabric `use_indexes=false` and restart to drop them; set `true` and restart to recreate. Required unique indexes stay for deduplication; MySQL/MariaDB also retain an index when it alone supports a foreign key |
-| Query page size | Output defaults to ten rows; `[limit]` asks for more, up to `query.max_page_size`/`max_page_size` (range 1–100) |
+| Record less | `record.*` switches and `exclude.*` lists, see [Customize](#customize-without-code) |
+| Query page size | Output defaults to ten rows (`query.default_rows`); `[limit]` asks for more, up to `query.max_page_size`/`max_page_size` (range 1–100) |
 
 NeoForge's database connection keys are under `general` in
 `config/itemgraph-database.toml`; the index setting is
@@ -127,6 +128,29 @@ delete old records when you ask for it. Legacy V3–V5 topology
 resets preserve old observation rows and their raw payloads in
 `ig_legacy_observation_evidence`; those superseded rows remain available for
 forensic review and are excluded from current graph queries.
+
+## Customize without code
+
+The defaults record everything that ItemGraph supports. Server owners and modpack makers can change that in the
+config files, or in game with `/ig config` (level 4 when unset, tab completion included):
+
+```text
+/ig config set record.chat false
+/ig config add exclude.commands login
+/ig config add exclude.items #minecraft:planks
+/ig config set query.default_rows 20
+/ig config reset record.chat
+```
+
+- **What is recorded:** switches for chat, commands, joins, blocks, entities, world changes, automation, and crafting, and
+  lists of items, blocks, entities, commands, players, and worlds to leave out.
+- **How it answers:** rows per answer, the radius of `/ig near`, and the language.
+- **What it says:** reword any text or add a language in `config/itemgraph/lang/`.
+- **How long it keeps records,** and how fresh a record a player may delete.
+
+Every setting with its file, default, and range is in the [configuration reference](docs/CONFIGURATION.md). To see
+what the settings left out and since when, run `/ig config history`. How ItemGraph rates its own certainty is fixed on
+purpose: a confidence of 0.9 means the same on every server.
 
 ## Verify ItemGraph is working
 
@@ -167,6 +191,7 @@ Run `/ig help permissions` for the exact access nodes; the full contract is in
 /ig export verify <filename>
 /ig export cancel <jobId>
 /ig purge <days> [confirm]
+/ig config [get|set|reset|add|remove|history]
 /ig ingest now
 /ig ingest history
 /ig event   <observationId>
@@ -196,6 +221,7 @@ What each one is for:
 - `/ig trace item`: accepts numeric fingerprint IDs, item registry names, or custom item names. A full name wins over items that only contain it. Quotes are only needed when the name ends in a number (for example, `/ig gui item "Sword 2"`); use `/ig gui item "id:123"` to force an exact fingerprint ID when a bare numeric query is ambiguous. Shows supported chronological lineage, including anvil transformations. Craft/smelt outputs with unobserved inputs remain unresolved audit events and do not create trace edges.
 - `/ig trace item-filtered` and `/ig gui item-filtered`: narrow an item to an exact variant (custom name, damage, enchantment, lore, trim, or any component) and an exact UTC time range. These filters also work in `/ig lookup`. They need `itemgraph.metadata`, which falls back to level 4 when unset.
 - `/ig export`: saves an incident as a file you can hand to another moderator. Names, coordinates, and raw data are redacted unless you use `/ig export full`. `/ig export verify` detects any later edit. See [incident bundle format and limits](docs/INCIDENT_BUNDLES.md).
+- `/ig config`: shows and changes the settings, and says for each change if it needs a restart. It needs `itemgraph.config`, which falls back to level 4 when unset.
 - `/ig trace player`: shows all movements involving a player across inventories, ground drops/pickups, containers, and armor stands.
 - `/ig trace container`: reconstructs item ingress and egress for a container at coordinates `(x, y, z)`.
 - `/ig event`, `/ig explain`, and `/ig trace`: preserve their stable visible text and provide bounded hover fields for evidence class, safe item identity, canonical fingerprint hash, event kind, UTC time, and recorded endpoints. Recorded spatial endpoints include a player-only, one-use `[Go to ...]` link; it rechecks the originating query permissions when clicked and works only while that dimension is loaded.
@@ -285,9 +311,10 @@ The first useful vertical slice (the MVP contract) should:
 ## Server message language
 
 Server messages can use `en_us`, `nl_nl`, or `zh_tw` through NeoForge
-`general.language` or Fabric `language`. Text is rendered server-side for
+`general.language` or Fabric `language`, or a language and wording
+[of your own](docs/CONFIGURATION.md#your-own-texts). Text is rendered server-side for
 vanilla clients; missing keys fall back to English. Help entry text and
-navigation labels have translated entries; 174 authored source phrases
+navigation labels have translated entries; the other source phrases
 currently use the explicit English fallback inventory, including detailed help
 topics. The exact GriefLogger `1.2.10-1.21.1` locale inventory is unknown;
 supported ItemGraph locales are based on pinned 26.2 source config research
