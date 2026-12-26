@@ -23,6 +23,17 @@ and connection-failure diagnostics omit the host, database name, username,
 password, and raw JDBC exception text. SQL failures retain only the SQL state;
 initialization logs also identify the selected backend.
 
+## MySQL and MariaDB login on Forge
+
+The address and login of a network database have their own file, `config/itemgraph-database.toml`,
+which is created with the default values at the first start. Edit it while the server is stopped. The
+table below marks its keys with "database file"; every other Forge key is in `itemgraph-server.toml`.
+
+Versions up to 1.0.6 kept the login in `itemgraph-server.toml`. ItemGraph moves it to the new file at
+the next start and empties the old keys. Leave them empty.
+
+Fabric keeps everything in `config/itemgraph.properties`.
+
 ## Common storage and capture settings
 
 | ItemGraph setting | Forge TOML path | Fabric properties key | Type / default | Accepted values | Reload |
@@ -30,13 +41,13 @@ initialization logs also identify the selected backend.
 | Server message language | `general.language` | `language` | string / `en_us` | `en_us`, `nl_nl`, `zh_tw` | Restart |
 | SQLite path | `general.database_path` | `database_path` | string / `itemgraph/itemgraph.db` | Non-empty path; relative paths resolve from the game directory. Singleplayer and LAN worlds ignore it and use `<world>/itemgraph/itemgraph.db` | Restart |
 | Storage backend | `general.database_backend` | `database_backend` | string / `sqlite` | `sqlite`, `mysql`, `mariadb`, `mysql_mariadb` | Restart |
-| Network DB host | `general.database_host` | `database_host` | string / `127.0.0.1` | Required and non-blank for MySQL/MariaDB | Restart |
-| Network DB port | `general.database_port` | `database_port` | integer / `3306` | `[1,65535]` | Restart |
-| Network DB name | `general.database_name` | `database_name` | string / `itemgraph` | Required and non-blank for MySQL/MariaDB | Restart |
-| Network DB username | `general.database_username` | `database_username` | string / `itemgraph` | Required and non-blank for MySQL/MariaDB | Restart |
-| Network DB password | `general.database_password` | `database_password` | string / empty | Any string; never shown by `/ig status` | Restart |
-| Network DB TLS mode | `general.database_ssl_mode` | `database_ssl_mode` | string / `disable` | `disable`, `trust`, `verify-ca`, `verify-full` | Restart |
-| Network DB timeout | `general.database_connection_timeout_ms` | `database_connection_timeout_ms` | integer / `5000` | `[250,120000]` milliseconds | Restart |
+| Network DB host | `general.database_host` (database file) | `database_host` | string / `127.0.0.1` | Required and non-blank for MySQL/MariaDB | Restart |
+| Network DB port | `general.database_port` (database file) | `database_port` | integer / `3306` | `[1,65535]` | Restart |
+| Network DB name | `general.database_name` (database file) | `database_name` | string / `itemgraph` | Required and non-blank for MySQL/MariaDB | Restart |
+| Network DB username | `general.database_username` (database file) | `database_username` | string / `itemgraph` | Required and non-blank for MySQL/MariaDB | Restart |
+| Network DB password | `general.database_password` (database file) | `database_password` | string / empty | Any string; never shown by `/ig status` | Restart |
+| Network DB TLS mode | `general.database_ssl_mode` (database file) | `database_ssl_mode` | string / `disable` | `disable`, `trust`, `verify-ca`, `verify-full` | Restart |
+| Network DB timeout | `general.database_connection_timeout_ms` (database file) | `database_connection_timeout_ms` | integer / `5000` | `[250,120000]` milliseconds | Restart |
 | Optional indexes | `storage.use_indexes` | `use_indexes` | boolean / `true` | `true` or `false`; migration-owned unique and required foreign-key indexes remain | Restart |
 | GriefLogger source integration | `general.grieflogger_integration_enabled` | `grieflogger_integration_enabled` | boolean / `false` | `false` keeps native-only operation and does not probe a source database (unless auto-migration below detects the mod); `true` enables read-only migration sync/import | Restart |
 | GriefLogger auto-migration | `general.grieflogger_auto_migrate` | `grieflogger_auto_migrate` | boolean / `true` | When the GriefLogger mod is detected at server start, `true` enables the read-only bridge, finds its database (see the next row), and queues the historical import; `false` leaves coexistence untouched | Restart |

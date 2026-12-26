@@ -15,8 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 PROBES = (
     ("query.max_page_size", "max_page_size", "[query]\nmax_page_size = 101\n",
      "query.max_page_size must be between 1 and 100, got: 101"),
-    ("general.database_port", "database_port", "[general]\ndatabase_port = 0\n",
-     "general.database_port must be between 1 and 65535, got: 0"),
+    ("general.database_port", "database_port", "[general]\ndatabase_port = 65536\n",
+     "general.database_port must be between 1 and 65535, got: 65536"),
     ("general.database_path", "database_path", '[general]\ndatabase_path = ""\n',
      "general.database_path must not be blank"),
     ("general.grieflogger_database_path", "grieflogger_database_path",

@@ -236,7 +236,7 @@ Never use production as the primary test environment.
 
 - `python tools/test_neoforge_invalid_config_startup.py` creates a fresh
   separate temporary NeoForge GameTest directories for
-  `query.max_page_size=101`, `general.database_port=0`, and an empty
+  `query.max_page_size=101`, `general.database_port=65536`, and an empty
   `general.database_path`, `general.grieflogger_database_path`, and an
   unsupported `general.database_backend`.
 - Every probe requires the exact key and rejection reason in the startup exception,

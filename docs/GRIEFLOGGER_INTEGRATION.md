@@ -83,7 +83,8 @@ SQLite copy and required GriefLogger `1.2.10-1.21.1`) were retired after
 both layouts.
 
 ItemGraph-owned storage can use SQLite (the default) or MySQL/MariaDB through the
-same migration and query contract. Forge exposes `general.database_backend`,
+same migration and query contract. Forge exposes `general.database_backend`
+and, in `config/itemgraph-database.toml`,
 `database_host`, `database_port`, `database_name`, `database_username`,
 `database_password`, `database_ssl_mode`, and `database_connection_timeout_ms`, plus
 `storage.use_indexes`. Fabric exposes the storage key as `use_indexes` and the

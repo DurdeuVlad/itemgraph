@@ -16,6 +16,7 @@ what differs. Documents that describe past work, such as [the implementation pla
 | Loaders | Forge 47.1.10 or newer, NeoForge 47.1, or Fabric Loader 0.16.10 or newer with Fabric API 0.92.0 or newer. Forge 47.1.7 and 47.1.8 crash without any mod when a pig spawns, so they are refused. |
 | Java | 17 |
 | Forge settings file | `world/serverconfig/itemgraph-server.toml`. Each world has its own; a copy in `defaultconfigs/` is used for new worlds. |
+| Forge database login | `config/itemgraph-database.toml`, one file for all worlds. Only for MySQL and MariaDB. |
 | Fabric settings file | `config/itemgraph.properties`, as on 1.21.1 |
 | Players without the mod | They can join, and Forge does not mark the server as incompatible in their server list. |
 | GriefLogger 2.0.0 | Database in `config/grieflogger/database.db`, settings in `config/grieflogger/grieflogger-server.yaml` |
