@@ -6,6 +6,12 @@ Versions follow `MAJOR.MINOR.PATCH`. Before 1.0.0, minor versions could change b
 
 ## [Unreleased]
 
+### Changed
+
+- NeoForge: ItemGraph goes by operator level until a joining player is fully in, then sends the commands
+  their permission mod allows. A permission mod that fails when asked too early can no longer stop a
+  join through ItemGraph.
+
 ## [1.0.7] - 2026-12-26
 
 ### Changed
