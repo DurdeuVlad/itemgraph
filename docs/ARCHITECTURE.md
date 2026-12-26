@@ -1085,6 +1085,19 @@ inferred_edge_evidence
 
 Derived graph edges should be rebuildable where practical.
 
+## Settings and recording rules
+
+`com.itemgraph.config.ItemGraphSettings` is the only list of settings. The Forge specs, the Fabric properties file, and
+`/ig config` are all built from it, so a setting cannot exist in one of them alone. Each `Setting` names its file, range,
+description, who may change it, and if a change applies at once. A loader supplies a `SettingsStore` that reads and writes its files.
+`ItemGraphSettings` also keeps the values the server runs with, so an edited file never slips in with an unrelated command.
+
+`com.itemgraph.recording.RecordingRules` is an immutable snapshot of the `record.*` switches and `exclude.*` lists, with tags
+resolved to IDs. `InternalObservationService` checks it before the queue, so a left-out event costs no queue space and no
+database write; its caller is told "accepted" and never retries. The GriefLogger importer and the preview API check the
+same snapshot. `RecordingHistory` stores each change in `ig_recording_changes` (schema V27). Rules are rebuilt after a datapack
+reload, because tags can change.
+
 ## Threading model
 
 ### Main thread

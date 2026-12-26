@@ -135,6 +135,10 @@ final class ItemGraphServiceImpl implements ItemGraphService {
             return completedSubmission(SubmissionStatus.INVALID_INPUT, sourceModId, eventId,
                     invalid.code(), invalid.message());
         }
+        if (isExcludedBySettings(observation)) {
+            return completedSubmission(SubmissionStatus.INVALID_INPUT, sourceModId, eventId,
+                    "EXCLUDED_BY_SERVER", "the server owner excluded this item, player, or world; do not retry");
+        }
         byte[] rawData = rawObservation(source, observation);
         if (rawData.length > ApiValidation.MAX_RAW_OBSERVATION_BYTES) {
             return completedSubmission(SubmissionStatus.INVALID_INPUT, sourceModId, eventId,
@@ -455,6 +459,27 @@ final class ItemGraphServiceImpl implements ItemGraphService {
                             ItemGraphApi.API_VERSION, generation),
                     null, null);
         }
+    }
+
+    /** The exclude lists hold for every source. The record.* switches only cover what ItemGraph captures itself. */
+    private static boolean isExcludedBySettings(DirectObservation observation) {
+        var rules = com.itemgraph.ingest.InternalObservationService.getInstance().recordingRules();
+        if (rules.recordsEverything()) return false;
+        for (EndpointRef endpoint : new EndpointRef[] {observation.origin(), observation.destination()}) {
+            String name = null;
+            String uuid = null;
+            String world = null;
+            if (endpoint instanceof PlayerEndpoint player) {
+                name = player.displayName();
+                uuid = player.playerUuid().toString();
+            } else if (endpoint instanceof WorldEndpoint place) {
+                world = place.level().location().toString();
+            } else if (endpoint instanceof ExternalInventoryEndpoint inventory && inventory.lastKnownLocation() != null) {
+                world = inventory.lastKnownLocation().level().location().toString();
+            }
+            if (!rules.keepsItem(name, uuid, world, observation.item().itemId())) return true;
+        }
+        return false;
     }
 
     private SubmissionResult submissionResult(SourceHandle source, DirectObservation observation,

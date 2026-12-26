@@ -101,6 +101,16 @@ Every line that was not seen directly says so: `inferred`, `ambiguous`, or `part
 - Separate permissions for LuckPerms and other permission mods: `itemgraph.command` for the basics, and nodes such as `itemgraph.gui` for each tool. Operators have access unless an explicit permission-provider denial says otherwise. `/ig help permissions` explains access nodes.
 - Moving from GriefLogger? ItemGraph imports its history and never changes the original.
 
+## Make it your own
+
+Everything works without setup. If you want it different, no code is needed:
+
+- `/ig config` shows and changes the settings in game, with tab completion and an explanation for each.
+- Turn off what you do not need: chat, commands, joins, blocks, entities, world changes, automation, or crafting.
+- Leave out items, blocks, entities, commands, players, or whole worlds: `/ig config add exclude.items #minecraft:planks`.
+- Reword any message or add your own language in `config/itemgraph/lang/`.
+- Modpacks can ship all of it as config files. `/ig config history` tells staff what was left out and since when.
+
 ## Good to know
 
 - Backpacks and other storage without a fixed place in the world are not recorded.

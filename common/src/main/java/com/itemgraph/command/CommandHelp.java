@@ -21,7 +21,7 @@ public final class CommandHelp {
             "goto",
             "lookup", "lookup near", "lookup page", "lookup player", "lookup filters", "lookup provenance",
             "lookup admin", "lookup world", "lookup lifecycle", "lookup transformations", "lookup metadata",
-            "export", "export full", "export verify", "export cancel", "purge",
+            "export", "export full", "export verify", "export cancel", "purge", "config",
             "page",
             "trace", "trace item", "trace item filtered", "trace player", "trace container",
             "gui", "gui item", "gui item filtered", "gui player", "gui container", "inspect");
@@ -125,8 +125,8 @@ public final class CommandHelp {
                 "[ItemGraph] CHEST? /ig trace container; /ig help trace container.",
                 "[ItemGraph] NEARBY? /ig near; /ig lookup near; /ig help lookup; /ig inspect.",
                 "[ItemGraph] WHY LINKED? /ig event <observationId>; /ig explain <edgeId>.",
-                "[ItemGraph] REPORT? /ig export; /ig help export. PAGES: /ig page <page>.",
-                "[ItemGraph] OPS: /ig status; /ig audit; /ig purge; /ig ingest history or now.",
+                "[ItemGraph] REPORT? /ig help export. PAGES: /ig page <page>. CLEANUP: /ig purge.",
+                "[ItemGraph] OPS: /ig status; /ig audit; /ig config; /ig ingest history.",
                 "[ItemGraph] Example: /ig help trace item; /ig help <topic>; /ig help guide."));
         topics.put("permissions", List.of(
                 "[ItemGraph] All commands need itemgraph.command; status/help need only it.",
@@ -146,7 +146,7 @@ public final class CommandHelp {
                 "[ItemGraph] Export: itemgraph.export + itemgraph.audit. Purge: itemgraph.purge.",
                 "[ItemGraph] Level 4 if unset: itemgraph.metadata, itemgraph.export.full.",
                 "[ItemGraph] Explicit false denies; other unset nodes use level 2.",
-                "[ItemGraph] Dotted nodes do not inherit; grant each named permission.",
+                "[ItemGraph] Dotted nodes do not inherit. Settings: itemgraph.config (level 4).",
                 "[ItemGraph] Matrix/provider behavior: docs/SECURITY_AND_PERMISSIONS.md."));
         topics.put("journeys", List.of(
                 "[ItemGraph] Inspect: /ig inspect on; click blocks or containers.",
@@ -223,10 +223,22 @@ public final class CommandHelp {
                 "[ItemGraph] Syntax: /ig purge <days> [confirm]",
                 "[ItemGraph] Shows how many records are older than <days>.",
                 "[ItemGraph] With confirm, deletes them forever, in the background.",
-                "[ItemGraph] In game the minimum is 30 days; the console may use 1.",
+                "[ItemGraph] In game the minimum is 30 days (config retention.purge_minimum_days).",
                 "[ItemGraph] Automatic cleanup: config retention.raw_evidence, off by default.",
                 "[ItemGraph] Perm: itemgraph.command + itemgraph.purge (unset: level 4).",
                 "[ItemGraph] Example: /ig purge 90"));
+        topics.put("config", List.of(
+                "[ItemGraph] Syntax: /ig config lists all settings; changed ones are yellow.",
+                "[ItemGraph] /ig config get <key> explains one setting and names its file.",
+                "[ItemGraph] /ig config set <key> <value>, /ig config reset <key>",
+                "[ItemGraph] Lists: /ig config add <key> <entry>, /ig config remove <key> <entry>",
+                "[ItemGraph] Changes are saved. The answer says if they need a restart.",
+                "[ItemGraph] Record less: record.* switches and exclude.* lists.",
+                "[ItemGraph] What was left out, and since when: /ig config history",
+                "[ItemGraph] Left-out events are gone for good, and trails can end there.",
+                "[ItemGraph] Database logins are never shown; they are only in their file.",
+                "[ItemGraph] Perm: itemgraph.command + itemgraph.config (unset: level 4).",
+                "[ItemGraph] Example: /ig config add exclude.commands login"));
         topics.put("export", List.of(
                 "[ItemGraph] Syntax: /ig export <filename> <filters>",
                 "[ItemGraph] Saves an incident report file you can check for tampering.",

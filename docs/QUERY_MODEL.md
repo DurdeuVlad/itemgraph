@@ -80,9 +80,10 @@ Everything below this heading and above "Not yet implemented" is live.
 /ig lookup page <page> <eventType> [limit] [sinceMinutes]
 /ig lookup action.<value> [user.<value>] [include.<value>] [exclude.<value>] [time.<value>] radius.<value>
 /ig lookup filters <name.value> ... (maximum 12 filters)
-/ig near [blocks]                            # same as /ig lookup filters radius.<blocks>; default 5
+/ig near [blocks]                            # same as /ig lookup filters radius.<blocks>; default query.near_radius (5)
 /ig lookup provenance <sourceSha256> <table> <sourceKey> [limit]
 /ig page <page> [session]
+/ig config [get|set|reset|add|remove|history]  # settings; see CONFIGURATION.md
 ```
 
 `/itemgraph` is the full root; `/ig` is a redirect to the same node, so every form works

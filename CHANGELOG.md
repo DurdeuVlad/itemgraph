@@ -6,6 +6,36 @@ Versions follow `MAJOR.MINOR.PATCH`. Before 1.0.0, minor versions could change b
 
 ## [Unreleased]
 
+## [1.1.0+mc1.20.1] - 2026-12-26
+
+Make ItemGraph your own without code. Nothing changes until you change a setting.
+
+### Added
+
+- `/ig config` shows and changes the settings in game or from the console, with tab completion. It
+  explains each setting, saves the change, and says if it needs a restart. It needs `itemgraph.config`, or operator
+  level 4.
+- Choose what is recorded. Switches turn off chat, commands, joins, blocks, entities, world changes,
+  automation, or crafting. Lists leave out items, blocks, entities, commands, players, or worlds, by ID, `#tag`,
+  or pattern such as `create:*`. If players type a password after `/login` on your server, add
+  `login` to `exclude.commands`.
+- `/ig config history` shows what the settings left out and since when. `/ig status` and empty searches mention
+  it too, so staff never mistake a setting for "nothing happened".
+- Your own texts: reword any ItemGraph message, or add a language, in `config/itemgraph/lang/`.
+- New settings for the rows per answer (`query.default_rows`), the radius of `/ig near` (`query.near_radius`),
+  and the youngest records a player may delete (`retention.purge_minimum_days`).
+- For mod developers: the preview API answers `EXCLUDED_BY_SERVER` when the owner left out the item, player, or world.
+
+### Changed
+
+- Forge has a third config file, `config/itemgraph-recording.toml`, for what is recorded.
+- The Fabric file `config/itemgraph.properties` explains every setting. Your values, comments, and line order stay.
+
+### Fixed
+
+- Forge: a change you made in `itemgraph-server.toml` while the server ran could be undone when the server stopped.
+- Forge: a settings file that is emptied while the server runs gets the settings in use back, not the defaults.
+
 ## [1.0.8+mc1.20.1] - 2026-12-26
 
 ### Security

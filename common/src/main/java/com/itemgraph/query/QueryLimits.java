@@ -13,13 +13,14 @@ package com.itemgraph.query;
  */
 public final class QueryLimits {
 
-    /** Rows returned when the caller does not specify a limit. Fits a chat window. */
+    /** Published default of {@code query.default_rows}. Fits a chat window. */
     public static final int DEFAULT_LIMIT = 10;
 
     /** Absolute ceiling, applied even if the caller explicitly asks for more. */
     public static final int MAX_LIMIT = 100;
 
     private static volatile int configuredMaxLimit = MAX_LIMIT;
+    private static volatile int configuredDefaultLimit = DEFAULT_LIMIT;
 
     /** Maximum page offset accepted by a bounded historical lookup. */
     public static final int MAX_OFFSET = 10_000;
@@ -47,6 +48,18 @@ public final class QueryLimits {
 
     public static int getConfiguredMaxPageSize() {
         return configuredMaxLimit;
+    }
+
+    public static void configureDefaultLimit(int rows) {
+        if (rows < 1 || rows > MAX_LIMIT) {
+            throw new IllegalArgumentException("query.default_rows must be in [1,100]");
+        }
+        configuredDefaultLimit = rows;
+    }
+
+    /** Rows returned when the caller does not specify a limit. */
+    public static int defaultLimit() {
+        return clampLimit(configuredDefaultLimit);
     }
 
     /** Clamps a requested limit into {@code [1, configuredMaxLimit]}. */

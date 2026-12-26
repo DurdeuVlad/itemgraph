@@ -14,6 +14,7 @@ import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SafeConfigSpecTest {
@@ -75,6 +76,59 @@ class SafeConfigSpecTest {
         spec.acceptChange(config);
         assertEquals(25, rows.get());
         assertFalse(spec.isCorrect(config));
+    }
+
+    @Test
+    void aFileThatStaysEmptyGetsTheSettingsInUseBack() throws IOException {
+        for (String empty : List.of("", "# nothing here\n")) {
+            CommentedFileConfig config = load("[general]\nrows = 25\n");
+            spec.save(config, seconds.getPath(), 30);
+            Files.writeString(file, empty);
+            config.load();
+
+            assertTrue(spec.isCorrect(config), "Forge would save the defaults");
+            spec.acceptChange(config);
+
+            assertEquals(25, rows.get());
+            assertTrue(Files.readString(file).contains("rows = 25") && Files.readString(file).contains("seconds = 30"));
+            assertEquals(25, config.getInt("general.rows"));
+        }
+    }
+
+    @Test
+    void anEditThatForgeMissedSurvivesItsLastSave() throws IOException {
+        CommentedFileConfig config = load("[general]\nrows = 25\nseconds = 30\n");
+
+        Files.writeString(file, "[general]\nrows = 40\nseconds = 30\n");
+        spec.acceptMissedChange(config);
+        config.save();
+        assertTrue(Files.readString(file).contains("rows = 40"));
+
+        Files.writeString(file, "[general]\nrows = \n");
+        spec.acceptMissedChange(config);
+        assertEquals(40, config.getInt("general.rows"));
+
+        Files.writeString(file, "");
+        spec.acceptMissedChange(config);
+        config.save();
+        assertTrue(Files.readString(file).contains("rows = 25"), "the settings in use");
+    }
+
+    @Test
+    void aSavedValueReachesTheFileAndLeavesTheRestAlone() throws IOException {
+        CommentedFileConfig config = load("[general]\nrows = 25\nseconds = 30\n");
+
+        spec.save(config, rows.getPath(), 40);
+
+        assertEquals(40, rows.get());
+        assertEquals(40, config.getInt("general.rows"));
+        String text = Files.readString(file);
+        assertTrue(text.contains("rows = 40") && text.contains("seconds = 30"), text);
+
+        Files.writeString(file, "");
+        assertThrows(IllegalStateException.class, () -> spec.save(config, rows.getPath(), 50));
+        assertEquals("", Files.readString(file));
+        assertEquals(40, rows.get());
     }
 
     private CommentedFileConfig load(String toml) throws IOException {

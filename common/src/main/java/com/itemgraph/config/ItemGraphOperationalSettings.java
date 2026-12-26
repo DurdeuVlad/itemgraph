@@ -48,11 +48,17 @@ public record ItemGraphOperationalSettings(
         if (mergeAutomationSeconds < 0 || mergeAutomationSeconds > 3_600) {
             throw new IllegalArgumentException("capture.merge_automation_seconds must be in [0,3600]");
         }
-        rawEvidenceRetention = rawEvidenceRetention == null ? "" : rawEvidenceRetention.trim().toLowerCase(java.util.Locale.ROOT);
-        if (!rawEvidenceRetention.equals(KEEP_FOREVER) && !isRetentionDays(rawEvidenceRetention)) {
+        rawEvidenceRetention = validateRetention(rawEvidenceRetention);
+    }
+
+    /** Returns the cleaned value of {@code retention.raw_evidence}. */
+    static String validateRetention(String value) {
+        String cleaned = value == null ? "" : value.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!cleaned.equals(KEEP_FOREVER) && !isRetentionDays(cleaned)) {
             throw new IllegalArgumentException("retention.raw_evidence must be 'indefinite' or a number of days in ["
                     + MIN_RETENTION_DAYS + "," + MAX_RETENTION_DAYS + "]");
         }
+        return cleaned;
     }
 
     private static boolean isRetentionDays(String value) {

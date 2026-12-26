@@ -91,7 +91,8 @@ final class GriefLoggerHistoricalProjection {
         Normalized normalized = normalize(table, row, references);
         return new NativeCaptureCoverage.Event(table,
                 normalized.timestampMs() == null ? 0 : normalized.timestampMs(), normalized.actionType(),
-                normalized.playerUuid(), normalized.subjectId(), normalized.quantity());
+                normalized.playerUuid(), normalized.subjectId(), normalized.quantity(), normalized.playerName(),
+                normalized.levelName(), text(row.values()));
     }
 
     private static Normalized normalize(String table, Row row, SourceReferences refs) {
@@ -181,6 +182,12 @@ final class GriefLoggerHistoricalProjection {
         return null;
     }
 
+    /** The chat message or command as typed. */
+    private static String text(Map<String, Object> values) {
+        Object text = value(values, "message", "command", "text");
+        return text == null ? null : String.valueOf(text);
+    }
+
     private static String detail(String table, Row row, Map<String, Object> values,
                                  Long actionId, Long levelId, Long userId, Long typeId,
                                  String unresolved) {
@@ -191,9 +198,9 @@ final class GriefLoggerHistoricalProjection {
         if (userId != null) detail.append(" userId=").append(userId);
         if (levelId != null) detail.append(" levelId=").append(levelId);
         if (typeId != null) detail.append(" typeId=").append(typeId);
-        Object message = value(values, "message", "command", "text");
-        if (message != null && !String.valueOf(message).isBlank()) {
-            detail.append(" text=").append(String.valueOf(message));
+        String text = text(values);
+        if (text != null && !text.isBlank()) {
+            detail.append(" text=").append(text);
         }
         if (unresolved != null) detail.append(" unresolved=").append(unresolved);
         if (row.rawByteHash() != null) detail.append(" rawByteSha256=").append(row.rawByteHash());

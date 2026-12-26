@@ -7,6 +7,7 @@ import com.itemgraph.audit.AuditService;
 import com.itemgraph.audit.EventTaxonomy;
 import com.itemgraph.correlation.CorrelationResult;
 import com.itemgraph.config.ItemGraphOperationalSettings;
+import com.itemgraph.config.ItemGraphSettings;
 import com.itemgraph.db.DatabaseManager;
 import com.itemgraph.retention.EvidenceCleanup;
 import com.itemgraph.ingest.IngestionResult;
@@ -78,10 +79,6 @@ public final class ItemGraphCommands {
     private static final ExplainQueryService EXPLAIN_QUERIES = new ExplainQueryService();
     private static final TraceQueryService TRACE_QUERIES = new TraceQueryService();
     private static final AuditService AUDIT_SERVICE = new AuditService();
-    /** Published GriefLogger lookup pages default to ten rows; native extensions use twenty. */
-    private static final int GRIEFLOGGER_DEFAULT_LIMIT = 10;
-    /** {@code /ig near} without a number looks at the player's direct surroundings. */
-    private static final int NEAR_RADIUS = 5;
     private static final int MAX_PAGE_SESSIONS_PER_PLAYER = 8;
     private static final Map<UUID, Map<UUID, AuditPageSession>> AUDIT_PAGE_SESSIONS = new ConcurrentHashMap<>();
     private static final long PAGE_SESSION_TTL_MS = 30L * 60L * 1_000L;
@@ -165,7 +162,7 @@ public final class ItemGraphCommands {
                                 .then(Commands.literal("full").executes(ctx -> status(ctx, true))))
                         .then(Commands.literal("near")
                                 .requires(source -> ItemGraphPermissions.canUse(source, ItemGraphPermissions.LOOKUP))
-                                .executes(ctx -> lookupAuditFilters(ctx, "radius." + NEAR_RADIUS))
+                                .executes(ctx -> lookupAuditFilters(ctx, "radius." + ItemGraphSettings.number("query.near_radius")))
                                 .then(Commands.argument("blocks", IntegerArgumentType.integer(1, 1_024))
                                         .executes(ctx -> lookupAuditFilters(ctx,
                                                 "radius." + IntegerArgumentType.getInteger(ctx, "blocks")))))
@@ -185,6 +182,8 @@ public final class ItemGraphCommands {
                                         .executes(ctx -> purge(ctx, false))
                                         .then(Commands.literal("confirm").executes(ctx -> purge(ctx, true)))))
 
+                        .then(ConfigCommands.build())
+
                         // /ig event <observationId|event:uuid>
                         .then(Commands.literal("event").requires(source -> ItemGraphPermissions.canUseAll(source, ItemGraphPermissions.EVENT, ItemGraphPermissions.AUDIT))
                                 .then(Commands.argument("observationIdOrEventUuid", StringArgumentType.greedyString())
@@ -201,7 +200,7 @@ public final class ItemGraphCommands {
                                 .then(Commands.literal("item")
                                         .then(Commands.argument("itemQuery", StringArgumentType.string())
                                                 .suggests(ItemGraphCommands::suggestItemIds)
-                                                .executes(ctx -> traceItem(ctx, QueryLimits.DEFAULT_LIMIT, null))
+                                                .executes(ctx -> traceItem(ctx, QueryLimits.defaultLimit(), null))
                                                 .then(Commands.argument("limit", IntegerArgumentType.integer(1))
                                                         .executes(ctx -> traceItem(ctx,
                                                                 IntegerArgumentType.getInteger(ctx, "limit"), null))
@@ -217,7 +216,7 @@ public final class ItemGraphCommands {
                                 .then(Commands.literal("player")
                                         .then(Commands.argument("player", StringArgumentType.string())
                                                 .suggests(ItemGraphCommands::suggestOnlinePlayers)
-                                                .executes(ctx -> tracePlayer(ctx, QueryLimits.DEFAULT_LIMIT, null))
+                                                .executes(ctx -> tracePlayer(ctx, QueryLimits.defaultLimit(), null))
                                                 .then(Commands.argument("limit", IntegerArgumentType.integer(1))
                                                         .executes(ctx -> tracePlayer(ctx,
                                                                 IntegerArgumentType.getInteger(ctx, "limit"), null))
@@ -231,7 +230,7 @@ public final class ItemGraphCommands {
                                         .then(Commands.argument("x", IntegerArgumentType.integer())
                                                 .then(Commands.argument("y", IntegerArgumentType.integer())
                                                         .then(Commands.argument("z", IntegerArgumentType.integer())
-                                                                .executes(ctx -> traceContainer(ctx, QueryLimits.DEFAULT_LIMIT, null))
+                                                                .executes(ctx -> traceContainer(ctx, QueryLimits.defaultLimit(), null))
                                                                 .then(Commands.argument("limit", IntegerArgumentType.integer(1))
                                                                         .executes(ctx -> traceContainer(ctx,
                                                                                 IntegerArgumentType.getInteger(ctx, "limit"), null))
@@ -469,7 +468,7 @@ public final class ItemGraphCommands {
                         .then(Commands.argument("table", StringArgumentType.word())
                                 .then(Commands.argument("sourceKey", StringArgumentType.word())
                                         .executes(ctx -> lookupHistoricalProvenance(ctx,
-                                                QueryLimits.DEFAULT_LIMIT))
+                                                QueryLimits.defaultLimit()))
                                         .then(Commands.argument("limit", IntegerArgumentType.integer(1))
                                                 .executes(ctx -> lookupHistoricalProvenance(ctx,
                                                         IntegerArgumentType.getInteger(ctx, "limit"))))))));
@@ -482,7 +481,7 @@ public final class ItemGraphCommands {
         LiteralArgumentBuilder<CommandSourceStack> type = Commands.literal(commandEventType)
                 .executes(ctx -> lookupAudit(ctx, canonicalEventType,
                         optionalPlayerArgument(ctx, playerArgument),
-                        QueryLimits.DEFAULT_LIMIT, null));
+                        QueryLimits.defaultLimit(), null));
         var limitArgument = Commands.argument("limit", IntegerArgumentType.integer(1))
                 .executes(ctx -> lookupAudit(ctx, canonicalEventType,
                         optionalPlayerArgument(ctx, playerArgument),
@@ -513,7 +512,7 @@ public final class ItemGraphCommands {
         var type = Commands.argument("eventType", StringArgumentType.word())
                 .executes(ctx -> lookupAudit(ctx, StringArgumentType.getString(ctx, "eventType"),
                         optionalPlayerArgument(ctx, playerArgument),
-                        QueryLimits.DEFAULT_LIMIT, null));
+                        QueryLimits.defaultLimit(), null));
         var limit = Commands.argument("limit", IntegerArgumentType.integer(1))
                 .executes(ctx -> lookupAudit(ctx, StringArgumentType.getString(ctx, "eventType"),
                         optionalPlayerArgument(ctx, playerArgument),
@@ -557,7 +556,7 @@ public final class ItemGraphCommands {
     private static RequiredArgumentBuilder<CommandSourceStack, String> buildCaseInsensitivePagedAuditType() {
         var eventType = Commands.argument("eventType", StringArgumentType.word())
                 .executes(ctx -> lookupAuditPage(ctx, StringArgumentType.getString(ctx, "eventType"),
-                        IntegerArgumentType.getInteger(ctx, "page"), QueryLimits.DEFAULT_LIMIT, null));
+                        IntegerArgumentType.getInteger(ctx, "page"), QueryLimits.defaultLimit(), null));
         var limit = Commands.argument("limit", IntegerArgumentType.integer(1))
                 .executes(ctx -> lookupAuditPage(ctx, StringArgumentType.getString(ctx, "eventType"),
                         IntegerArgumentType.getInteger(ctx, "page"),
@@ -576,7 +575,7 @@ public final class ItemGraphCommands {
         var eventType = Commands.literal(commandEventType)
                 .executes(ctx -> lookupAuditPage(ctx, canonicalEventType,
                         IntegerArgumentType.getInteger(ctx, "page"),
-                        QueryLimits.DEFAULT_LIMIT, null));
+                        QueryLimits.defaultLimit(), null));
         var limit = Commands.argument("limit", IntegerArgumentType.integer(1))
                 .executes(ctx -> lookupAuditPage(ctx, canonicalEventType,
                         IntegerArgumentType.getInteger(ctx, "page"),
@@ -619,7 +618,7 @@ public final class ItemGraphCommands {
     private static RequiredArgumentBuilder<CommandSourceStack, String> buildCaseInsensitiveNearAuditType() {
         var eventType = Commands.argument("eventType", StringArgumentType.word())
                 .executes(ctx -> lookupAuditNear(ctx, StringArgumentType.getString(ctx, "eventType"),
-                        QueryLimits.DEFAULT_LIMIT, null));
+                        QueryLimits.defaultLimit(), null));
         var limit = Commands.argument("limit", IntegerArgumentType.integer(1))
                 .executes(ctx -> lookupAuditNear(ctx, StringArgumentType.getString(ctx, "eventType"),
                         IntegerArgumentType.getInteger(ctx, "limit"), null));
@@ -635,7 +634,7 @@ public final class ItemGraphCommands {
         String canonicalEventType = commandEventType.toUpperCase(java.util.Locale.ROOT);
         var eventType = Commands.literal(commandEventType)
                 .executes(ctx -> lookupAuditNear(ctx, canonicalEventType,
-                        QueryLimits.DEFAULT_LIMIT, null));
+                        QueryLimits.defaultLimit(), null));
         var limit = Commands.argument("limit", IntegerArgumentType.integer(1))
                 .executes(ctx -> lookupAuditNear(ctx, canonicalEventType,
                         IntegerArgumentType.getInteger(ctx, "limit"), null));
@@ -1078,7 +1077,7 @@ public final class ItemGraphCommands {
 
         static ItemWords parse(String words) {
             var match = NUMBERS.matcher(words.trim());
-            if (!match.matches()) return new ItemWords(words.trim(), QueryLimits.DEFAULT_LIMIT, null);
+            if (!match.matches()) return new ItemWords(words.trim(), QueryLimits.defaultLimit(), null);
             return new ItemWords(match.group(1), Integer.parseInt(match.group(2)),
                     match.group(3) == null ? null : Long.valueOf(match.group(3)));
         }
@@ -1156,7 +1155,7 @@ public final class ItemGraphCommands {
                 return QueryDispatcher.QueryOutput.found(QueryFormatter.formatFingerprintCandidates(query, candidates));
             }
             FingerprintRef fingerprint = candidates.get(0);
-            TraceResult result = TRACE_QUERIES.trace(conn, fingerprint.id(), QueryLimits.DEFAULT_LIMIT, filters.window());
+            TraceResult result = TRACE_QUERIES.trace(conn, fingerprint.id(), QueryLimits.defaultLimit(), filters.window());
             if (fingerprint.componentIndexUnresolved()) {
                 result = new TraceResult(result.targetDescription()
                         + " [COMPONENT_FILTER_UNRESOLVED: possible candidate, match unconfirmed]",
@@ -1378,7 +1377,7 @@ public final class ItemGraphCommands {
         List<AuditEventQueryService.ExactPosition> positions = BlockInspectionTargets.resolve(
                 player.level(), new BlockPos(x, y, z));
         AuditPageSession session = new AuditPageSession(
-                UUID.randomUUID(), "all", null, QueryWindow.unbounded(), QueryLimits.DEFAULT_LIMIT,
+                UUID.randomUUID(), "all", null, QueryWindow.unbounded(), QueryLimits.defaultLimit(),
                 dimension, (double) x, (double) y, (double) z, 0.0, positions, null,
                 "inspect block=" + dimension + " [" + x + "," + y + "," + z + "]",
                 ItemGraphPermissions.INSPECT, true, System.currentTimeMillis());
@@ -1430,7 +1429,7 @@ public final class ItemGraphCommands {
                 + " dimension=" + levelId
                 + " center=" + centerX + "," + centerY + "," + centerZ;
         AuditPageSession session = new AuditPageSession(
-                UUID.randomUUID(), null, null, filters.window(), GRIEFLOGGER_DEFAULT_LIMIT, levelId,
+                UUID.randomUUID(), null, null, filters.window(), QueryLimits.defaultLimit(), levelId,
                 centerX, centerY, centerZ, filters.radiusBlocks(), null, filters,
                 filterDescription, ItemGraphPermissions.LOOKUP, requiresAudit, System.currentTimeMillis());
         rememberPageSession(source, session);
@@ -1450,7 +1449,7 @@ public final class ItemGraphCommands {
         if (eventType == null) {
             return Integer.MIN_VALUE;
         }
-        int limit = QueryLimits.DEFAULT_LIMIT;
+        int limit = QueryLimits.defaultLimit();
         Long sinceMinutes = null;
         try {
             if (tokens.length >= 2) {
@@ -1988,13 +1987,22 @@ public final class ItemGraphCommands {
                     : ItemGraphLanguage.text("status.retention_days", "[ItemGraph] retention: records older than {0} days are deleted daily.", retentionDays))
                     + (deletedBefore == 0 ? "" : " " + ItemGraphLanguage.text("cleanup.note",
                             "Records before {0} were deleted by a cleanup.", QueryFormatter.formatTime(deletedBefore))));
-            if (full) return QueryDispatcher.QueryOutput.found(statusLines);
-            return QueryDispatcher.QueryOutput.found(List.of(
+            String leftOut = ConfigCommands.statusLine();
+            if (full) {
+                if (leftOut != null) {
+                    statusLines.add(leftOut + " (" + InternalObservationService.getInstance().getTotalLeftOut()
+                            + " records left out since the server started)");
+                }
+                return QueryDispatcher.QueryOutput.found(statusLines);
+            }
+            List<String> shortLines = new ArrayList<>(List.of(
                     ItemGraphLanguage.text("status.short_counts",
                             "[ItemGraph] {0}: {1} item movements, {2} other events, and {3} inferred links recorded.",
                             modVersion, totalObservations, totalAuditEvents, activeEdges),
                     statusLines.get(statusLines.size() - 1),
                     ItemGraphLanguage.text("status.short_more", "[ItemGraph] All diagnostics: /ig status full")));
+            if (leftOut != null) shortLines.add(2, leftOut);
+            return QueryDispatcher.QueryOutput.found(shortLines);
         });
     }
 
@@ -2128,16 +2136,15 @@ public final class ItemGraphCommands {
         return 1;
     }
 
-    /** Shortest age a player may delete, so a stolen operator account cannot wipe fresh evidence. */
-    static final int MIN_PLAYER_PURGE_DAYS = 30;
-
     private static int purge(CommandContext<CommandSourceStack> ctx, boolean confirmed) {
         CommandSourceStack source = ctx.getSource();
         int days = IntegerArgumentType.getInteger(ctx, "days");
-        if (source.getEntity() != null && days < MIN_PLAYER_PURGE_DAYS) {
+        // Keeps a stolen operator account from wiping fresh evidence.
+        int minimumDays = ItemGraphSettings.number("retention.purge_minimum_days");
+        if (source.getEntity() != null && days < minimumDays) {
             source.sendFailure(Component.literal(ItemGraphLanguage.text("purge.too_recent",
                     "[ItemGraph] In game, only records older than {0} days can be deleted. Use the server console for newer ones.",
-                    MIN_PLAYER_PURGE_DAYS)));
+                    String.valueOf(minimumDays))));
             return 0;
         }
         long cutoffMs = System.currentTimeMillis() - java.util.concurrent.TimeUnit.DAYS.toMillis(days);
