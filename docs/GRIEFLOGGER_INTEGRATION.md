@@ -155,7 +155,8 @@ takes the place of the old one, its whole history is imported and shown instead.
 
 The [`record.*` switches and `exclude.*` lists](CONFIGURATION.md#choose-what-is-recorded) also apply to rows from
 GriefLogger. Otherwise GriefLogger would bring back what the owner left out. A left-out row is not copied, and turning a
-setting back on does not copy it later. Rows that were copied before stay. GriefLogger's own database is never changed.
+setting back on does not copy it later. Rows that were copied before stay, and so do
+GriefLogger's name tables (players, worlds, and materials), which hold no events. GriefLogger's own database is never changed.
 
 ## Integration principle
 
