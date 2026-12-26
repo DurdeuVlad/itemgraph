@@ -70,7 +70,7 @@ public final class NeoForgeItemGraphPermissions {
 
     /**
      * Whether the server is still placing this player. It sends the first command list before the login
-     * event, and a permission mod may load the player only in that event: asking LuckPerms earlier throws,
+     * event, and a permission mod may load the player only in that event: LuckPerms 5.4.140 throws when asked earlier,
      * and the exception drops the player. A respawning player stays in the player list, unlike in the
      * level, so {@code isAddedToLevel()} would wrongly take the node away after a death.
      */
