@@ -10,64 +10,141 @@ public class ItemGraphConfig {
     public static final String CONNECTION_FILE = "itemgraph-database.toml";
 
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
-    private static final ModConfigSpec.Builder CONNECTION_BUILDER = new ModConfigSpec.Builder();
-
-    public static final ModConfigSpec.ConfigValue<String> DATABASE_PATH;
-    public static final ModConfigSpec.ConfigValue<String> LANGUAGE;
-    public static final ModConfigSpec.ConfigValue<String> DATABASE_BACKEND;
-    public static final ModConfigSpec.ConfigValue<String> DATABASE_HOST;
-    public static final ModConfigSpec.ConfigValue<Integer> DATABASE_PORT;
-    public static final ModConfigSpec.ConfigValue<String> DATABASE_NAME;
-    public static final ModConfigSpec.ConfigValue<String> DATABASE_USERNAME;
-    public static final ModConfigSpec.ConfigValue<String> DATABASE_PASSWORD;
-    public static final ModConfigSpec.ConfigValue<String> DATABASE_SSL_MODE;
-    public static final ModConfigSpec.ConfigValue<Integer> DATABASE_CONNECTION_TIMEOUT_MS;
-    public static final ModConfigSpec.ConfigValue<Boolean> USE_INDEXES;
-    public static final ModConfigSpec.ConfigValue<Boolean> GRIEFLOGGER_INTEGRATION_ENABLED;
-    public static final ModConfigSpec.ConfigValue<Boolean> GRIEFLOGGER_AUTO_MIGRATE;
-    public static final ModConfigSpec.ConfigValue<String> GRIEFLOGGER_DATABASE_PATH;
-    public static final ModConfigSpec.ConfigValue<Integer> GROUND_BRIDGE_MAX_SECONDS;
-    public static final ModConfigSpec.ConfigValue<Integer> MAX_PAGE_SIZE;
-    public static final ModConfigSpec.ConfigValue<Boolean> SERVER_SIDE_ONLY;
-    public static final ModConfigSpec.ConfigValue<String> RAW_EVIDENCE_RETENTION;
-    public static final ModConfigSpec.ConfigValue<Integer> QUEUE_POLL_INTERVAL_MS;
-    public static final ModConfigSpec.ConfigValue<Integer> QUEUE_FREQUENCY_TICKS;
-    public static final ModConfigSpec.ConfigValue<Integer> MAX_BATCH_SIZE;
-    public static final ModConfigSpec.ConfigValue<Integer> DATABASE_HEARTBEAT_INTERVAL_MS;
-    public static final ModConfigSpec.ConfigValue<Boolean> CAPTURE_ENABLED;
-    public static final ModConfigSpec.ConfigValue<Integer> MERGE_AUTOMATION_SECONDS;
-    public static final ModConfigSpec.ConfigValue<Boolean> AMBIENT_EVENTS;
-
-    private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
+    private static final java.util.Map<String, ModConfigSpec.ConfigValue<?>> VALUES = new java.util.HashMap<>();
 
     /** Connection keys that versions up to 1.0.6 kept in the server config, now always empty there. */
     static final java.util.Map<String, ModConfigSpec.ConfigValue<?>> MOVED_KEYS = new java.util.LinkedHashMap<>();
 
-    /**
-     * Fallback used when the NeoForge config spec is not loaded (unit tests, or a
-     * correlation pass that somehow runs before config load).
-     */
-    public static final int DEFAULT_GROUND_BRIDGE_MAX_SECONDS = 300;
+    /** Sent by NeoForge as raw text to every player who joins, so nothing secret may stay in it. */
+    public static final ModConfigSpec SPEC = build(Setting.Store.SERVER, BUILDER);
 
-    static {
-        BUILDER.push("general");
-        DATABASE_PATH = defineString(
-                BUILDER.comment("Path to ItemGraph SQLite database relative to game directory, or absolute path"),
-                "database_path", "general.database_path", "itemgraph/itemgraph.db");
-        LANGUAGE = BUILDER.define("language", ItemGraphLanguage.DEFAULT_LOCALE, value -> {
-            if (!(value instanceof String text)) return false;
-            try {
-                ItemGraphLanguage.validateLocale(text);
-                return true;
-            } catch (IllegalArgumentException invalid) {
-                throw new IllegalArgumentException(invalid.getMessage());
+    /** Registered as a COMMON config, which never leaves the server. */
+    public static final ModConfigSpec CONNECTION_SPEC = build(Setting.Store.DATABASE, new ModConfigSpec.Builder().comment(
+            "MySQL/MariaDB connection, used only when database_backend in itemgraph-server.toml",
+            "is mysql, mariadb, or mysql_mariadb. This file stays on the server. Restart after changing"));
+
+    /** A COMMON config too, because its lists can name players and private worlds. */
+    public static final ModConfigSpec RECORDING_SPEC = build(Setting.Store.RECORDING, new ModConfigSpec.Builder().comment(
+            "What ItemGraph records. Everything is recorded by default. This file stays on the server.",
+            "Items moved by players are always recorded, unless the item, the player or the world is excluded.",
+            "Items made or removed by commands are recorded in any case. /ig status tells moderators what is",
+            "left out, and /ig config history since when. What is left out can never be looked up later."));
+
+    public static final ModConfigSpec.ConfigValue<String> DATABASE_PATH = value("general.database_path");
+    public static final ModConfigSpec.ConfigValue<String> LANGUAGE = value("general.language");
+    public static final ModConfigSpec.ConfigValue<String> DATABASE_BACKEND = value("general.database_backend");
+    public static final ModConfigSpec.ConfigValue<String> DATABASE_HOST = value("general.database_host");
+    public static final ModConfigSpec.ConfigValue<Integer> DATABASE_PORT = value("general.database_port");
+    public static final ModConfigSpec.ConfigValue<String> DATABASE_NAME = value("general.database_name");
+    public static final ModConfigSpec.ConfigValue<String> DATABASE_USERNAME = value("general.database_username");
+    public static final ModConfigSpec.ConfigValue<String> DATABASE_PASSWORD = value("general.database_password");
+    public static final ModConfigSpec.ConfigValue<String> DATABASE_SSL_MODE = value("general.database_ssl_mode");
+    public static final ModConfigSpec.ConfigValue<Integer> DATABASE_CONNECTION_TIMEOUT_MS = value("general.database_connection_timeout_ms");
+    public static final ModConfigSpec.ConfigValue<Boolean> USE_INDEXES = value("storage.use_indexes");
+    public static final ModConfigSpec.ConfigValue<Boolean> GRIEFLOGGER_INTEGRATION_ENABLED = value("general.grieflogger_integration_enabled");
+    public static final ModConfigSpec.ConfigValue<Boolean> GRIEFLOGGER_AUTO_MIGRATE = value("general.grieflogger_auto_migrate");
+    public static final ModConfigSpec.ConfigValue<String> GRIEFLOGGER_DATABASE_PATH = value("general.grieflogger_database_path");
+    public static final ModConfigSpec.ConfigValue<Integer> GROUND_BRIDGE_MAX_SECONDS = value("correlation.ground_bridge_max_seconds");
+    public static final ModConfigSpec.ConfigValue<Integer> MAX_PAGE_SIZE = value("query.max_page_size");
+    public static final ModConfigSpec.ConfigValue<Boolean> SERVER_SIDE_ONLY = value("operations.server_side_only");
+    public static final ModConfigSpec.ConfigValue<String> RAW_EVIDENCE_RETENTION = value("retention.raw_evidence");
+    public static final ModConfigSpec.ConfigValue<Integer> QUEUE_POLL_INTERVAL_MS = value("ingestion.poll_interval_ms");
+    public static final ModConfigSpec.ConfigValue<Integer> QUEUE_FREQUENCY_TICKS = value("ingestion.queue_frequency_ticks");
+    public static final ModConfigSpec.ConfigValue<Integer> MAX_BATCH_SIZE = value("ingestion.max_batch_size");
+    public static final ModConfigSpec.ConfigValue<Integer> DATABASE_HEARTBEAT_INTERVAL_MS = value("operations.database_heartbeat_interval_ms");
+    public static final ModConfigSpec.ConfigValue<Boolean> CAPTURE_ENABLED = value("capture.enabled");
+    public static final ModConfigSpec.ConfigValue<Integer> MERGE_AUTOMATION_SECONDS = value("capture.merge_automation_seconds");
+    public static final ModConfigSpec.ConfigValue<Boolean> AMBIENT_EVENTS = value("capture.ambient_events");
+
+    private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
+
+    /** The NeoForge side of {@code /ig config}. */
+    public static final SettingsStore STORE = new SettingsStore() {
+        @Override
+        public Object read(Setting setting) {
+            return value(setting.key()).get();
+        }
+
+        @Override
+        public void write(Setting setting, Object newValue) {
+            value(setting.key()).set(newValue);
+            spec(setting).save();
+        }
+
+        @Override
+        public String fileOf(Setting setting) {
+            return "config/" + setting.store().fileName();
+        }
+    };
+
+    private static ModConfigSpec spec(Setting setting) {
+        return switch (setting.store()) {
+            case SERVER -> SPEC;
+            case DATABASE -> CONNECTION_SPEC;
+            case RECORDING -> RECORDING_SPEC;
+        };
+    }
+
+    @SuppressWarnings("unchecked") // the type follows from the default of the setting
+    static <T> ModConfigSpec.ConfigValue<T> value(String key) {
+        return (ModConfigSpec.ConfigValue<T>) VALUES.get(key);
+    }
+
+    /** Writes the settings of one file in the order of {@link ItemGraphSettings#all()}. */
+    private static ModConfigSpec build(Setting.Store file, ModConfigSpec.Builder builder) {
+        String section = null;
+        for (Setting setting : ItemGraphSettings.all()) {
+            if (setting.store() != file) continue;
+            if (!setting.section().equals(section)) {
+                if (section != null) builder.pop();
+                section = setting.section();
+                builder.push(section);
             }
-        });
+            builder.comment(setting.comment().toArray(String[]::new));
+            VALUES.put(setting.key(), define(builder, setting));
+            if (setting.key().equals("general.database_backend")) {
+                defineMovedKeys();
+            }
+        }
+        builder.pop();
+        return builder.build();
+    }
 
-        DATABASE_BACKEND = defineString(BUILDER.comment(
-                "ItemGraph storage backend: sqlite, mysql, mariadb, or mysql_mariadb.",
-                "The address and login of a MySQL/MariaDB server go in config/" + CONNECTION_FILE),
-                "database_backend", "general.database_backend", "sqlite");
+    private static ModConfigSpec.ConfigValue<?> define(ModConfigSpec.Builder builder, Setting setting) {
+        String name = setting.name();
+        String key = setting.key();
+        if (setting.isSwitch()) {
+            return defineBoolean(builder, name, key, (Boolean) setting.defaultValue());
+        }
+        if (setting.isNumber()) {
+            return defineInteger(builder, name, key, (Integer) setting.defaultValue(), setting.minimum(), setting.maximum());
+        }
+        if (setting.isList()) {
+            return builder.define(java.util.List.of(name), () -> java.util.List.<String>of(), value -> {
+                if (value == null) {
+                    return false;
+                }
+                if (!(value instanceof java.util.List<?> entries) || !entries.stream().allMatch(String.class::isInstance)) {
+                    throw new IllegalArgumentException(key + " must be a list of texts in quotes, for example [\"minecraft:stone\"]");
+                }
+                setting.validate(value);
+                return true;
+            }, java.util.List.class);
+        }
+        if (key.equals("general.language")) {
+            // A client reads the file of the server it joins and does not have that server's own languages.
+            return builder.define(name, (String) setting.defaultValue(), value -> {
+                if (!(value instanceof String text)) return false;
+                if (!ItemGraphLanguage.isLocaleName(text.trim().toLowerCase(java.util.Locale.ROOT))) {
+                    ItemGraphLanguage.validateLocale(text);
+                }
+                return true;
+            });
+        }
+        return defineString(builder, name, key, (String) setting.defaultValue());
+    }
+
+    private static void defineMovedKeys() {
         defineMovedString("database_host");
         defineMovedInteger("database_port", 1, 65_535);
         defineMovedString("database_name");
@@ -75,124 +152,7 @@ public class ItemGraphConfig {
         defineMovedString("database_password");
         defineMovedString("database_ssl_mode");
         defineMovedInteger("database_connection_timeout_ms", 250, 120_000);
-
-        GRIEFLOGGER_INTEGRATION_ENABLED = defineBoolean(
-                BUILDER.comment("Enable optional read-only GriefLogger row sync and explicit historical import; disabled by default"),
-                "grieflogger_integration_enabled", "general.grieflogger_integration_enabled", false);
-        GRIEFLOGGER_AUTO_MIGRATE = defineBoolean(
-                BUILDER.comment("When the GriefLogger mod is installed, enable read-only migration automatically "
-                        + "(incremental sync plus a one-time historical import) without requiring "
-                        + "grieflogger_integration_enabled; set false to run ItemGraph beside GriefLogger untouched"),
-                "grieflogger_auto_migrate", "general.grieflogger_auto_migrate", true);
-        GRIEFLOGGER_DATABASE_PATH = defineString(
-                BUILDER.comment("Path to GriefLogger SQLite database; the default 'database.db' auto-resolves to "
-                        + "config/grieflogger/database.db, where GriefLogger actually writes"),
-                "grieflogger_database_path", "general.grieflogger_database_path", "database.db");
-
-        BUILDER.pop();
-
-        BUILDER.push("ingestion");
-        QUEUE_POLL_INTERVAL_MS = defineInteger(
-                BUILDER.comment("Maximum idle wait between native queue polls in milliseconds; restart after changing"),
-                "poll_interval_ms", "ingestion.poll_interval_ms",
-                ItemGraphOperationalSettings.DEFAULT_QUEUE_POLL_INTERVAL_MS, 10, 5_000);
-        QUEUE_FREQUENCY_TICKS = defineInteger(
-                BUILDER.comment("Flush queued evidence every this many server ticks; default 20 matches GriefLogger queueFrequency"),
-                "queue_frequency_ticks", "ingestion.queue_frequency_ticks",
-                ItemGraphOperationalSettings.DEFAULT_QUEUE_FREQUENCY_TICKS, 1, 100);
-        MAX_BATCH_SIZE = defineInteger(
-                BUILDER.comment("Maximum native records drained from each queue in one worker batch; restart after changing"),
-                "max_batch_size", "ingestion.max_batch_size",
-                ItemGraphOperationalSettings.DEFAULT_MAX_BATCH_SIZE, 1, 1_000);
-        BUILDER.pop();
-
-        BUILDER.push("capture");
-        CAPTURE_ENABLED = defineBoolean(
-                BUILDER.comment("Capture new ItemGraph-native observations and audit events; restart after changing"),
-                "enabled", "capture.enabled", true);
-        MERGE_AUTOMATION_SECONDS = defineInteger(BUILDER.comment(
-                "Merge repeated hopper and pipe transfers of the same item at the same container over this many",
-                "seconds into one record with the exact total. The first transfer is always stored at once.",
-                "0 stores every single transfer, which can grow the database by gigabytes per day"),
-                "merge_automation_seconds", "capture.merge_automation_seconds",
-                ItemGraphOperationalSettings.DEFAULT_MERGE_AUTOMATION_SECONDS, 0, 3_600);
-        AMBIENT_EVENTS = defineBoolean(BUILDER.comment(
-                "Also record every mob spawn and despawn, and fluids flowing into empty space. These move no",
-                "items and can add hundreds of thousands of records per day; restart after changing"),
-                "ambient_events", "capture.ambient_events", false);
-        BUILDER.pop();
-
-        BUILDER.push("storage");
-        USE_INDEXES = defineBoolean(
-                BUILDER.comment("Create optional non-unique ItemGraph storage indexes for faster lookups; restart after changing"),
-                "use_indexes", "storage.use_indexes", true);
-        BUILDER.pop();
-
-        BUILDER.push("correlation");
-        GROUND_BRIDGE_MAX_SECONDS = defineInteger(BUILDER.comment(
-                        "Maximum number of seconds between a player dropping an item and another player",
-                        "picking it up for ItemGraph to consider the two events as one ground bridge.",
-                        "Default 300s (5 minutes): long enough to cover a realistic pickup delay (a player",
-                        "walking back for a dropped stack, a death-drop being collected by a teammate),",
-                        "short enough that unrelated items of the same type at the same block hours apart",
-                        "are never matched. Dropped item entities despawn after 5 minutes of real time by",
-                        "default in Minecraft, so a longer window mostly buys false positives. Raising it",
-                        "widens the candidate set and therefore lowers confidence on ambiguous matches;",
-                        "it does not make matches more certain."),
-                "ground_bridge_max_seconds", "correlation.ground_bridge_max_seconds",
-                DEFAULT_GROUND_BRIDGE_MAX_SECONDS, 1, 86_400);
-        BUILDER.pop();
-
-        BUILDER.push("query");
-        MAX_PAGE_SIZE = defineInteger(
-                BUILDER.comment("Maximum rows returned by any ItemGraph query; restart the server after changing"),
-                "max_page_size", "query.max_page_size", ItemGraphOperationalSettings.DEFAULT_MAX_PAGE_SIZE, 1, 100);
-        BUILDER.pop();
-
-        BUILDER.push("operations");
-        SERVER_SIDE_ONLY = defineBoolean(
-                BUILDER.comment("ItemGraph only operates on the server; false is rejected at startup"),
-                "server_side_only", "operations.server_side_only", true);
-        DATABASE_HEARTBEAT_INTERVAL_MS = defineInteger(BUILDER.comment(
-                "Validate the network database connection at this interval on the ItemGraph worker; restart after changing"),
-                "database_heartbeat_interval_ms", "operations.database_heartbeat_interval_ms",
-                ItemGraphOperationalSettings.DEFAULT_DATABASE_HEARTBEAT_INTERVAL_MS, 1_000, 3_600_000);
-        BUILDER.pop();
-
-        BUILDER.push("retention");
-        RAW_EVIDENCE_RETENTION = defineString(BUILDER.comment(
-                "How long to keep evidence: 'indefinite' (default, nothing is ever deleted) or a number of days from 7 to 36500. With a number, older evidence is deleted once a day and cannot be recovered"),
-                "raw_evidence", "retention.raw_evidence", "indefinite");
-        BUILDER.pop();
     }
-
-    static {
-        CONNECTION_BUILDER.comment("MySQL/MariaDB connection, used only when database_backend in itemgraph-server.toml",
-                "is mysql, mariadb, or mysql_mariadb. This file stays on the server. Restart after changing").push("general");
-        DATABASE_HOST = defineString(CONNECTION_BUILDER.comment("MySQL/MariaDB host"),
-                "database_host", "general.database_host", "127.0.0.1");
-        DATABASE_PORT = defineInteger(CONNECTION_BUILDER.comment("MySQL/MariaDB port"),
-                "database_port", "general.database_port", 3306, 1, 65_535);
-        DATABASE_NAME = defineString(CONNECTION_BUILDER.comment("MySQL/MariaDB database name"),
-                "database_name", "general.database_name", "itemgraph");
-        DATABASE_USERNAME = defineString(CONNECTION_BUILDER.comment("MySQL/MariaDB username"),
-                "database_username", "general.database_username", "itemgraph");
-        DATABASE_PASSWORD = defineString(CONNECTION_BUILDER.comment("MySQL/MariaDB password"),
-                "database_password", "general.database_password", "");
-        DATABASE_SSL_MODE = defineString(
-                CONNECTION_BUILDER.comment("MySQL/MariaDB TLS mode: disable, trust, verify-ca, or verify-full"),
-                "database_ssl_mode", "general.database_ssl_mode", "disable");
-        DATABASE_CONNECTION_TIMEOUT_MS = defineInteger(
-                CONNECTION_BUILDER.comment("Connection and socket timeout for MySQL/MariaDB in milliseconds"),
-                "database_connection_timeout_ms", "general.database_connection_timeout_ms", 5_000, 250, 120_000);
-        CONNECTION_BUILDER.pop();
-    }
-
-    /** Sent by NeoForge as raw text to every player who joins, so nothing secret may stay in it. */
-    public static final ModConfigSpec SPEC = BUILDER.build();
-
-    /** Registered as a COMMON config, which never leaves the server. */
-    public static final ModConfigSpec CONNECTION_SPEC = CONNECTION_BUILDER.build();
 
     private static ModConfigSpec.Builder movedKey() {
         return BUILDER.comment("Moved to config/" + CONNECTION_FILE + ". Do not enter it here: players receive this file when they join");
@@ -225,7 +185,7 @@ public class ItemGraphConfig {
             if (old.equals(moved.getValue().getDefault())) {
                 continue;
             }
-            ModConfigSpec.ConfigValue<Object> target = connectionValue(moved.getKey());
+            ModConfigSpec.ConfigValue<Object> target = value("general." + moved.getKey());
             entered.put(target, old);
             changed |= !old.equals(target.get());
             conflict |= !old.equals(target.get()) && !target.get().equals(target.getDefault());
@@ -260,20 +220,6 @@ public class ItemGraphConfig {
 
     private static <T> void clear(ModConfigSpec.ConfigValue<T> moved) {
         moved.set(moved.getDefault());
-    }
-
-    @SuppressWarnings("unchecked") // each pair is declared with the same type
-    private static ModConfigSpec.ConfigValue<Object> connectionValue(String path) {
-        return (ModConfigSpec.ConfigValue<Object>) (Object) switch (path) {
-            case "database_host" -> DATABASE_HOST;
-            case "database_port" -> DATABASE_PORT;
-            case "database_name" -> DATABASE_NAME;
-            case "database_username" -> DATABASE_USERNAME;
-            case "database_password" -> DATABASE_PASSWORD;
-            case "database_ssl_mode" -> DATABASE_SSL_MODE;
-            case "database_connection_timeout_ms" -> DATABASE_CONNECTION_TIMEOUT_MS;
-            default -> throw new IllegalArgumentException(path);
-        };
     }
 
     private static ModConfigSpec.ConfigValue<String> defineString(ModConfigSpec.Builder builder, String path,

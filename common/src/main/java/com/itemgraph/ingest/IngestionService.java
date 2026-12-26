@@ -169,6 +169,7 @@ public class IngestionService {
             }
             // First, so that no import runs before it is known what ItemGraph recorded itself.
             executor.execute(this::openCoverageSafely);
+            storeRecordingRulesAsync(com.itemgraph.recording.RecordingHistory.CONFIG_FILE);
             // Schedule every 60 seconds, with an initial delay of 5 seconds
             executor.scheduleWithFixedDelay(this::runIngestionSafely, 5, 60, TimeUnit.SECONDS);
             LOGGER.info("ItemGraph worker started (native correlation every 60s, GriefLogger read-only sync {}, ground bridge window {}s).",
@@ -320,6 +321,28 @@ public class IngestionService {
         } catch (java.util.concurrent.RejectedExecutionException stopping) {
             cleanupQueued.set(false);
             return false;
+        }
+    }
+
+    /**
+     * Notes on the worker which events are left out from now on. When ItemGraph is stopped, the next start
+     * notes them.
+     */
+    public void storeRecordingRulesAsync(String changedBy) {
+        ScheduledExecutorService current = executor;
+        if (!running.get() || current == null) return;
+        long now = System.currentTimeMillis();
+        String rules = InternalObservationService.getInstance().recordingRules().describe();
+        try {
+            current.execute(() -> {
+                try {
+                    com.itemgraph.recording.RecordingHistory.store(dbManager.getConnection(), now, changedBy, rules);
+                } catch (Throwable t) {
+                    LOGGER.error("ItemGraph could not note the change of its recording settings; the next server start does it", t);
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException stopping) {
+            LOGGER.debug("ItemGraph stops; the next start notes the recording settings");
         }
     }
 
@@ -560,8 +583,10 @@ public class IngestionService {
                 try (PreparedStatement pstmt = igConn.prepareStatement(insertObsSql)) {
                     for (GriefLoggerRawEvent event : events) {
                         try {
-                            if (alreadyRecorded(igConn, tableName, event)) {
-                                skippedSourceRows++;
+                            NativeCaptureCoverage.Event described = describe(tableName, event);
+                            boolean leftOut = described.leftOutBy(InternalObservationService.getInstance().recordingRules());
+                            if (leftOut || coverage.alreadyRecorded(igConn, described)) {
+                                if (!leftOut) skippedSourceRows++;
                                 maxRowId = Math.max(maxRowId, event.rowid());
                                 maxTimestamp = Math.max(maxTimestamp, event.timestampMs());
                                 continue;
@@ -632,9 +657,10 @@ public class IngestionService {
         }
     }
 
-    private boolean alreadyRecorded(Connection conn, String tableName, GriefLoggerRawEvent event) throws SQLException {
-        return coverage.alreadyRecorded(conn, new NativeCaptureCoverage.Event(tableName, event.timestampMs(),
-                ItemActionMapping.getActionName(event.actionId()), event.userUuid(), event.materialName(), event.amount()));
+    private static NativeCaptureCoverage.Event describe(String tableName, GriefLoggerRawEvent event) {
+        return new NativeCaptureCoverage.Event(tableName, event.timestampMs(),
+                ItemActionMapping.getActionName(event.actionId()), event.userUuid(), event.materialName(), event.amount(),
+                event.userName(), event.levelName(), null);
     }
 
     /** Resolved (origin, destination) node pair for a single observation. */

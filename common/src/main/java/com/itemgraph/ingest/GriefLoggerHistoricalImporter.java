@@ -54,6 +54,8 @@ public final class GriefLoggerHistoricalImporter {
     private final GriefLoggerAdapter source;
     private final DatabaseManager target;
     private final NativeCaptureCoverage coverage;
+    private final com.itemgraph.recording.RecordingRules rules =
+            InternalObservationService.getInstance().recordingRules();
 
     public GriefLoggerHistoricalImporter(GriefLoggerAdapter source, DatabaseManager target) {
         this(source, target, new NativeCaptureCoverage());
@@ -122,7 +124,8 @@ public final class GriefLoggerHistoricalImporter {
                             RowData row = rowData(table, rows, schema.get(table), 0, true);
                             NativeCaptureCoverage.Event event = GriefLoggerHistoricalProjection.event(
                                     table, projectionRow(row.sourceKey(), row), references);
-                            if (event.timestampMs() >= importedUntilMs && !coverage.alreadyRecorded(targetConn, event)) {
+                            if (event.timestampMs() >= importedUntilMs && !event.leftOutBy(rules)
+                                    && !coverage.alreadyRecorded(targetConn, event)) {
                                 found = true;
                                 break;
                             }
@@ -204,11 +207,13 @@ public final class GriefLoggerHistoricalImporter {
         }
     }
 
-    private boolean alreadyRecorded(Connection targetConn, String table, RowData row,
-                                    GriefLoggerHistoricalProjection.SourceReferences references) throws SQLException {
-        return GriefLoggerHistoricalProjection.isEventTable(table)
-                && coverage.alreadyRecorded(targetConn, GriefLoggerHistoricalProjection.event(
-                        table, projectionRow(row.sourceKey(), row), references));
+    /** Whether ItemGraph recorded the same event itself, or its settings leave such events out. */
+    private boolean staysOut(Connection targetConn, String table, RowData row,
+                             GriefLoggerHistoricalProjection.SourceReferences references) throws SQLException {
+        if (!GriefLoggerHistoricalProjection.isEventTable(table)) return false;
+        NativeCaptureCoverage.Event event = GriefLoggerHistoricalProjection.event(
+                table, projectionRow(row.sourceKey(), row), references);
+        return event.leftOutBy(rules) || coverage.alreadyRecorded(targetConn, event);
     }
 
     private static GriefLoggerHistoricalProjection.Row projectionRow(String sourceKey, RowData row) {
@@ -352,7 +357,7 @@ public final class GriefLoggerHistoricalImporter {
                             if (rowid <= heldUntil) {
                                 // The same file again: rebuild lookup lines that were lost.
                                 if (existingLedgerSourceKey(targetConn, sourceHash, table, row) != null
-                                        && !alreadyRecorded(targetConn, table, row, references)) {
+                                        && !staysOut(targetConn, table, row, references)) {
                                     ensureProjection(targetConn, sourceHash, schemaFingerprint, table, row, references);
                                 }
                                 continue;
@@ -364,7 +369,7 @@ public final class GriefLoggerHistoricalImporter {
                                 continue;
                             }
                             if (!checkpointFound) {
-                                if (!alreadyRecorded(targetConn, table, row, references)) {
+                                if (!staysOut(targetConn, table, row, references)) {
                                     ensureProjection(targetConn, sourceHash, schemaFingerprint, table, row, references);
                                 }
                                 if (matchesCheckpoint(row, checkpoint)) {
@@ -373,7 +378,7 @@ public final class GriefLoggerHistoricalImporter {
                                 continue;
                             }
                             seen++;
-                            if (alreadyRecorded(targetConn, table, row, references)) {
+                            if (staysOut(targetConn, table, row, references)) {
                                 skipped++;
                                 continue;
                             }
@@ -408,7 +413,7 @@ public final class GriefLoggerHistoricalImporter {
                         ordinal++;
                         RowData row = rowData(table, rows, columns, ordinal, false);
                         if (!checkpointFound) {
-                            if (!alreadyRecorded(targetConn, table, row, references)) {
+                            if (!staysOut(targetConn, table, row, references)) {
                                 ensureProjection(targetConn, sourceHash, schemaFingerprint, table, row, references);
                             }
                             if (matchesCheckpoint(row, checkpoint)) {
@@ -417,7 +422,7 @@ public final class GriefLoggerHistoricalImporter {
                             continue;
                         }
                         seen++;
-                        if (alreadyRecorded(targetConn, table, row, references)) {
+                        if (staysOut(targetConn, table, row, references)) {
                             skipped++;
                             continue;
                         }
@@ -453,7 +458,7 @@ public final class GriefLoggerHistoricalImporter {
         }
         String detail = rowidQuery ? "source-rowid retained; hash/ordinal checkpoint" : "ordinal/hash checkpoint; source has no rowid";
         if (skipped > 0) {
-            detail += "; " + skipped + " rows left out because ItemGraph recorded the same events itself";
+            detail += "; " + skipped + " rows left out because ItemGraph recorded the same events itself or its settings exclude them";
         }
         return new TableReport(table, true, seen, imported, opaque, "COMPLETE", detail);
     }

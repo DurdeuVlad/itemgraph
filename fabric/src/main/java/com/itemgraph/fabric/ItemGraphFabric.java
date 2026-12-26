@@ -4,6 +4,7 @@ import com.itemgraph.api.ItemGraphApiLifecycle;
 import com.itemgraph.canon.ItemCanonicalizer;
 import com.itemgraph.command.ItemGraphCommands;
 import com.itemgraph.command.ItemGraphPermissions;
+import com.itemgraph.config.ItemGraphSettings;
 import com.itemgraph.core.port.RuntimeInformationPort;
 import com.itemgraph.correlation.CorrelationEngine;
 import com.itemgraph.db.DatabaseManager;
@@ -52,6 +53,9 @@ public final class ItemGraphFabric implements ModInitializer {
         ServerLifecycleEvents.SERVER_STARTING.register(this::onServerStarting);
         ServerLifecycleEvents.SERVER_STOPPING.register(this::onServerStopping);
         ServerLifecycleEvents.SERVER_STOPPED.register(this::onServerStopped);
+        // The members of a tag in an exclude list can change with a datapack.
+        ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, success) ->
+                ItemGraphSettings.applyRecordingRules());
         ServerTickEvents.END_SERVER_TICK.register(server -> InternalObservationService.getInstance().onServerTick());
         FabricNativeAuditEventListener.register();
         LOGGER.info("ItemGraph Fabric adapter initialized for Minecraft 1.21.1");
@@ -59,6 +63,8 @@ public final class ItemGraphFabric implements ModInitializer {
 
     private void onServerStarting(MinecraftServer server) {
         try {
+            com.itemgraph.i18n.ItemGraphLanguage.setOverrideDirectory(
+                    FABRIC.getConfigDir().resolve("itemgraph").resolve("lang"));
             config = FabricItemGraphConfig.load(FABRIC.getGameDir(), FABRIC.getConfigDir());
             com.itemgraph.command.CommandHelp.initializeMessages();
             com.itemgraph.i18n.ItemGraphLanguage.setLocale(config.language());
@@ -77,6 +83,11 @@ public final class ItemGraphFabric implements ModInitializer {
         com.itemgraph.db.SqliteJdbc.initialize(
                 FABRIC.getConfigDir().resolve("itemgraph").resolve("lib"));
         config.operationalSettings().apply();
+        try {
+            ItemGraphSettings.start(new FabricSettingsFile(FABRIC.getConfigDir()));
+        } catch (IOException e) {
+            throw new IllegalStateException("Could not load config/itemgraph.properties", e);
+        }
         CorrelationEngine.setDefaultWindowSeconds(config.groundBridgeMaxSeconds());
         var databaseSettings = config.databaseSettings().forServer(server.isDedicatedServer(),
                 server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT));

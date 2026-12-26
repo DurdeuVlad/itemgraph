@@ -1,6 +1,18 @@
 package com.itemgraph.i18n;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
+import java.util.TreeSet;
 import java.util.Locale;
 import java.util.MissingResourceException;
 import java.util.Set;
@@ -15,6 +27,7 @@ import java.util.ResourceBundle;
 
 /** Server-side ItemGraph-owned messages. Final strings are sent as literals so clients need no mod assets. */
 public final class ItemGraphLanguage {
+    private static final Logger LOGGER = LoggerFactory.getLogger(ItemGraphLanguage.class);
     public static final String DEFAULT_LOCALE = "en_us";
     public static final Set<String> SUPPORTED_LOCALES = Set.of("en_us", "nl_nl", "zh_tw");
     private static final Set<String> REQUIRED_KEYS = Set.of(
@@ -79,25 +92,90 @@ public final class ItemGraphLanguage {
     private static volatile String locale = DEFAULT_LOCALE;
     private static final ConcurrentMap<String, String> SOURCE_INVENTORY = new ConcurrentHashMap<>();
 
+    private static volatile Path overrideDirectory;
+    private static volatile Map<String, String> overrides = Map.of();
+
     private ItemGraphLanguage() {}
+
+    /**
+     * Folder with optional {@code <language>.properties} files. A file replaces single texts of a bundled language,
+     * or adds a language, whose missing texts stay English.
+     */
+    public static void setOverrideDirectory(Path directory) {
+        overrideDirectory = directory;
+    }
+
+    /** The bundled languages and those the server owner added. */
+    public static List<String> locales() {
+        Set<String> found = new TreeSet<>(SUPPORTED_LOCALES);
+        Path directory = overrideDirectory;
+        if (directory != null && Files.isDirectory(directory)) {
+            try (var files = Files.list(directory)) {
+                files.map(file -> file.getFileName().toString()).filter(name -> name.endsWith(".properties"))
+                        .map(name -> name.substring(0, name.length() - ".properties".length()))
+                        .filter(ItemGraphLanguage::isLocaleName).forEach(found::add);
+            } catch (IOException unreadable) {
+                LOGGER.warn("Cannot list the ItemGraph texts in {}", directory, unreadable);
+            }
+        }
+        return List.copyOf(found);
+    }
+
+    /** Whether the text looks like a language code; whether its texts exist is only known on the server. */
+    public static boolean isLocaleName(String value) {
+        return value.matches("[a-z]{2,3}(_[a-z0-9]{2,8})?");
+    }
 
     public static String validateLocale(String value) {
         String normalized = value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
-        if (!SUPPORTED_LOCALES.contains(normalized)) {
-            throw new IllegalArgumentException("general.language must be one of en_us, nl_nl, zh_tw; got: " + value);
+        if (!SUPPORTED_LOCALES.contains(normalized)
+                && !(isLocaleName(normalized) && locales().contains(normalized))) {
+            throw new IllegalArgumentException("general.language must be one of " + String.join(", ", locales())
+                    + "; got: " + value);
         }
         return normalized;
     }
 
     public static void setLocale(String value) {
         validateCatalogs();
-        locale = validateLocale(value);
+        String selected = validateLocale(value);
+        overrides = loadOverrides(selected);
+        locale = selected;
     }
+
+    private static Map<String, String> loadOverrides(String selected) {
+        Path file = overrideDirectory == null ? null : overrideDirectory.resolve(selected + ".properties");
+        if (file == null || !Files.isRegularFile(file)) return Map.of();
+        Properties texts = new Properties();
+        try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            texts.load(reader);
+        } catch (IOException | IllegalArgumentException unreadable) {
+            LOGGER.warn("Ignored the ItemGraph texts in {}: {}", file, unreadable.toString());
+            return Map.of();
+        }
+        ResourceBundle english = bundle(DEFAULT_LOCALE);
+        Map<String, String> valid = new HashMap<>();
+        for (String key : texts.stringPropertyNames()) {
+            String source = key.startsWith("source.") ? SOURCE_INVENTORY.get(key.substring("source.".length()))
+                    : english.containsKey(key) ? english.getString(key) : null;
+            if (source == null) {
+                LOGGER.warn("Ignored {} in {}: ItemGraph has no such text", key, file);
+            } else if (!placeholders(texts.getProperty(key)).equals(placeholders(source))) {
+                LOGGER.warn("Ignored {} in {}: it needs the same numbers in braces as \"{}\"", key, file, source);
+            } else {
+                valid.put(key, texts.getProperty(key));
+            }
+        }
+        LOGGER.info("Using {} own ItemGraph texts from {}", valid.size(), file);
+        return Map.copyOf(valid);
+    }
+
     public static String getLocale() { return locale; }
 
     /** Returns translated text, falling back per key to English and then to the supplied English source. */
     public static String text(String key, String english, Object... arguments) {
-        String pattern = lookup(locale, key);
+        String pattern = overrides.get(key);
+        if (pattern == null) pattern = lookup(locale, key);
         if (pattern == null && !DEFAULT_LOCALE.equals(locale)) pattern = lookup(DEFAULT_LOCALE, key);
         if (pattern == null || !placeholders(pattern).equals(placeholders(english))) pattern = english;
         if (arguments == null || arguments.length == 0) return pattern;
