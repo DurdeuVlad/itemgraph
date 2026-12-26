@@ -12,6 +12,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
@@ -28,6 +29,9 @@ public class ItemGraph {
     public ItemGraph(IEventBus modEventBus, ModContainer modContainer) {
         LOGGER.info("ItemGraph initializing...");
         modContainer.registerConfig(ModConfig.Type.SERVER, ItemGraphConfig.SPEC);
+        modContainer.registerConfig(ModConfig.Type.COMMON, ItemGraphConfig.CONNECTION_SPEC, ItemGraphConfig.CONNECTION_FILE);
+        modEventBus.addListener((ModConfigEvent.Loading event) -> onServerConfigRead(event));
+        modEventBus.addListener((ModConfigEvent.Reloading event) -> onServerConfigRead(event));
         RuntimeInformationPort runtimeInformation = new RuntimeInformationPort() {
             @Override
             public String modVersion() {
@@ -66,6 +70,17 @@ public class ItemGraph {
         // ContainerInteractionTracker watches so player-driven transfers are observed
         // as interval-bounded session net deltas (GUI clicks never traverse IItemHandler).
         NeoForge.EVENT_BUS.register(new com.itemgraph.listener.ContainerSessionListener());
+    }
+
+    /**
+     * Runs before players can join and again whenever the file changes. A client also reads the server config that
+     * a remote server sent; it has no current server then, and another server's login must not be stored here.
+     */
+    private static void onServerConfigRead(ModConfigEvent event) {
+        if (event.getConfig().getSpec() == ItemGraphConfig.SPEC
+                && net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer() != null) {
+            ItemGraphConfig.moveConnectionOutOfServerConfig();
+        }
     }
 
     private void onRegisterCommands(RegisterCommandsEvent event) {

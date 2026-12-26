@@ -6,7 +6,11 @@ import com.itemgraph.i18n.ItemGraphLanguage;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 public class ItemGraphConfig {
+    /** File name of {@link #CONNECTION_SPEC} in the config folder. */
+    public static final String CONNECTION_FILE = "itemgraph-database.toml";
+
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
+    private static final ModConfigSpec.Builder CONNECTION_BUILDER = new ModConfigSpec.Builder();
 
     public static final ModConfigSpec.ConfigValue<String> DATABASE_PATH;
     public static final ModConfigSpec.ConfigValue<String> LANGUAGE;
@@ -34,6 +38,11 @@ public class ItemGraphConfig {
     public static final ModConfigSpec.ConfigValue<Integer> MERGE_AUTOMATION_SECONDS;
     public static final ModConfigSpec.ConfigValue<Boolean> AMBIENT_EVENTS;
 
+    private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
+
+    /** Connection keys that versions up to 1.0.6 kept in the server config, now always empty there. */
+    static final java.util.Map<String, ModConfigSpec.ConfigValue<?>> MOVED_KEYS = new java.util.LinkedHashMap<>();
+
     /**
      * Fallback used when the NeoForge config spec is not loaded (unit tests, or a
      * correlation pass that somehow runs before config load).
@@ -56,24 +65,16 @@ public class ItemGraphConfig {
         });
 
         DATABASE_BACKEND = defineString(BUILDER.comment(
-                "ItemGraph storage backend: sqlite, mysql, mariadb, or mysql_mariadb"),
+                "ItemGraph storage backend: sqlite, mysql, mariadb, or mysql_mariadb.",
+                "The address and login of a MySQL/MariaDB server go in config/" + CONNECTION_FILE),
                 "database_backend", "general.database_backend", "sqlite");
-        DATABASE_HOST = defineString(BUILDER.comment("MySQL/MariaDB host; ignored when database_backend=sqlite"),
-                "database_host", "general.database_host", "127.0.0.1");
-        DATABASE_PORT = defineInteger(BUILDER.comment("MySQL/MariaDB port; ignored when database_backend=sqlite"),
-                "database_port", "general.database_port", 3306, 1, 65_535);
-        DATABASE_NAME = defineString(BUILDER.comment("MySQL/MariaDB database name; ignored when database_backend=sqlite"),
-                "database_name", "general.database_name", "itemgraph");
-        DATABASE_USERNAME = defineString(BUILDER.comment("MySQL/MariaDB username; ignored when database_backend=sqlite"),
-                "database_username", "general.database_username", "itemgraph");
-        DATABASE_PASSWORD = defineString(BUILDER.comment("MySQL/MariaDB password; ignored when database_backend=sqlite"),
-                "database_password", "general.database_password", "");
-        DATABASE_SSL_MODE = defineString(
-                BUILDER.comment("MySQL/MariaDB TLS mode: disable, trust, verify-ca, or verify-full"),
-                "database_ssl_mode", "general.database_ssl_mode", "disable");
-        DATABASE_CONNECTION_TIMEOUT_MS = defineInteger(
-                BUILDER.comment("Connection and socket timeout for MySQL/MariaDB in milliseconds"),
-                "database_connection_timeout_ms", "general.database_connection_timeout_ms", 5_000, 250, 120_000);
+        defineMovedString("database_host");
+        defineMovedInteger("database_port", 1, 65_535);
+        defineMovedString("database_name");
+        defineMovedString("database_username");
+        defineMovedString("database_password");
+        defineMovedString("database_ssl_mode");
+        defineMovedInteger("database_connection_timeout_ms", 250, 120_000);
 
         GRIEFLOGGER_INTEGRATION_ENABLED = defineBoolean(
                 BUILDER.comment("Enable optional read-only GriefLogger row sync and explicit historical import; disabled by default"),
@@ -165,7 +166,115 @@ public class ItemGraphConfig {
         BUILDER.pop();
     }
 
+    static {
+        CONNECTION_BUILDER.comment("MySQL/MariaDB connection, used only when database_backend in itemgraph-server.toml",
+                "is mysql, mariadb, or mysql_mariadb. This file stays on the server. Restart after changing").push("general");
+        DATABASE_HOST = defineString(CONNECTION_BUILDER.comment("MySQL/MariaDB host"),
+                "database_host", "general.database_host", "127.0.0.1");
+        DATABASE_PORT = defineInteger(CONNECTION_BUILDER.comment("MySQL/MariaDB port"),
+                "database_port", "general.database_port", 3306, 1, 65_535);
+        DATABASE_NAME = defineString(CONNECTION_BUILDER.comment("MySQL/MariaDB database name"),
+                "database_name", "general.database_name", "itemgraph");
+        DATABASE_USERNAME = defineString(CONNECTION_BUILDER.comment("MySQL/MariaDB username"),
+                "database_username", "general.database_username", "itemgraph");
+        DATABASE_PASSWORD = defineString(CONNECTION_BUILDER.comment("MySQL/MariaDB password"),
+                "database_password", "general.database_password", "");
+        DATABASE_SSL_MODE = defineString(
+                CONNECTION_BUILDER.comment("MySQL/MariaDB TLS mode: disable, trust, verify-ca, or verify-full"),
+                "database_ssl_mode", "general.database_ssl_mode", "disable");
+        DATABASE_CONNECTION_TIMEOUT_MS = defineInteger(
+                CONNECTION_BUILDER.comment("Connection and socket timeout for MySQL/MariaDB in milliseconds"),
+                "database_connection_timeout_ms", "general.database_connection_timeout_ms", 5_000, 250, 120_000);
+        CONNECTION_BUILDER.pop();
+    }
+
+    /** Sent by NeoForge as raw text to every player who joins, so nothing secret may stay in it. */
     public static final ModConfigSpec SPEC = BUILDER.build();
+
+    /** Registered as a COMMON config, which never leaves the server. */
+    public static final ModConfigSpec CONNECTION_SPEC = CONNECTION_BUILDER.build();
+
+    private static ModConfigSpec.Builder movedKey() {
+        return BUILDER.comment("Moved to config/" + CONNECTION_FILE + ". Do not enter it here: players receive this file when they join");
+    }
+
+    private static void defineMovedString(String path) {
+        MOVED_KEYS.put(path, defineString(movedKey(), path, "general." + path, ""));
+    }
+
+    private static void defineMovedInteger(String path, int minimum, int maximum) {
+        String key = "general." + path;
+        MOVED_KEYS.put(path, movedKey().define(java.util.List.of(path), () -> 0, value -> value != null
+                && (Integer.valueOf(0).equals(value) || isIntegerInRange(value, key, minimum, maximum)), Integer.class));
+    }
+
+    /**
+     * Moves connection details that an owner entered in the server config, where versions up to 1.0.6 kept them,
+     * to {@link #CONNECTION_SPEC} and empties them in the server config. A connection that is already set up in
+     * the new file wins. Throws if a file cannot be written, which stops the server instead of leaving the
+     * password in a file that players receive.
+     *
+     * @return true if the server config held anything
+     */
+    public static synchronized boolean moveConnectionOutOfServerConfig() {
+        var entered = new java.util.LinkedHashMap<ModConfigSpec.ConfigValue<Object>, Object>();
+        boolean conflict = false;
+        boolean changed = false;
+        for (var moved : MOVED_KEYS.entrySet()) {
+            Object old = moved.getValue().get();
+            if (old.equals(moved.getValue().getDefault())) {
+                continue;
+            }
+            ModConfigSpec.ConfigValue<Object> target = connectionValue(moved.getKey());
+            entered.put(target, old);
+            changed |= !old.equals(target.get());
+            conflict |= !old.equals(target.get()) && !target.get().equals(target.getDefault());
+        }
+        if (entered.isEmpty()) {
+            return false;
+        }
+        boolean hadPassword = !MOVED_KEYS.get("database_password").get().equals("");
+        if (changed && !conflict) {
+            entered.forEach(ModConfigSpec.ConfigValue::set);
+            CONNECTION_SPEC.save();
+        }
+        for (var moved : MOVED_KEYS.values()) {
+            clear(moved);
+        }
+        SPEC.save();
+
+        if (conflict) {
+            LOGGER.warn("Ignored and removed the MySQL/MariaDB connection settings in itemgraph-server.toml: "
+                    + "config/{} already has its own. Change the connection there.", CONNECTION_FILE);
+        } else if (changed) {
+            LOGGER.info("Moved the MySQL/MariaDB connection settings from itemgraph-server.toml to config/{}.",
+                    CONNECTION_FILE);
+        }
+        if (hadPassword && (changed || conflict)) {
+            LOGGER.warn("itemgraph-server.toml contained a database password. NeoForge sends that file to every player "
+                    + "who joins, so change the password of that database user and enter the new one in config/{}.",
+                    CONNECTION_FILE);
+        }
+        return true;
+    }
+
+    private static <T> void clear(ModConfigSpec.ConfigValue<T> moved) {
+        moved.set(moved.getDefault());
+    }
+
+    @SuppressWarnings("unchecked") // each pair is declared with the same type
+    private static ModConfigSpec.ConfigValue<Object> connectionValue(String path) {
+        return (ModConfigSpec.ConfigValue<Object>) (Object) switch (path) {
+            case "database_host" -> DATABASE_HOST;
+            case "database_port" -> DATABASE_PORT;
+            case "database_name" -> DATABASE_NAME;
+            case "database_username" -> DATABASE_USERNAME;
+            case "database_password" -> DATABASE_PASSWORD;
+            case "database_ssl_mode" -> DATABASE_SSL_MODE;
+            case "database_connection_timeout_ms" -> DATABASE_CONNECTION_TIMEOUT_MS;
+            default -> throw new IllegalArgumentException(path);
+        };
+    }
 
     private static ModConfigSpec.ConfigValue<String> defineString(ModConfigSpec.Builder builder, String path,
             String key, String defaultValue) {
@@ -199,15 +308,19 @@ public class ItemGraphConfig {
             if (value == null) {
                 return false;
             }
-            if (!(value instanceof Integer integer)) {
-                throw invalidType(key, "integer", value);
-            }
-            if (integer < minimum || integer > maximum) {
-                throw new IllegalArgumentException(key + " must be between " + minimum + " and " + maximum
-                        + ", got: " + integer);
-            }
-            return true;
+            return isIntegerInRange(value, key, minimum, maximum);
         }, Integer.class);
+    }
+
+    private static boolean isIntegerInRange(Object value, String key, int minimum, int maximum) {
+        if (!(value instanceof Integer integer)) {
+            throw invalidType(key, "integer", value);
+        }
+        if (integer < minimum || integer > maximum) {
+            throw new IllegalArgumentException(key + " must be between " + minimum + " and " + maximum
+                    + ", got: " + integer);
+        }
+        return true;
     }
 
     private static IllegalArgumentException invalidType(String key, String expected, Object actual) {
