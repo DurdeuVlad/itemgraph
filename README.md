@@ -119,7 +119,8 @@ the [configuration reference](docs/CONFIGURATION.md); the essentials:
 | Optional non-unique lookup indexes | Enabled by default. Set NeoForge `storage.use_indexes=false` or Fabric `use_indexes=false` and restart to drop them; set `true` and restart to recreate. Required unique indexes stay for deduplication; MySQL/MariaDB also retain an index when it alone supports a foreign key |
 | Query page size | Output defaults to ten rows; `[limit]` asks for more, up to `query.max_page_size`/`max_page_size` (range 1–100) |
 
-NeoForge's database connection keys are under `general`; the index setting is
+NeoForge's database connection keys are under `general` in
+`config/itemgraph-database.toml`; the index setting is
 under `storage` in its server TOML. Evidence is kept forever by
 default; a [retention setting and `/ig purge`](docs/CONFIGURATION.md#deleting-old-evidence)
 delete old records when you ask for it. Legacy V3–V5 topology
