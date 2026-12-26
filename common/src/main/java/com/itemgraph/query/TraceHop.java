@@ -28,6 +28,7 @@ import java.util.List;
  * @param confidence   null for OBSERVED or synthetic INFERRED hops; persisted inferred rows require a score
  * @param detail       action type for OBSERVED, short inference description for INFERRED
  * @param item         related fingerprint, or null when unavailable
+ * @param containedIn  the shulker box, bundle or other holder that moved with the item inside, else null
  * @param source       OBSERVATION, TRANSFORMATION, or INFERRED_EDGE row source
  */
 public record TraceHop(
@@ -46,7 +47,8 @@ public record TraceHop(
         String reasonCode,
         List<String> candidateEvidenceIds,
         boolean candidateEvidenceTruncated,
-        int quantityImpact
+        int quantityImpact,
+        FingerprintRef containedIn
 ) {
 
     public enum Kind {
@@ -76,6 +78,32 @@ public record TraceHop(
                 && (reasonCode == null || reasonCode.isBlank())) {
             throw new IllegalArgumentException("ambiguous and unresolved hops require a reason code");
         }
+    }
+
+    public TraceHop(Kind kind, long refId, NodeRef origin, NodeRef destination, int amount, long timestampMs,
+                    long endMs, Double confidence, String detail, FingerprintRef item, Source source,
+                    EventTaxonomy.EvidenceClass evidenceClass, String reasonCode, List<String> candidateEvidenceIds,
+                    boolean candidateEvidenceTruncated, int quantityImpact) {
+        this(kind, refId, origin, destination, amount, timestampMs, endMs, confidence, detail, item, source,
+                evidenceClass, reasonCode, candidateEvidenceIds, candidateEvidenceTruncated, quantityImpact, null);
+    }
+
+    TraceHop withItem(FingerprintRef newItem) {
+        return new TraceHop(kind, refId, origin, destination, amount, timestampMs, endMs, confidence, detail, newItem,
+                source, evidenceClass, reasonCode, candidateEvidenceIds, candidateEvidenceTruncated, quantityImpact,
+                containedIn);
+    }
+
+    /** This movement of a holder, told as the movement of {@code amountInside} of {@code content} in each of them. */
+    TraceHop insideOf(FingerprintRef content, int amountInside) {
+        return new TraceHop(kind, refId, origin, destination, times(amount, amountInside), timestampMs, endMs,
+                confidence, detail + " [inside fingerprint#" + item.id() + " " + item.itemId() + "]", content, source,
+                evidenceClass, reasonCode, candidateEvidenceIds, candidateEvidenceTruncated,
+                times(quantityImpact, amountInside), item.withContents(null));
+    }
+
+    private static int times(int holders, int inside) {
+        return (int) Math.min(Integer.MAX_VALUE, (long) holders * inside);
     }
 
     /** Source-compatible constructor for observed and inferred rows created by existing callers. */
@@ -146,6 +174,10 @@ public record TraceHop(
             detail += " [queue overflow recovery]";
         } else if ("merged_transfers".equals(obs.captureType())) {
             detail += " [merged transfers]";
+        } else if ("container_placed_with_contents".equals(obs.captureType())) {
+            detail += " [came with the placed container]";
+        } else if ("player_container_break_contents".equals(obs.captureType()) && obs.itemEntityUuid() != null) {
+            detail += " [still inside the broken container's item]";
         }
         if (obs.evidenceEventUuid() != null) {
             detail += " [evidence_event_id=" + obs.evidenceEventUuid()

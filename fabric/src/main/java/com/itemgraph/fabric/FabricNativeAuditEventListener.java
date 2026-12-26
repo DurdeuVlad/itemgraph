@@ -5,6 +5,7 @@ import com.itemgraph.fabric.mixin.BucketItemAccessor;
 import com.itemgraph.ingest.InternalObservationService;
 import com.itemgraph.audit.AdminMutationCapture;
 import com.itemgraph.audit.ContainerBreakCapture;
+import com.itemgraph.audit.ContainerPlacementCapture;
 import com.itemgraph.audit.TransformationOutputEvidence;
 import com.itemgraph.ingest.EntityInteractionEvidence;
 import com.itemgraph.canon.CanonicalItem;
@@ -95,7 +96,16 @@ public final class FabricNativeAuditEventListener {
     private static final int MAX_DEATH_DROP_SCOPE_DEPTH = 16;
     private static final ThreadLocal<Deque<LivingEntity>> NON_PLAYER_DEATH_DROP_SCOPES = new ThreadLocal<>();
 
-    private record ContainerBreakAttempt(ContainerBreakCapture.Snapshot snapshot) { }
+    private static final class ContainerBreakAttempt {
+        private final ContainerBreakCapture.Snapshot snapshot;
+        private final BlockPos position;
+        private boolean succeeded;
+
+        private ContainerBreakAttempt(ContainerBreakCapture.Snapshot snapshot, BlockPos position) {
+            this.snapshot = snapshot;
+            this.position = position.immutable();
+        }
+    }
 
     private record DropCapture(Set<ItemEntity> addedEntities, String actionType) {
     }
@@ -219,9 +229,9 @@ public final class FabricNativeAuditEventListener {
                 }
                 attempts.push(new ContainerBreakAttempt(ContainerBreakCapture.begin(
                         player instanceof ServerPlayer serverPlayer ? serverPlayer : null,
-                        serverLevel, pos, state, blockEntity)));
+                        serverLevel, pos, state, blockEntity), pos));
             } else {
-                attempts.push(new ContainerBreakAttempt(null));
+                attempts.push(new ContainerBreakAttempt(null, pos));
             }
             return true;
         });
@@ -237,10 +247,11 @@ public final class FabricNativeAuditEventListener {
                         BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString(), null,
                         supersessionPositions);
             }
-            completeContainerBreakAttempt(true);
+            Deque<ContainerBreakAttempt> attempts = PENDING_CONTAINER_BREAKS.get();
+            if (attempts != null && !attempts.isEmpty()) attempts.peek().succeeded = true;
         });
         PlayerBlockBreakEvents.CANCELED.register((level, player, pos, state, blockEntity) -> {
-            completeContainerBreakAttempt(false);
+            finishContainerBreak(pos);
             if (player instanceof ServerPlayer serverPlayer && level instanceof ServerLevel) {
                 AdminMutationCapture.finishCreativeBlockBreakSafely(serverPlayer, pos, true, false);
             }
@@ -323,12 +334,16 @@ public final class FabricNativeAuditEventListener {
         });
     }
 
-    private static void completeContainerBreakAttempt(boolean successful) {
+    /** Called when the game is done with a break. Its drops appear after {@code PlayerBlockBreakEvents.AFTER}. */
+    public static void finishContainerBreak(BlockPos position) {
         Deque<ContainerBreakAttempt> attempts = PENDING_CONTAINER_BREAKS.get();
-        if (attempts == null || attempts.isEmpty()) return;
-        ContainerBreakAttempt attempt = attempts.pop();
+        if (attempts == null || attempts.stream().noneMatch(attempt -> attempt.position.equals(position))) return;
+        ContainerBreakAttempt attempt;
+        do {
+            attempt = attempts.pop();
+            ContainerBreakCapture.complete(attempt.snapshot, attempt.succeeded);
+        } while (!attempt.position.equals(position));
         if (attempts.isEmpty()) PENDING_CONTAINER_BREAKS.remove();
-        ContainerBreakCapture.complete(attempt.snapshot(), successful);
     }
 
     public static void onDisconnect(ServerPlayer player) {
@@ -788,6 +803,7 @@ public final class FabricNativeAuditEventListener {
         String entityUuid = entity.getUUID().toString();
         if (entity instanceof ItemEntity itemEntity) {
             ItemStack stack = itemEntity.getItem();
+            ContainerBreakCapture.itemAppeared(itemEntity);
             com.itemgraph.audit.EntityLifecycleCapture.submit("ITEM_ENTITY_SPAWN", dimension,
                     entity.getX(), entity.getY(), entity.getZ(),
                     stack.isEmpty() ? null : BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(),
@@ -1450,6 +1466,7 @@ public final class FabricNativeAuditEventListener {
                         placement.player().getGameProfile().getName(),
                         placement.level().dimension().location().toString(), cell, blockId);
             }
+            ContainerPlacementCapture.record(placement.player(), placement.level(), placement.position());
         } catch (RuntimeException failure) {
             LOGGER.error("ItemGraph could not record a block placement", failure);
         }

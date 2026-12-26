@@ -9,6 +9,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -17,7 +18,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /** Immutable pre-break snapshot for successful player destruction of container block entities. */
@@ -38,6 +41,11 @@ public final class ContainerBreakCapture {
         }
     }
 
+    /** The item that a broken container left behind with everything still inside, such as a shulker box. */
+    private record FilledItem(String itemId, String entityUuid) { }
+
+    /** Set while a break is running, once that item has appeared in the world. */
+    private static final ThreadLocal<Map<String, FilledItem>> FILLED_ITEMS = ThreadLocal.withInitial(HashMap::new);
     private static final ThreadLocal<Deque<Snapshot>> ACTIVE_BREAKS = new ThreadLocal<>();
 
     private ContainerBreakCapture() { }
@@ -113,6 +121,39 @@ public final class ContainerBreakCapture {
         return snapshot.breakEventId();
     }
 
+    /**
+     * Tells the running break which item appeared in the world. When that item holds exactly what the
+     * container held, the contents left inside it: they are linked to that item instead of an unknown place.
+     */
+    public static void itemAppeared(ItemEntity entity) {
+        Deque<Snapshot> active = ACTIVE_BREAKS.get();
+        if (active == null || active.isEmpty() || entity == null) return;
+        Snapshot snapshot = active.peek();
+        ItemStack stack = entity.getItem();
+        if (snapshot.slots().isEmpty() || stack.getCount() != 1
+                || !entity.level().dimension().location().toString().equals(snapshot.levelName())) return;
+        CanonicalItem item = ItemCanonicalizer.canonicalizeStack(stack);
+        if (!item.contents().isEmpty() && inside(item).equals(inside(snapshot))) {
+            FILLED_ITEMS.get().put(snapshot.eventId(), new FilledItem(item.itemId(), entity.getUUID().toString()));
+        }
+    }
+
+    private static Map<String, Long> inside(CanonicalItem holder) {
+        Map<String, Long> amounts = new HashMap<>();
+        holder.contents().forEach(content ->
+                amounts.merge(content.item().fingerprintHash(), (long) content.count(), Long::sum));
+        return amounts;
+    }
+
+    private static Map<String, Long> inside(Snapshot snapshot) {
+        Map<String, Long> amounts = new HashMap<>();
+        for (Slot slot : snapshot.slots()) {
+            amounts.merge(slot.item().fingerprintHash(), (long) slot.count(), Long::sum);
+            inside(slot.item()).forEach((hash, count) -> amounts.merge(hash, count * slot.count(), Long::sum));
+        }
+        return amounts;
+    }
+
     /** Enqueues immutable evidence only after the loader confirms that the break succeeded. */
     public static void complete(Snapshot snapshot, boolean success) {
         if (snapshot == null) return;
@@ -121,6 +162,8 @@ public final class ContainerBreakCapture {
             active.removeFirstOccurrence(snapshot);
             if (active.isEmpty()) ACTIVE_BREAKS.remove();
         }
+        FilledItem filledItem = FILLED_ITEMS.get().remove(snapshot.eventId());
+        if (FILLED_ITEMS.get().isEmpty()) FILLED_ITEMS.remove();
         if (!success) return;
         InternalObservationService service = InternalObservationService.getInstance();
         if (snapshot.unresolvedReason() != null) {
@@ -149,19 +192,23 @@ public final class ContainerBreakCapture {
             details.addProperty("actor_status", "PLAYER");
             details.addProperty("endpoint_type", "CONTAINER");
             details.addProperty("evidence_class", "OBSERVED");
+            if (filledItem != null) addFilledItem(details, filledItem);
             observations.add(new InternalObservationService.InternalObservation(
                     snapshot.timestampMs(), "REMOVE_ITEM", snapshot.playerUuid(), snapshot.playerName(),
                     snapshot.levelName(), snapshot.playerX(), snapshot.playerY(), snapshot.playerZ(),
                     snapshot.levelName(), (double) snapshot.x(), (double) snapshot.y(), (double) snapshot.z(),
-                    "DESTROYED_CONTAINER", slot.item().itemId(), bytes(details), slot.item(), slot.count(),
-                    null, null, InternalObservationService.sourceEventIdForUuid(eventId), eventId));
+                    filledItem == null ? "DESTROYED_CONTAINER" : "CONTAINER_ITEM_DROP",
+                    slot.item().itemId(), bytes(details), slot.item(), slot.count(),
+                    filledItem == null ? null : filledItem.entityUuid(), null, InternalObservationService.sourceEventIdForUuid(eventId), eventId));
         }
 
         // Admit all slot rows with their parent event as one bounded evidence group.
         JsonObject details = eventDetails(snapshot, "observed");
         details.addProperty("stack_slots", snapshot.slots().size());
         details.addProperty("total_items", snapshot.slots().stream().mapToInt(Slot::count).sum());
-        if (!snapshot.slots().isEmpty()) {
+        if (filledItem != null) {
+            addFilledItem(details, filledItem);
+        } else if (!snapshot.slots().isEmpty()) {
             details.addProperty("drop_link_status", "UNRESOLVED");
             details.addProperty("drop_link_reason", "CONTAINER_DROP_RELATIONSHIP_NOT_AUTHORITATIVELY_LINKED");
         }
@@ -172,7 +219,7 @@ public final class ContainerBreakCapture {
                 InternalObservationService.sourceEventIdForUuid(snapshot.eventId()), snapshot.eventId(), List.of());
         List<InternalObservationService.InternalAuditEvent> auditEvents = new ArrayList<>();
         auditEvents.add(successEvent);
-        if (!snapshot.slots().isEmpty()) {
+        if (!snapshot.slots().isEmpty() && filledItem == null) {
             String dropUnresolvedEventId = UUID.nameUUIDFromBytes(
                     (snapshot.eventId() + ":drop-link-unresolved").getBytes(StandardCharsets.UTF_8)).toString();
             JsonObject dropUnresolvedDetails = eventDetails(snapshot, "unresolved");
@@ -197,6 +244,12 @@ public final class ContainerBreakCapture {
                     snapshot.blockId(), "reason=CONTAINER_OBSERVATION_QUEUE_REJECTED", bytes(rejectedDetails),
                     InternalObservationService.sourceEventIdForUuid(snapshot.eventId()), snapshot.eventId(), List.of()));
         }
+    }
+
+    private static void addFilledItem(JsonObject details, FilledItem filledItem) {
+        details.addProperty("drop_link_status", "INSIDE_DROPPED_ITEM");
+        details.addProperty("dropped_item_id", filledItem.itemId());
+        details.addProperty("dropped_item_entity_uuid", filledItem.entityUuid());
     }
 
     private static JsonObject eventDetails(Snapshot snapshot, String outcome) {

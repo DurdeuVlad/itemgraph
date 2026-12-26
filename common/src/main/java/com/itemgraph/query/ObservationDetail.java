@@ -214,7 +214,16 @@ public record ObservationDetail(
                 candidateIds, truncated);
         return new ObservationDetail(id, sourceType, sourceEventId, timestampMs, origin, destination,
                 fingerprint, actionType, amount, correlatedAtMs, correlationStatus, itemEntityUuid,
-                timestampEndMs, captureType, enriched, dispositionReason);
+                timestampEndMs, captureType, enriched, dispositionReason, evidenceEventUuid, parentEventUuid,
+                breakEventUuid, mutationEventUuid, commandAttemptEventUuid);
+    }
+
+    /** The same observation with more known about its item. */
+    ObservationDetail withFingerprint(FingerprintRef item) {
+        return new ObservationDetail(id, sourceType, sourceEventId, timestampMs, origin, destination,
+                item, actionType, amount, correlatedAtMs, correlationStatus, itemEntityUuid,
+                timestampEndMs, captureType, sourceGroup, dispositionReason, evidenceEventUuid, parentEventUuid,
+                breakEventUuid, mutationEventUuid, commandAttemptEventUuid);
     }
 
     /** Retired pre-use quantity rows remain visible as unresolved evidence. */

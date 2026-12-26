@@ -107,7 +107,7 @@ public final class ExplainQueryService {
                         rs.getLong("e_id"),
                         from,
                         to,
-                        fingerprint,
+                        ItemContentQueries.withContents(conn, fingerprint),
                         rs.getInt("e_amount"),
                         rs.getLong("e_time_start"),
                         rs.getLong("e_time_end"),

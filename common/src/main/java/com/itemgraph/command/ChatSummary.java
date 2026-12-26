@@ -24,6 +24,10 @@ final class ChatSummary {
     private static final java.util.regex.Pattern CHANGE = java.util.regex.Pattern.compile(
             "^\\[TRANSFORMATION (\\S+) (<-|->) ");
 
+    /** Written last into the details by the lookup, see UnifiedEvidenceQueryService. */
+    private static final java.util.regex.Pattern HOLDING = java.util.regex.Pattern.compile(" holding=\\[(.*)]$",
+            java.util.regex.Pattern.DOTALL);
+
     static String of(TraceHop hop, boolean showItem, long nowMs) {
         var change = CHANGE.matcher(hop.detail() == null ? "" : hop.detail());
         if (hop.source() == TraceHop.Source.TRANSFORMATION && change.find()) {
@@ -41,7 +45,10 @@ final class ChatSummary {
                             place(hop.origin()), action(change.group(1)), String.valueOf(hop.amount()),
                             item(hop.item()), tag(hop.evidenceClass(), null));
         }
-        String item = showItem ? " " + item(hop.item()) : "";
+        String item = hop.containedIn() != null
+                ? " " + (showItem ? item(hop.item()) + " " : "")
+                        + text("chat.inside", "inside {0}", item(hop.containedIn()))
+                : showItem ? " " + item(hop.item()) + holding(hop.item() == null ? null : hop.item().contents()) : "";
         return text("chat.trace_row", "{0}: {1} -> {2}, {3}x{4}{5}", ago(hop.timestampMs(), nowMs),
                 place(hop.origin()), place(hop.destination()), String.valueOf(hop.amount()), item,
                 hop.kind() == TraceHop.Kind.OBSERVED && hop.detail() != null
@@ -51,18 +58,21 @@ final class ChatSummary {
 
     static String of(UnifiedEvidenceDetail row, long nowMs) {
         String quantity = row.quantity() == null || row.quantity() == 0 ? "" : " " + row.quantity() + "x";
+        var inside = HOLDING.matcher(row.detail() == null ? "" : row.detail());
         return row(row.timestampMs(), nowMs, row.playerName(), row.actionType(), quantity, row.subjectId(),
+                inside.find() ? holding(inside.group(1)) : "",
                 row.x(), row.y(), row.z(), tag(row.evidenceClass()));
     }
 
     static String of(AuditEventDetail event, String evidenceClass, long nowMs) {
-        return row(event.timestampMs(), nowMs, event.playerName(), event.eventType(), "", event.subjectId(),
+        return row(event.timestampMs(), nowMs, event.playerName(), event.eventType(), "", event.subjectId(), "",
                 event.x(), event.y(), event.z(), tag(evidenceClass));
     }
 
     static String traceHeader(TraceResult result) {
         return text("chat.trace_header", "[ItemGraph] Trail of {0}, oldest first:", clean(result.fingerprint() == null
-                ? result.targetDescription() : item(result.fingerprint())));
+                ? result.targetDescription()
+                : item(result.fingerprint()) + holding(result.fingerprint().contents())));
     }
 
     /** @param radius searched blocks around the player, or null when the search was not local */
@@ -96,13 +106,13 @@ final class ChatSummary {
     }
 
     private static String row(long timestampMs, long nowMs, String actor, String action, String quantity,
-                              String subject, Double x, Double y, Double z, String tag) {
+                              String subject, String holding, Double x, Double y, Double z, String tag) {
         String where = x == null || y == null || z == null ? ""
                 : " " + text("chat.at", "at {0} {1} {2}", block(x), block(y), block(z));
         return text("chat.lookup_row", "{0}: {1}{2}{3}{4}{5}", ago(timestampMs, nowMs),
                 (actor == null || actor.isBlank() || actor.equals("unknown") || actor.startsWith("unknown holder (") // The tag already says so.
                         ? "" : clean(actor) + ", ") + action(action), quantity,
-                subject == null || subject.isBlank() ? "" : " " + clean(change(subject)), where, tag);
+                subject == null || subject.isBlank() ? "" : " " + clean(change(subject)) + holding, where, tag);
     }
 
     /** {@code REMOVE_ITEM} reads as {@code remove item}; IDs stay recognisable for filters. */
@@ -140,6 +150,12 @@ final class ChatSummary {
         if (item == null || item.itemId() == null) return text("chat.unknown_place", "unknown");
         return clean(item.customName() == null || item.customName().isBlank()
                 ? shortId(item.itemId()) : "'" + item.customName() + "'");
+    }
+
+    /** What a shulker box, bundle or other holder carries, or nothing. */
+    private static String holding(String contents) {
+        return contents == null || contents.isBlank() ? ""
+                : " " + text("chat.holding", "with {0}", clean(contents));
     }
 
     private static String tag(EvidenceClass evidence, Double confidence) {
