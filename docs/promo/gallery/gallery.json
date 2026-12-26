@@ -1,38 +1,62 @@
 [
-  {
-    "order": 1,
-    "file": "01-trail.jpg",
-    "title": "Follow a sword from chest to chest",
-    "description": "/ig trace item sword: Alice took it, dropped it, Bob picked it up and hid it in his chest."
-  },
-  {
-    "order": 2,
-    "file": "02-evidence.jpg",
-    "title": "Hover for the evidence",
-    "description": "Every line shows the exact time, item and places. Click it to see why ItemGraph thinks so."
-  },
-  {
-    "order": 3,
-    "file": "03-menu.jpg",
-    "title": "Browse the trail in a chest menu",
-    "description": "/ig gui item sword: newest step first. Players need no client mod for it."
-  },
-  {
-    "order": 4,
-    "file": "04-chest.jpg",
-    "title": "Who touched this chest?",
-    "description": "/ig trace container lists everything that went in and out of one block."
-  },
-  {
-    "order": 5,
-    "file": "05-player.jpg",
-    "title": "What did a player move?",
-    "description": "/ig trace player Bob: everything Bob received, picked up and stored."
-  },
-  {
-    "order": 6,
-    "file": "06-start.jpg",
-    "title": "Four commands to start with",
-    "description": "/ig help fits on one screen. Click a line to use the command."
-  }
+ {
+  "file": "01-stolen.jpg",
+  "title": "Somebody took your sword",
+  "description": "ItemGraph remembers where items go, so you can find out who has it now."
+ },
+ {
+  "file": "02-trail.jpg",
+  "title": "Follow it from hand to hand",
+  "description": "/ig trace item and the name: every chest and every player that had it, oldest first."
+ },
+ {
+  "file": "03-handover.jpg",
+  "title": "Even when it changes hands",
+  "description": "Bob throws it, Leo picks it up. ItemGraph saw both."
+ },
+ {
+  "file": "04-hidden.jpg",
+  "title": "To the vault under the floor",
+  "description": "Click a place in the trail and you are taken there."
+ },
+ {
+  "file": "05-found.jpg",
+  "title": "There it is",
+  "description": "The same sword, with the same enchantments, in the chest at the end of the trail."
+ },
+ {
+  "file": "06-evidence.jpg",
+  "title": "Hover over a line for the evidence",
+  "description": "Time, item, places and how sure it is. When ItemGraph did not see a step directly, it says so."
+ },
+ {
+  "file": "07-thief.jpg",
+  "title": "What did this player move?",
+  "description": "/ig trace player Bob lists everything Bob took, dropped and stored."
+ },
+ {
+  "file": "08-inspect.jpg",
+  "title": "Who touched this chest?",
+  "description": "/ig inspect on, then click any chest."
+ },
+ {
+  "file": "09-lost.jpg",
+  "title": "Died in the Nether? It is still tracked",
+  "description": "Items dropped by a death and picked up by someone else stay on the trail."
+ },
+ {
+  "file": "10-stash.jpg",
+  "title": "Hidden in a house across town",
+  "description": "Chests, players and items on the ground are all recorded."
+ },
+ {
+  "file": "11-menu.jpg",
+  "title": "Browse it in a chest menu",
+  "description": "/ig gui item: newest step first. Players need no client mod for it."
+ },
+ {
+  "file": "12-help.jpg",
+  "title": "Four commands to start with",
+  "description": "/ig help fits on one screen. Click a line to use the command."
+ }
 ]
