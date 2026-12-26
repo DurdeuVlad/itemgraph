@@ -110,6 +110,9 @@ short version.
 | `db=NOT CONNECTED` | Stored row counts are unavailable; the capture, queue, and performance diagnostics still print. Check the database settings and server log; preserve the database files. |
 | `dropped` is above zero | Some evidence was rejected or lost. Preserve logs, investigate queue/storage errors, and do not treat missing query results as proof that no event occurred. |
 
+If `/ig status` says `Not recorded, by choice of the server`, the owner left those events out. `/ig config history`
+shows since when, and [Choose what is recorded](CONFIGURATION.md#choose-what-is-recorded) explains it.
+
 For an empty result, check that capture was active before the event, that the event type
 is supported, and that the query's item/player/container, dimension, time range, and
 permissions match the incident. An empty result is not proof that the event did not happen.
@@ -489,7 +492,8 @@ listed boundary; `Planned` means there is no user-facing implementation to use y
 | Raw item-observation details | `/ig event <observationId>` or `/ig event event:<uuid>` | Shipped | `itemgraph.command` + `itemgraph.event` + `itemgraph.audit`; numeric IDs open observations; UUIDs open related observation, transformation, or unresolved evidence; read-only. |
 | Inference explanation and evidence links | `/ig explain <edgeId>` | Shipped | `itemgraph.command` + `itemgraph.explain` + `itemgraph.audit`; confidence is deterministic. |
 | Incident reports: export, share, and verify | `/ig export <filename> <filters>`, `/ig export full`, `/ig export verify`, `/ig export cancel`; `/ig help export` | Shipped | `itemgraph.command` + `itemgraph.export` + `itemgraph.audit`; `export full` and cancelling another player's job also need `itemgraph.export.full` (level 4 when unset). Player-only because radius uses your position. Redacted by default; at most 100 rows, 100 linked edges, and 4 MiB; saved in `<world>/itemgraph/exports`. Verification detects later edits; it does not prove who made the file. |
-| Delete old records | `/ig purge <days>`, then `/ig purge <days> confirm`; `/ig help purge` | Shipped | `itemgraph.command` + `itemgraph.purge` (level 4 when unset). At least 30 days in game, 1 from the console. Permanent. |
+| Delete old records | `/ig purge <days>`, then `/ig purge <days> confirm`; `/ig help purge` | Shipped | `itemgraph.command` + `itemgraph.purge` (level 4 when unset). At least 30 days in game (`retention.purge_minimum_days`), 1 from the console. Permanent. |
+| Change settings and choose what is recorded | `/ig config`, `/ig config get`, `set`, `reset`, `add`, `remove`, `history`; `/ig help config`; [configuration reference](CONFIGURATION.md#change-settings-by-command) | Shipped | `itemgraph.command` + `itemgraph.config` (level 4 when unset). Left-out events cannot be recovered. |
 | Exact item and UTC time filters | `/ig help lookup metadata`; `/ig help trace item filtered`; `/ig help gui item filtered` | Shipped | The base command's permissions + `itemgraph.metadata` (level 4 when unset). Equal metadata is not proof of the same physical item. |
 | Item, player, and container chronology | `/ig trace item|player|container ...` | Shipped | `itemgraph.command` + `itemgraph.trace` + `itemgraph.audit`; async, read-only, capped at 100 hops. |
 | Vanilla menu flow browser | `/ig gui item|player|container ...` | Shipped | `itemgraph.command` + `itemgraph.gui` + `itemgraph.audit`; player-only, read-only, up to nine entries/page (also capped by `query.max_page_size`). Numbered chat entries map left-to-right to the first menu row; hovering an entry labels its exact menu slot and shows selectable details. Page controls are below. See [menu](test-evidence/m8-flow-browser/page-1-menu.png), [row labels](test-evidence/m8-flow-browser/page-1-companion.png), and [detail](test-evidence/m8-flow-browser/observation-detail.png) screenshots. |

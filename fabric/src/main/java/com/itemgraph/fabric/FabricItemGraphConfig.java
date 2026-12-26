@@ -5,9 +5,6 @@ import com.itemgraph.config.ItemGraphOperationalSettings;
 import com.itemgraph.i18n.ItemGraphLanguage;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
 
@@ -18,45 +15,10 @@ record FabricItemGraphConfig(DatabaseSettings databaseSettings, Path griefLogger
                              int groundBridgeMaxSeconds, ItemGraphOperationalSettings operationalSettings,
                              String language) {
     static FabricItemGraphConfig load(Path gameDirectory, Path configDirectory) throws IOException {
-        Path configFile = configDirectory.resolve("itemgraph.properties");
-        Properties properties = new Properties();
-        if (Files.exists(configFile)) {
-            try (InputStream input = Files.newInputStream(configFile)) {
-                properties.load(input);
-            }
-        } else {
-            Files.createDirectories(configDirectory);
-            properties.setProperty("database_path", "itemgraph/itemgraph.db");
-            properties.setProperty("language", ItemGraphLanguage.DEFAULT_LOCALE);
-            properties.setProperty("database_backend", "sqlite");
-            properties.setProperty("database_host", "127.0.0.1");
-            properties.setProperty("database_port", "3306");
-            properties.setProperty("database_name", "itemgraph");
-            properties.setProperty("database_username", "itemgraph");
-            properties.setProperty("database_password", "");
-            properties.setProperty("database_ssl_mode", "disable");
-            properties.setProperty("database_connection_timeout_ms", "5000");
-            properties.setProperty("use_indexes", "true");
-            properties.setProperty("grieflogger_integration_enabled", "false");
-            properties.setProperty("grieflogger_auto_migrate", "true");
-            properties.setProperty("grieflogger_database_path", "database.db");
-            properties.setProperty("ground_bridge_max_seconds", "300");
-            properties.setProperty("max_page_size", Integer.toString(ItemGraphOperationalSettings.DEFAULT_MAX_PAGE_SIZE));
-            properties.setProperty("server_side_only", "true");
-            properties.setProperty("poll_interval_ms", Integer.toString(ItemGraphOperationalSettings.DEFAULT_QUEUE_POLL_INTERVAL_MS));
-            properties.setProperty("queue_frequency_ticks", Integer.toString(ItemGraphOperationalSettings.DEFAULT_QUEUE_FREQUENCY_TICKS));
-            properties.setProperty("max_batch_size", Integer.toString(ItemGraphOperationalSettings.DEFAULT_MAX_BATCH_SIZE));
-            properties.setProperty("database_heartbeat_interval_ms",
-                    Integer.toString(ItemGraphOperationalSettings.DEFAULT_DATABASE_HEARTBEAT_INTERVAL_MS));
-            properties.setProperty("capture_enabled", "true");
-            properties.setProperty("merge_automation_seconds",
-                    Integer.toString(ItemGraphOperationalSettings.DEFAULT_MERGE_AUTOMATION_SECONDS));
-            properties.setProperty("ambient_events", "false");
-            properties.setProperty("raw_evidence_retention", "indefinite");
-            try (OutputStream output = Files.newOutputStream(configFile)) {
-                properties.store(output, "ItemGraph server configuration");
-            }
-        }
+        FabricSettingsFile file = new FabricSettingsFile(configDirectory);
+        Path configFile = file.path();
+        file.addMissingSettings();
+        Properties properties = file.properties();
 
         int groundBridgeMaxSeconds = parseBoundedInt(properties, "ground_bridge_max_seconds", 300,
                 1, 86_400, configFile);

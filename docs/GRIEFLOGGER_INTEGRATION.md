@@ -151,6 +151,13 @@ whole history. Later ones add only the rows after the last one that was read, wh
 import, `grieflogger_history_snapshot_run`, and everything added since. If another GriefLogger database
 takes the place of the old one, its whole history is imported and shown instead.
 
+## What the settings leave out
+
+The [`record.*` switches and `exclude.*` lists](CONFIGURATION.md#choose-what-is-recorded) also apply to rows from
+GriefLogger. Otherwise GriefLogger would bring back what the owner left out. A left-out row is not copied, and turning a
+setting back on does not copy it later. Rows that were copied before stay, and so do
+GriefLogger's name tables (players, worlds, and materials), which hold no events. GriefLogger's own database is never changed.
+
 ## Integration principle
 
 ```text
