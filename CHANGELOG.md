@@ -6,6 +6,16 @@ Versions follow `MAJOR.MINOR.PATCH`. Before 1.0.0, minor versions could change b
 
 ## [Unreleased]
 
+## [1.1.1+mc1.20.1] - 2026-12-26
+
+A fix for servers on Forge. The Fabric version plays exactly like 1.1.0.
+
+### Fixed
+
+- **A typing mistake could empty your settings.** If you saved `itemgraph-server.toml` with a mistake while the server
+  was running, the file was empty after the next stop, so every setting in it went back to its default. Now the last
+  working settings stay, and what you typed is kept beside the file as `itemgraph-server-1.toml.bak`.
+
 ## [1.1.0+mc1.20.1] - 2026-12-26
 
 Make ItemGraph your own without code. Nothing changes until you change a setting.
