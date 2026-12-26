@@ -90,7 +90,7 @@ Everything is recorded by default. These settings are in NeoForge's `itemgraph-r
 | `record.world_changes` | `record_world_changes` | `true` | Changes without a player: explosions, pistons, fire, fluids, Endermen, falling blocks |
 | `record.automation` | `record_automation` | `true` | Items moved by hoppers, droppers, dispensers, and pipes. Off, a trail ends where a machine takes the item |
 | `record.crafting` | `record_crafting` | `true` | Crafting, smelting, trading, enchanting, brewing, anvils, and generated loot. Off, a trail ends where an item is turned into another one |
-| `record.item_contents` | `record_item_contents` | `true` | What is inside shulker boxes, bundles, and other items that carry items. Off, a trail ends where someone carries an item away inside a box. Turned on again, the gap is filled in at the next start |
+| `record.item_contents` | `record_item_contents` | `true` | What is inside shulker boxes, bundles, and other items that carry items. Off, a trail ends where someone carries an item away inside a box. Turned on again, the steps of the boxes themselves are filled in at the next start |
 
 Chests, drops, pickups, and deaths have no switch, because every trail is built from them. To stop all
 recording, use `capture.enabled`.
