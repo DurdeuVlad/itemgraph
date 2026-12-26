@@ -124,7 +124,8 @@ class ItemContentQueriesTest extends QueryTestBase {
         long nothing = insertFingerprint("itemgraph:non_item_endpoint", "none");
         try (var statement = conn.prepareStatement("""
                 INSERT INTO ig_item_transformations (transformation_type, player_node_id, source_fingerprint_id,
-                    result_fingerprint_id, quantity, timestamp_ms) VALUES ('LOOT_GENERATION', ?, ?, ?, 1, ?)""")) {
+                    result_fingerprint_id, quantity, timestamp_ms, event_level_id, event_x, event_y, event_z)
+                VALUES ('LOOT_GENERATION', ?, ?, ?, 1, ?, 'minecraft:overworld', 0, 0, 0)""")) {
             statement.setLong(1, player);
             statement.setLong(2, nothing);
             statement.setLong(3, box);
