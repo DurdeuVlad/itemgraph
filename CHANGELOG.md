@@ -6,6 +6,18 @@ Versions follow `MAJOR.MINOR.PATCH`. Before 1.0.0, minor versions could change b
 
 ## [Unreleased]
 
+## [1.0.8+mc1.20.1] - 2026-12-26
+
+### Fixed
+
+- On Forge, a very busy server could put ItemGraph's settings back to their defaults at the first start
+  after an update.
+- On Forge, saving `itemgraph-server.toml` or `itemgraph-database.toml` in a text editor while the server
+  runs no longer puts all settings back to their defaults.
+
+If you use 1.0.6 or older with MySQL or MariaDB, please update straight to this version. The Fabric file
+has no changes.
+
 ## [1.0.7+mc1.20.1] - 2026-12-26
 
 ### Changed
