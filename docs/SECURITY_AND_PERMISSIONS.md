@@ -82,7 +82,10 @@ player-scoped; permissions do not relax the existing session-token ownership che
   `PermissionGatherEvent.Nodes` and resolves them with `PermissionAPI`. The default
   node resolver is `ServerPlayer.createCommandSourceStack().hasPermission(2)`. Console
   and command-block sources use vanilla permission level 2 because NeoForge's node API
-  accepts a player.
+  accepts a player. The server builds a joining player's first command list before
+  `PlayerLoggedInEvent`, when LuckPerms does not know the player yet and throws. Until the
+  player is in the server's player list, ItemGraph therefore uses the vanilla level, and
+  it sends the command list again in `PlayerLoggedInEvent` if a node answers differently.
 - **Fabric 1.21.1:** ItemGraph embeds `fabric-permissions-api` `0.3.1`, so no extra
   API mod is required. `Permissions.check(source, node, 2)` uses the compatible
   permission-provider decision when present and vanilla permission level 2 when the

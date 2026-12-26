@@ -6,6 +6,18 @@ Versions follow `MAJOR.MINOR.PATCH`. Before 1.0.0, minor versions could change b
 
 ## [Unreleased]
 
+## [1.0.8] - 2026-12-26
+
+### Fixed
+
+- NeoForge: ItemGraph no longer stops players from joining when a permission mod such as LuckPerms has
+  not loaded them yet. The server asks which commands a player may see before that mod knows the player,
+  and the error dropped the player with "Invalid player data". ItemGraph now goes by operator level at
+  that moment and sends the player the right commands as soon as they are in.
+
+LuckPerms 5.4.140 for NeoForge 1.21.1 also stops every join by itself, without ItemGraph. This update
+cannot change that. The Fabric file has no changes.
+
 ## [1.0.7] - 2026-12-26
 
 ### Changed
