@@ -38,7 +38,24 @@ final class NativeCaptureCoverage {
     private static final int MAX_IDS_PER_QUERY = 500;
     private static final String NATIVE = "('ITEMGRAPH_INTERNAL', 'INTERNAL')";
 
-    record Event(String table, long timestampMs, String action, String playerUuid, String itemId, int amount) {}
+    /** @param text the typed chat message or command, null for every other table */
+    record Event(String table, long timestampMs, String action, String playerUuid, String itemId, int amount,
+                 String playerName, String world, String text) {
+        Event(String table, long timestampMs, String action, String playerUuid, String itemId, int amount) {
+            this(table, timestampMs, action, playerUuid, itemId, amount, null, null, null);
+        }
+
+        /** Whether the owner's settings leave this event out, so that GriefLogger does not bring it back. */
+        boolean leftOutBy(com.itemgraph.recording.RecordingRules rules) {
+            return switch (table) {
+                case "items", "containers" -> !rules.keepsItem(playerName, playerUuid, world, namespaced(itemId))
+                        || "CRAFT_ITEM".equals(action) && !rules.keepsCrafting();
+                case "blocks", "sessions", "chats", "commands" ->
+                        !rules.keepsEvent(action, playerName, playerUuid, world, namespaced(itemId), text);
+                default -> false;
+            };
+        }
+    }
 
     private record Session(long startedMs, long endedMs) {}
 

@@ -6,6 +6,7 @@ import com.itemgraph.db.DatabaseManager;
 import com.itemgraph.metrics.OperationalMetrics;
 import com.itemgraph.graph.NodeManager;
 import com.itemgraph.query.AuditEventQueryService;
+import com.itemgraph.recording.RecordingRules;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -392,6 +393,8 @@ public class InternalObservationService {
     }
 
     private volatile boolean ambientEvents;
+    private volatile RecordingRules recordingRules = RecordingRules.EVERYTHING;
+    private final java.util.concurrent.atomic.AtomicLong totalLeftOut = new java.util.concurrent.atomic.AtomicLong(0);
     private final RoutineTransferMerger routineTransfers = new RoutineTransferMerger();
     private int ticksSinceMergeSweep;
     private final BlockingQueue<InternalObservation> queue = new LinkedBlockingQueue<>(RECOVERY_QUEUE_CAPACITY);
@@ -496,6 +499,33 @@ public class InternalObservationService {
 
     public boolean recordsAmbientEvents() {
         return ambientEvents;
+    }
+
+    /** Changes what is left out from now on. Transfers merged so far still follow the old rules. */
+    public void configureRecording(RecordingRules rules) {
+        storeMergedTransfers(true);
+        recordingRules = rules;
+    }
+
+    public RecordingRules recordingRules() {
+        return recordingRules;
+    }
+
+    /** Records that the settings left out since the server started. */
+    public long getTotalLeftOut() {
+        return totalLeftOut.get();
+    }
+
+    /** Callers treat evidence that was left out on purpose like stored evidence, as with capture switched off. */
+    private boolean leavesOut(boolean kept) {
+        if (!kept) totalLeftOut.incrementAndGet();
+        return !kept;
+    }
+
+    private List<InternalObservation> withoutLeftOut(List<InternalObservation> observations) {
+        RecordingRules rules = recordingRules;
+        return rules.recordsEverything() ? observations
+                : observations.stream().filter(observation -> !leavesOut(rules.keeps(observation))).toList();
     }
 
     /** Retains source compatibility while using the production default flush cadence. */
@@ -935,7 +965,8 @@ public class InternalObservationService {
 
     /** Returns false when the transfer opens a new stream and the caller must submit it itself. */
     public boolean mergeRoutineTransfer(InternalObservation transfer) {
-        return transfer != null && captureEnabled && acceptingSubmissions && routineTransfers.merge(transfer);
+        return transfer != null && captureEnabled && acceptingSubmissions
+                && (leavesOut(recordingRules.keeps(transfer)) || routineTransfers.merge(transfer));
     }
 
     private void storeMergedTransfers(boolean everything) {
@@ -951,7 +982,7 @@ public class InternalObservationService {
         if (observation == null) {
             return false;
         }
-        if (!captureEnabled) {
+        if (!captureEnabled || leavesOut(recordingRules.keeps(observation))) {
             return true;
         }
         synchronized (observationQueueLock) {
@@ -1012,6 +1043,12 @@ public class InternalObservationService {
                     || auditEvents.stream().anyMatch(Objects::isNull)) {
                 return false;
             }
+            if (captureEnabled && !recordingRules.recordsEverything()) {
+                RecordingRules rules = recordingRules;
+                auditEvents = auditEvents.stream().filter(event -> !leavesOut(rules.keeps(event))).toList();
+                observations = withoutLeftOut(observations);
+                if (auditEvents.isEmpty()) return accepted = true;
+            }
             List<InternalAuditEvent> durableAuditEvents = new ArrayList<>(auditEvents);
             if (!observations.isEmpty()) {
                 durableAuditEvents.set(0, auditEvents.get(0).withRelatedObservations(observations));
@@ -1068,6 +1105,7 @@ public class InternalObservationService {
             if (!captureEnabled) {
                 return true;
             }
+            observations = withoutLeftOut(observations);
             if (observations.isEmpty()) {
                 return true;
             }
@@ -1123,7 +1161,7 @@ public class InternalObservationService {
             if (trans == null) {
                 return false;
             }
-            if (!captureEnabled) {
+            if (!captureEnabled || leavesOut(recordingRules.keeps(trans))) {
                 return true;
             }
             boolean ok;
@@ -1175,8 +1213,11 @@ public class InternalObservationService {
             if (event == null) {
                 return false;
             }
-            if (!captureEnabled) {
+            if (!captureEnabled || leavesOut(recordingRules.keeps(event))) {
                 return true;
+            }
+            if (!event.relatedObservations().isEmpty() && !recordingRules.recordsEverything()) {
+                event = event.withRelatedObservations(withoutLeftOut(event.relatedObservations()));
             }
             int eventRecordCount = 1 + event.relatedObservations().size();
             boolean ok;
@@ -1297,6 +1338,7 @@ public class InternalObservationService {
             totalEnqueued.set(0);
             totalPersisted.set(0);
             totalDropped.set(0);
+            totalLeftOut.set(0);
             totalPersistenceOutcomeUnknown.set(0);
             nativeCaptureBackpressureExhausted.set(0);
             totalTransformations.set(0);

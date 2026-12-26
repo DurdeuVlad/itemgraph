@@ -449,7 +449,6 @@ public final class QueryFormatter {
         return "  " + t("trace.legend", "[OBSERVED] = raw observation or recorded transformation. Use /ig event <id> only for observation# IDs; {0} [INFERRED] = reconstructed, see the evidence with /ig explain <id>.", transformationDetails);
     }
 
-    /** Says what a result can no longer cover, so deleted history never reads as "nothing happened". */
     /** The custom name in quotes, or the id without {@code minecraft:}. */
     public static String shortName(FingerprintRef item) {
         if (item.customName() != null && !item.customName().isBlank()) {
@@ -463,11 +462,23 @@ public final class QueryFormatter {
         return PREFIX + t("trace.closest", "Nothing is recorded as '{0}'. Showing {1}.", query, shortName(shown));
     }
 
+    /** Says what a result cannot cover, so a deleted or unrecorded event never reads as "nothing happened". */
     private static void addCleanupNote(List<String> lines) {
         long deletedBefore = com.itemgraph.retention.EvidenceCleanup.deletedBeforeMs();
         if (deletedBefore > 0) {
             lines.add("  " + t("cleanup.note", "Records before {0} were deleted by a cleanup.", formatTime(deletedBefore)));
         }
+        if (com.itemgraph.recording.RecordingHistory.hasGaps()) {
+            lines.add("  " + leftOutNote());
+        }
+    }
+
+    private static String leftOutNote() {
+        return t("recording.note", "The settings of this server leave some events out, or did so earlier: /ig status.");
+    }
+
+    private static String withLeftOutNote(String nothingFound) {
+        return com.itemgraph.recording.RecordingHistory.hasGaps() ? nothingFound + " " + leftOutNote() : nothingFound;
     }
 
     /** One timeline row. Provenance first, so it is never read as an unqualified fact. */
@@ -511,11 +522,11 @@ public final class QueryFormatter {
     }
 
     public static String traceNoSuchFingerprint(String query) {
-        return PREFIX + t("error.fingerprint_query_not_found", "No recorded item matches '{0}'. Check the spelling, or use an item id such as minecraft:bread.", query);
+        return withLeftOutNote(PREFIX + t("error.fingerprint_query_not_found", "No recorded item matches '{0}'. Check the spelling, or use an item id such as minecraft:bread.", query));
     }
 
     public static String traceNoSuchTarget(String target) {
-        return PREFIX + t("error.history_not_found", "No recorded history found for {0}.", target);
+        return withLeftOutNote(PREFIX + t("error.history_not_found", "No recorded history found for {0}.", target));
     }
 
     public static List<String> formatFingerprintCandidates(String query, List<FingerprintRef> candidates) {

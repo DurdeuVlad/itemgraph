@@ -686,14 +686,19 @@ class ItemGraphCommandsHelpTest {
                 "ItemGraph exposes its two named roots without GriefLogger command aliases");
         CommandNode<CommandSourceStack> root = dispatcher.getRoot().getChild("itemgraph");
         assertNotNull(root);
-        assertEquals(Set.of("help", "status", "near", "audit", "lookup", "ingest", "event", "explain", "page", "trace", "gui", "inspect", "goto", "export", "purge"),
+        assertEquals(Set.of("help", "status", "near", "audit", "lookup", "ingest", "event", "explain", "page", "trace", "gui", "inspect", "goto", "export", "purge", "config"),
                 root.getChildren().stream().map(CommandNode::getName).collect(Collectors.toSet()));
         assertEquals(Set.of("now", "history"), childNames(root, "ingest"));
         assertEquals(Set.of("item", "item-filtered", "player", "container"), childNames(root, "trace"));
         assertEquals(Set.of("item", "item-filtered", "player", "container"), childNames(root, "gui"));
         assertEquals(Set.of("on", "off", "status"), childNames(root, "inspect"));
+        String configHelp = String.join("\n", CommandHelp.topicLines("config"));
+        for (String child : childNames(root, "config")) {
+            assertTrue(configHelp.contains("/ig config " + child), "config help omits " + child);
+        }
+        assertEquals(Set.of("get", "set", "reset", "add", "remove", "history"), childNames(root, "config"));
 
-        for (String topLevel : Set.of("help", "commands", "permissions", "status", "audit", "lookup", "ingest", "event", "explain", "page", "trace", "gui", "inspect", "goto", "export", "purge")) {
+        for (String topLevel : Set.of("help", "commands", "permissions", "status", "audit", "lookup", "ingest", "event", "explain", "page", "trace", "gui", "inspect", "goto", "export", "purge", "config")) {
             assertNotNull(CommandHelp.topicLines(topLevel), "missing help topic for /ig " + topLevel);
         }
         for (String path : List.of("ingest now", "ingest history", "lookup near", "lookup page", "lookup player",

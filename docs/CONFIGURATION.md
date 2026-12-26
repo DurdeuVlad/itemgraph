@@ -4,15 +4,28 @@
 Fabric properties key, default, accepted range, and reload requirement in the
 tables; the prose sections explain the behavior behind groups of keys.
 
-**Most servers need no configuration at all** — the defaults use a local
-SQLite file, enable native capture, and keep raw evidence until you ask for a cleanup. Touch
-these keys only when you need a network database, the GriefLogger migration
-bridge, a different message language, or non-default queue/index behavior.
+**Most servers need no configuration at all.** The defaults use a local SQLite file, record
+everything that ItemGraph supports, and keep it until you ask for a cleanup. Change a setting to
+record less, to reword what players and staff read, or to use another database.
 
-All ItemGraph settings are read while the server starts. Restart the server after
-editing either Forge's `world/serverconfig/itemgraph-server.toml` or Fabric's
-`config/itemgraph.properties`; on Forge 1.20.1 the server config belongs to the world, and a copy in
-`defaultconfigs/` is used for new worlds; `/reload` does not reload ItemGraph settings.
+There are two ways to change a setting:
+
+- **By command:** [`/ig config`](#change-settings-by-command) saves the change to the file. Settings
+  marked "At once by command" in the tables apply immediately, the others after a restart.
+- **In the files:** stop the server, edit, and start it. ItemGraph reads its files only while the server
+  starts, and `/reload` does not read them again.
+
+| File | Holds |
+| --- | --- |
+| Forge `<world>/serverconfig/itemgraph-server.toml` | General settings of this world |
+| Forge `config/itemgraph-recording.toml` | What is recorded: the `record` switches and the `exclude` lists |
+| Forge `config/itemgraph-database.toml` | The MySQL or MariaDB login |
+| Fabric `config/itemgraph.properties` | All of the above |
+| `config/itemgraph/lang/<language>.properties` | Your own wording of any ItemGraph text, see [Your own texts](#your-own-texts) |
+
+Modpack makers can ship the `config/` files in the pack. The Forge server file belongs in `defaultconfigs/`, from where
+Forge copies it into new worlds. Missing settings are added with their defaults at the first start.
+
 Invalid ItemGraph operational settings fail server startup with the key and
 accepted value or range in the error. Forge validates the original TOML
 value and fails startup on invalid types or ranges; it does not clamp invalid
@@ -27,18 +40,83 @@ initialization logs also identify the selected backend.
 
 The address and login of a network database have their own file, `config/itemgraph-database.toml`,
 which is created with the default values at the first start. Edit it while the server is stopped. The
-table below marks its keys with "database file"; every other Forge key is in `itemgraph-server.toml`.
+table below marks its keys with "database file".
 
 Versions up to 1.0.6 kept the login in `itemgraph-server.toml`. ItemGraph moves it to the new file at
 the next start and empties the old keys. Leave them empty.
 
 Fabric keeps everything in `config/itemgraph.properties`.
 
+## Change settings by command
+
+`/ig config` needs `itemgraph.config`, which falls back to operator level 4. It also works from the server
+console. Command blocks and functions have level 2 and cannot use it.
+
+| Command | Effect |
+| --- | --- |
+| `/ig config` | Lists all settings. Changed ones are yellow and show their default. Hover one for its description, click it to change it |
+| `/ig config get <key>` | Explains one setting, with its range, its default, and its file |
+| `/ig config set <key> <value>` | Changes a setting |
+| `/ig config reset <key>` | Goes back to the default |
+| `/ig config add <key> <entry>`, `/ig config remove <key> <entry>` | Changes one entry of a list |
+| `/ig config history` | Shows what the settings left out, since when, and who changed it |
+
+Keys are the Forge names on both loaders, for example `query.default_rows`. Some settings are out of
+reach on purpose:
+
+- Database logins and paths are never shown or changed by command.
+- `general.database_backend`, `operations.server_side_only`, and `retention.purge_minimum_days` can be
+  read by command, but changed only in the file.
+- `retention.raw_evidence` deletes evidence, so only the server console can change it.
+
+## Choose what is recorded
+
+Everything is recorded by default. These settings are in Forge's `itemgraph-recording.toml` and in Fabric's
+`itemgraph.properties`, and `/ig config` changes them at once.
+
+| Switch | Fabric key | Default | Records |
+| --- | --- | --- | --- |
+| `record.chat` | `record_chat` | `true` | Chat messages |
+| `record.commands` | `record_commands` | `true` | Commands that players run, with everything they typed |
+| `record.sessions` | `record_sessions` | `true` | Players joining and leaving |
+| `record.blocks` | `record_blocks` | `true` | Blocks that players place, break, and click. A broken container is always recorded, because its contents move |
+| `record.entities` | `record_entities` | `true` | Clicks on, hits against, and kills of mobs, and thrown or shot projectiles |
+| `record.world_changes` | `record_world_changes` | `true` | Changes without a player: explosions, pistons, fire, fluids, Endermen, falling blocks |
+| `record.automation` | `record_automation` | `true` | Items moved by hoppers, droppers, dispensers, and pipes. Off, a trail ends where a machine takes the item |
+| `record.crafting` | `record_crafting` | `true` | Crafting, smelting, trading, enchanting, brewing, anvils, and generated loot. Off, a trail ends where an item is turned into another one |
+
+Chests, drops, pickups, and deaths have no switch, because every trail is built from them. To stop all
+recording, use `capture.enabled`.
+
+| List | Fabric key | Leaves out | Example |
+| --- | --- | --- | --- |
+| `exclude.items` | `exclude_items` | Items, in every kind of record | `minecraft:cobblestone`, `#minecraft:planks`, `create:*` |
+| `exclude.blocks` | `exclude_blocks` | Blocks that are placed, broken, clicked, or changed | `minecraft:stone`, `*_carpet` |
+| `exclude.entities` | `exclude_entities` | Mobs and other entities | `minecraft:zombie`, `#minecraft:skeletons` |
+| `exclude.commands` | `exclude_commands` | Commands, by their first word without the slash | `login`, `register`, `msg` |
+| `exclude.players` | `exclude_players` | Players, by name or UUID. Meant for bots and test accounts | `FarmBot`, `fake_*` |
+| `exclude.worlds` | `exclude_worlds` | Whole dimensions | `minecraft:the_end`, `mining:*` |
+
+All lists are empty by default. An entry is an ID, a `#tag` (items, blocks, and entities), or a pattern
+where `*` stands for any text. On Fabric, separate entries with commas. If players log in with a
+command such as `/login` on your server, add it to `exclude.commands`. Otherwise ItemGraph stores the passwords they type.
+
+Before you leave something out, know what it means for an investigation:
+
+- **It is gone for good.** Turning a switch back on does not bring back what happened in between.
+- **Trails can end.** With an item excluded, ItemGraph cannot follow it at all.
+- **Old records stay.** Only new events are left out. `/ig purge` deletes old ones.
+- **GriefLogger rows follow the same rules** when ItemGraph [copies them](GRIEFLOGGER_INTEGRATION.md).
+- **Staff item commands are always recorded**, such as `/give`, `/clear`, and creative mode items. Neither a
+  switch nor a list hides them, except creative mode items in an excluded world.
+- **Staff can see it.** `/ig status`, empty searches, and `/ig config history` say that something is left out.
+  Excluded player names appear only in `/ig config`.
+
 ## Common storage and capture settings
 
 | ItemGraph setting | Forge TOML path | Fabric properties key | Type / default | Accepted values | Reload |
 |---|---|---|---|---|---|
-| Server message language | `general.language` | `language` | string / `en_us` | `en_us`, `nl_nl`, `zh_tw` | Restart |
+| Server message language | `general.language` | `language` | string / `en_us` | `en_us`, `nl_nl`, `zh_tw`, or [a language you add](#your-own-texts) | At once by command |
 | SQLite path | `general.database_path` | `database_path` | string / `itemgraph/itemgraph.db` | Non-empty path; relative paths resolve from the game directory. Singleplayer and LAN worlds ignore it and use `<world>/itemgraph/itemgraph.db` | Restart |
 | Storage backend | `general.database_backend` | `database_backend` | string / `sqlite` | `sqlite`, `mysql`, `mariadb`, `mysql_mariadb` | Restart |
 | Network DB host | `general.database_host` (database file) | `database_host` | string / `127.0.0.1` | Required and non-blank for MySQL/MariaDB | Restart |
@@ -52,36 +130,47 @@ Fabric keeps everything in `config/itemgraph.properties`.
 | GriefLogger source integration | `general.grieflogger_integration_enabled` | `grieflogger_integration_enabled` | boolean / `false` | `false` keeps native-only operation and does not probe a source database (unless auto-migration below detects the mod); `true` enables read-only migration sync/import | Restart |
 | GriefLogger auto-migration | `general.grieflogger_auto_migrate` | `grieflogger_auto_migrate` | boolean / `true` | When the GriefLogger mod is detected at server start, `true` enables the read-only bridge, finds its database (see the next row), and queues the historical import; `false` leaves coexistence untouched | Restart |
 | GriefLogger source path | `general.grieflogger_database_path` | `grieflogger_database_path` | string / `database.db` | The default `database.db` finds `config/grieflogger/database.db` (GriefLogger 2.0.0) or else `database.db` in the server folder (GriefLogger 1.2); set an explicit path otherwise; source remains read-only | Restart |
-| Ground bridge window | `correlation.ground_bridge_max_seconds` | `ground_bridge_max_seconds` | integer / `300` | `[1,86400]` seconds | Restart |
+| Ground bridge window | `correlation.ground_bridge_max_seconds` | `ground_bridge_max_seconds` | integer / `300` | `[1,86400]` seconds. The most time between a drop and a pickup for ItemGraph to consider them the same items. A longer window mostly adds unclear candidates; it never makes a match more certain | Restart |
 
 ## Operations and forensic retention
 
 | ItemGraph setting | Forge TOML path | Fabric properties key | Type / default | Accepted values | Reload |
 |---|---|---|---|---|---|
-| Query page cap | `query.max_page_size` | `max_page_size` | integer / `100` (`10` in configs written before 1.0.0) | `[1,100]`; the most rows a command may ask for with its `[limit]` (10 rows without one); applies to command query rows and trace/browser pages, subject to the GUI's separate 45-slot ceiling | Restart |
+| Query page cap | `query.max_page_size` | `max_page_size` | integer / `100` (`10` in configs written before 1.0.0) | `[1,100]`; the most rows a command may ask for with its `[limit]`; applies to command query rows and trace/browser pages, subject to the GUI's separate 45-slot ceiling | At once by command |
+| Rows without a limit | `query.default_rows` | `default_rows` | integer / `10` | `[1,100]`; rows per answer when a command names no `[limit]`. The page cap still applies | At once by command |
+| Radius of `/ig near` | `query.near_radius` | `near_radius` | integer / `5` | `[1,1024]` blocks around the player when `/ig near` gets no number | At once by command |
 | Server-only operation | `operations.server_side_only` | `server_side_only` | boolean / `true` | `true`; `false` fails startup because client operation is unsupported | Restart |
 | Queue idle poll interval | `ingestion.poll_interval_ms` | `poll_interval_ms` | integer / `250` | `[10,5000]` milliseconds; worker's maximum wait while all three native queues are empty | Restart |
 | Queue flush cadence | `ingestion.queue_frequency_ticks` | `queue_frequency_ticks` | integer / `20` | `[1,100]` server ticks between scheduled evidence flushes; default and range match GriefLogger `queueFrequency` | Restart |
 | Maximum batch size | `ingestion.max_batch_size` | `max_batch_size` | integer / `100` | `[1,1000]` records drained per queue per worker pass | Restart |
 | Network database keepalive | `operations.database_heartbeat_interval_ms` | `database_heartbeat_interval_ms` | integer / `30000` | `[1000,3600000]` milliseconds; best-effort validation of the shared MySQL/MariaDB connection on the ItemGraph worker; SQLite does not send heartbeats | Restart |
 | Native capture | `capture.enabled` | `capture_enabled` | boolean / `true` | `true` or `false`; false suppresses new ItemGraph-native records and does not change the separately configured GriefLogger migration bridge | Restart |
-| Merge automation transfers | `capture.merge_automation_seconds` | `merge_automation_seconds` | integer / `60` | `[0,3600]` seconds. The first hopper or capability transfer of an item is stored at once; identical repeats within this window become one row with the exact total quantity, transfer count, and start and end time. `0` stores every transfer as its own row | Restart |
-| Ambient events | `capture.ambient_events` | `ambient_events` | boolean / `false` | `true` also records every mob spawn and despawn (`ENTITY_SPAWN`, `ENTITY_DESPAWN`) and fluids flowing into air or another fluid. They move no items and can add hundreds of thousands of records per day. Kills, item entities, projectiles, and fluids that wash away a block are always recorded | Restart |
+| Merge automation transfers | `capture.merge_automation_seconds` | `merge_automation_seconds` | integer / `60` | `[0,3600]` seconds. The first hopper or capability transfer of an item is stored at once; identical repeats within this window become one row with the exact total quantity, transfer count, and start and end time. `0` stores every transfer as its own row | At once by command |
+| Ambient events | `capture.ambient_events` | `ambient_events` | boolean / `false` | `true` also records every mob spawn and despawn (`ENTITY_SPAWN`, `ENTITY_DESPAWN`) and fluids flowing into air or another fluid. They move no items and can add hundreds of thousands of records per day. Kills, item entities, projectiles, and fluids that wash away a block are always recorded | At once by command |
 | Raw evidence retention | `retention.raw_evidence` | `raw_evidence_retention` | string / `indefinite` | `indefinite` keeps everything. A number of days in `[7,36500]`, for example `"90"`, deletes older evidence once a day, for good | Restart |
+| Purge minimum | `retention.purge_minimum_days` | `purge_minimum_days` | integer / `30` | `[1,36500]` days. The youngest records that a player may delete with `/ig purge`; the console may always go down to 1. It keeps a stolen operator account from wiping fresh evidence | Restart, file only |
 
-`general.language` selects server-rendered ItemGraph message resources. The
-Forge server config rejects unsupported values while validating its config
-spec; Fabric rejects them while loading `config/itemgraph.properties`. Both
-validate before `DatabaseManager.initialize`, and the diagnostic names
-`general.language`. ItemGraph resolves message text on the server and sends
-literal components, so vanilla clients do not need ItemGraph or language files.
-The bundled locale inventory is `en_us`, `nl_nl`, and `zh_tw`; absent keys use
-the English source string. `zh_cn` is not supported by ItemGraph. It is present
-only in the pinned GriefLogger 26.2 source research, not in ItemGraph's shipped
-locale set. The exact GriefLogger 1.2.10-1.21.1 release fixture has no locale
-inventory, so no exact-release locale compatibility claim is made.
+### Your own texts
 
-Localization coverage is deliberately partial (recorded scope). All 301 catalog
+Every text that ItemGraph sends can be reworded without code, and you can add a language.
+
+1. Create `config/itemgraph/lang/en_us.properties`, or use the name of the language your server is set to.
+2. Copy the lines you want to change from the
+   [bundled file](../common/src/main/resources/assets/itemgraph/lang/en_us.properties) and edit the part after `=`.
+   Keep placeholders such as `{0}`. Save the file as UTF-8.
+3. Run `/ig config set general.language en_us`, or restart.
+
+Lines you leave out keep the bundled text, so an update never breaks your file. ItemGraph skips a line whose
+placeholders do not fit, and says so in the server log. A file with a new name, such as `de_de.properties`,
+adds that language: set `general.language` to `de_de`, and missing lines appear in English.
+
+`general.language` is validated before `DatabaseManager.initialize`; an unknown language stops the start
+with an error that names the setting. ItemGraph resolves message text on the server and sends literal components,
+so vanilla clients do not need ItemGraph or language files. The bundled languages are `en_us`, `nl_nl`, and `zh_tw`.
+`zh_cn` is present only in the pinned GriefLogger 26.2 source research, not in ItemGraph. The exact GriefLogger
+1.2.10-1.21.1 release fixture has no locale inventory, so no exact-release locale compatibility claim is made.
+
+Localization coverage is deliberately partial (recorded scope). All 328 catalog
 keys are present and validated in each of `en_us`, `nl_nl`, and `zh_tw`, but the
 nine `source.<sha256>` hover/action-label keys (Evidence, Item, Canonical metadata
 fingerprint, Event, UTC time, Origin, Destination, Previous, Next) and the five-line
@@ -101,7 +190,7 @@ it in two ways:
 - Set the retention value above to a number of days. The cleanup then runs once a day.
 - Run `/ig purge <days>` to see how many records are older, then `/ig purge <days> confirm`
   to delete them. It needs `itemgraph.purge` (level 4 when unset). A player can only delete
-  records older than 30 days; the server console can go down to 1 day.
+  records older than `retention.purge_minimum_days` (30 by default); the server console can go down to 1 day.
 
 Deleted evidence cannot be recovered, so make a backup first. The cleanup works in small
 steps on a background thread. A record is kept while a newer inferred link still cites it.

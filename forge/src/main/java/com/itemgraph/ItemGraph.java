@@ -2,6 +2,8 @@ package com.itemgraph;
 
 import com.itemgraph.command.ItemGraphCommands;
 import com.itemgraph.config.ItemGraphConfig;
+import com.itemgraph.config.ItemGraphSettings;
+import com.itemgraph.config.Setting;
 import com.itemgraph.canon.ItemCanonicalizer;
 import com.itemgraph.command.ItemGraphCommands;
 import com.itemgraph.core.port.RuntimeInformationPort;
@@ -33,9 +35,13 @@ public class ItemGraph {
     public ItemGraph() {
         LOGGER.info("ItemGraph initializing...");
         ModContainer modContainer = ModLoadingContext.get().getActiveContainer();
+        com.itemgraph.i18n.ItemGraphLanguage.setOverrideDirectory(
+                net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get().resolve("itemgraph").resolve("lang"));
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ItemGraphConfig.SPEC);
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, ItemGraphConfig.CONNECTION_SPEC,
                 ItemGraphConfig.CONNECTION_FILE);
+        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, ItemGraphConfig.RECORDING_SPEC,
+                Setting.Store.RECORDING.fileName());
         IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
         modEventBus.addListener((ModConfigEvent.Loading event) -> onServerConfigRead(event));
         modEventBus.addListener((ModConfigEvent.Reloading event) -> onServerConfigRead(event));
@@ -56,6 +62,7 @@ public class ItemGraph {
 
         MinecraftForge.EVENT_BUS.addListener(this::onRegisterCommands);
         MinecraftForge.EVENT_BUS.addListener(this::onServerAboutToStart);
+        MinecraftForge.EVENT_BUS.addListener(this::onDatapackSync);
         MinecraftForge.EVENT_BUS.addListener(this::onServerStarting);
         MinecraftForge.EVENT_BUS.addListener(this::onServerStopping);
         MinecraftForge.EVENT_BUS.addListener(this::onServerStopped);
@@ -107,8 +114,24 @@ public class ItemGraph {
         com.itemgraph.command.CommandHelp.initializeMessages();
         com.itemgraph.i18n.ItemGraphLanguage.setLocale(ItemGraphConfig.language());
         operationalSettings.apply();
+        startSettings();
         CorrelationEngine.setDefaultWindowSeconds(ItemGraphConfig.GROUND_BRIDGE_MAX_SECONDS.get());
         DatabaseManager.getInstance().prepareSettings(databaseSettings(server));
+    }
+
+    private static void startSettings() {
+        try {
+            ItemGraphSettings.start(ItemGraphConfig.STORE);
+        } catch (java.io.IOException unreadable) {
+            throw new java.io.UncheckedIOException("Cannot read the ItemGraph settings", unreadable);
+        }
+    }
+
+    /** The members of a tag in an exclude list can change with a datapack. */
+    private void onDatapackSync(net.minecraftforge.event.OnDatapackSyncEvent event) {
+        if (event.getPlayer() == null) {
+            ItemGraphSettings.applyRecordingRules();
+        }
     }
 
     private static com.itemgraph.db.DatabaseSettings databaseSettings(net.minecraft.server.MinecraftServer server) {

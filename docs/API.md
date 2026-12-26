@@ -828,11 +828,15 @@ database. It does not touch `run/database.db` or any GriefLogger schema/table.
 
 ## Error result contract
 
+`EXCLUDED_BY_SERVER` means that the owner put the item, player, or world of the submission on an
+[`exclude` list](CONFIGURATION.md#choose-what-is-recorded). Nothing was stored; do not retry. The `record.*` switches do not
+affect API submissions.
+
 Expected `errorCode` values are stable within a preview version:
 
 | Status | Typical errorCode |
 | --- | --- |
-| `INVALID_INPUT` | `INVALID_MOD_ID`, `INVALID_DISPLAY_NAME`, `INVALID_EVENT_ID`, `INVALID_ENDPOINT`, `INVALID_ITEM`, `INVALID_ATTRIBUTES`, `INVALID_ACTION`, `INVALID_TIME_RANGE`, `INVALID_QUERY`, `INVALID_SOURCE`, `STALE_SOURCE`, `PAYLOAD_TOO_LARGE` |
+| `INVALID_INPUT` | `INVALID_MOD_ID`, `INVALID_DISPLAY_NAME`, `INVALID_EVENT_ID`, `INVALID_ENDPOINT`, `INVALID_ITEM`, `INVALID_ATTRIBUTES`, `INVALID_ACTION`, `INVALID_TIME_RANGE`, `INVALID_QUERY`, `INVALID_SOURCE`, `EXCLUDED_BY_SERVER`, `STALE_SOURCE`, `PAYLOAD_TOO_LARGE` |
 | `QUEUE_FULL` | `QUEUE_FULL` |
 | `DATABASE_UNAVAILABLE` | `DATABASE_UNAVAILABLE` |
 | `SHUTDOWN` | `SHUTDOWN` |
