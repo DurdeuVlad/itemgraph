@@ -2,6 +2,8 @@ package com.itemgraph.config;
 
 import com.electronwill.nightconfig.core.file.CommentedFileConfig;
 import net.minecraftforge.common.ForgeConfigSpec;
+import net.minecraftforge.fml.loading.FMLConfig;
+import net.minecraftforge.fml.loading.FMLPaths;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -105,13 +107,31 @@ class SafeConfigSpecTest {
         assertTrue(Files.readString(file).contains("rows = 40"));
 
         Files.writeString(file, "[general]\nrows = \n");
+        FMLPaths.loadAbsolutePaths(folder.resolve("game")); // Forge's backup needs to know the game folder.
+        FMLConfig.load();
         spec.acceptMissedChange(config);
-        assertEquals(40, config.getInt("general.rows"));
+        config.save();
+        assertTrue(Files.readString(file).contains("rows = 25"), "the settings in use");
+        assertEquals("[general]\nrows = \n", Files.readString(folder.resolve("settings-1.toml.bak")));
 
         Files.writeString(file, "");
         spec.acceptMissedChange(config);
         config.save();
         assertTrue(Files.readString(file).contains("rows = 25"), "the settings in use");
+    }
+
+    @Test
+    void aMistakeOnARunningServerDoesNotResetWhatFollowsIt() throws IOException {
+        CommentedFileConfig config = load("[general]\nrows = 25\nseconds = 30\n");
+        String mistake = "[general]\nrows = = 40\nseconds = 30\n";
+        Files.writeString(file, mistake);
+        config.clear(); // Forge read the file while the editor had only emptied it.
+
+        assertTrue(spec.isCorrect(config));
+        spec.acceptChange(config);
+        assertEquals(25, rows.get());
+        assertEquals(30, seconds.get());
+        assertEquals(mistake, Files.readString(file));
     }
 
     @Test

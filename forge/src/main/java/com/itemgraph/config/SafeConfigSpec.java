@@ -2,12 +2,14 @@ package com.itemgraph.config;
 
 import com.electronwill.nightconfig.core.CommentedConfig;
 import com.electronwill.nightconfig.core.UnmodifiableConfig;
+import com.electronwill.nightconfig.core.file.CommentedFileConfig;
 import com.electronwill.nightconfig.core.file.FileConfig;
 import com.electronwill.nightconfig.core.io.ParsingException;
 import com.electronwill.nightconfig.core.io.ParsingMode;
 import com.electronwill.nightconfig.core.utils.UnmodifiableConfigWrapper;
 import com.electronwill.nightconfig.toml.TomlFormat;
 import net.minecraftforge.common.ForgeConfigSpec;
+import net.minecraftforge.fml.config.ConfigFileTypeHandler;
 import net.minecraftforge.fml.config.IConfigSpec;
 
 import java.io.IOException;
@@ -86,14 +88,23 @@ public final class SafeConfigSpec extends UnmodifiableConfigWrapper<ForgeConfigS
     /**
      * Forge saves its copy of the file when a world closes. Its watcher misses a change made of two quick writes, as
      * most editors do, so the copy can be older than the file. Without this the owner's change would be undone.
+     * After a mistake in the file the copy holds only what was read before it, so the settings in use are saved
+     * instead, and the owner's text is kept beside them.
      */
-    public void acceptMissedChange(FileConfig file) {
+    public void acceptMissedChange(CommentedFileConfig file) {
         restoreIfEmpty(file);
         try {
             read(file.getNioPath()); // A mistake in the file must not empty the copy.
             file.load();
         } catch (ParsingException mistake) {
-            LOGGER.warn("{} can't be read, so the last settings are kept: {}", file.getNioPath().getFileName(), mistake.getMessage());
+            ConfigFileTypeHandler.backUpConfig(file);
+            LOGGER.warn("{} can't be read, so the last settings are kept. The file as it was is beside it, ending in -1.toml.bak: {}",
+                file.getNioPath().getFileName(), mistake.getMessage());
+            synchronized (SafeConfigSpec.class) {
+                if (inUse != null) {
+                    replaceFile(file, inUse);
+                }
+            }
         }
     }
 
@@ -142,20 +153,24 @@ public final class SafeConfigSpec extends UnmodifiableConfigWrapper<ForgeConfigS
     /**
      * Forge asks this after it has read a changed file, and writes the defaults if the answer is no. For a file that
      * stays without any setting the answer is yes, because {@link #acceptChange} then restores the settings in use.
+     * It is also yes for a file with a mistake, or everything after the mistake would become a default. The settings
+     * in use stay, and the owner can repair the file.
      */
     @Override
     public boolean isCorrect(CommentedConfig data) {
         boolean correct = config.isCorrect(data);
+        boolean unreadable = false;
         if (data instanceof FileConfig file) {
             for (int attempt = 0; !correct && attempt < READ_ATTEMPTS && pause(); attempt++) {
                 try {
                     file.load();
+                    unreadable = false;
                     correct = config.isCorrect(data);
                 } catch (ParsingException halfWritten) {
-                    // Read it again; a real mistake in the file is still there after the last attempt.
+                    unreadable = true; // Read it again; a real mistake is still there after the last attempt.
                 }
             }
-            return correct || (inUse != null && data.isEmpty());
+            return correct || (inUse != null && (unreadable || data.isEmpty()));
         }
         return correct;
     }
