@@ -835,9 +835,22 @@ were not stored.
   block-entity container (crafting grids and anvils) are not watched by the block
   container tracker; Ender Chest menus are handled by the player-owned tracker above.
 
+### Items inside items
+- `CanonicalItem.contents()` lists what an item carries: `ItemContents` reads the vanilla `minecraft:container` and
+  `minecraft:bundle_contents` components, at most four holders deep and 256 different items.
+- The database worker stores that list once per fingerprint in `ig_fingerprint_contents(fingerprint_id,
+  content_fingerprint_id, amount)` (schema V28). Items in a bundle in a box are listed for the box too. A box that
+  moves a thousand times costs its contents once, and there is no extra movement row for anything inside.
+- The table is derived from the component index, so `FingerprintContents.backfill` fills in older fingerprints
+  after a start, 100 per ingestion cycle on the database worker. A stored component value above the index size limit cannot be read back.
+- `ContainerPlacementCapture` records one `ADD_ITEM` row per slot when a player places a filled container, with
+  `capture=container_placed_with_contents`. In creative mode the player keeps the item, so the origin is `UNKNOWN`. A
+  container with an unopened loot table is left alone, because reading it would roll its loot.
+
 ### Player-broken containers (#140)
 - Fabric takes the immutable slot snapshot in `PlayerBlockBreakEvents.BEFORE` and
-  persists it only in `AFTER`; `CANCELED` discards it. On NeoForge 1.21.1,
+  persists it only when `AFTER` reported success; `CANCELED` discards it. `AFTER` runs before the block drops its
+  items, so `ServerPlayerGameModeMixin` completes the record when `destroyBlock` returns. On NeoForge 1.21.1,
   `BlockEvent.BreakEvent` is pre-mutation, so `AdminCreativeBlockResultMixin` wraps
   `ServerPlayerGameMode.destroyBlock`, snapshots before the call, and requires both
   a successful return and a changed block/block-entity state before recording. The
@@ -861,6 +874,10 @@ were not stored.
 - The completion payload contains a deterministic `break_event_id` that matches the
   `ingest_event_uuid` of the loader's standard `BREAK_BLOCK` audit row. This makes
   the container snapshot traceable to the exact block-break record on both loaders.
+- A container that drops as an item with its contents, such as a shulker box, has an exact link. If an item entity
+  joins the level inside the same `destroyBlock` call and holds exactly the items of the snapshot, every slot row
+  uses `targetType=CONTAINER_ITEM_DROP`: the contents went from the container to the ground inside that item
+  entity, whose UUID is stored. There is no unresolved drop-link row then.
 - A break of one double-chest block entity snapshots only that half. The surviving
   half remains its own inventory and is not counted as lost. For nonempty snapshots,
   item-entity drops have

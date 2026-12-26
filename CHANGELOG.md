@@ -6,6 +6,28 @@ Versions follow `MAJOR.MINOR.PATCH`. Before 1.0.0, minor versions could change b
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-27
+
+Breaking a filled shulker box and walking off with it no longer hides what was inside.
+
+### Added
+
+- ItemGraph follows items inside shulker boxes, bundles, and every other item that carries items the
+  vanilla way, also a bundle inside a box. `/ig trace item` shows each step the box makes, for example
+  `64x inside red_shulker_box`, and marks it as inside.
+- `/ig lookup` finds a box by what is in it: `include.diamond` or `name."Old Reliable"` also finds the pickup, drop,
+  or deposit of a box with that item. Results say what the box held.
+- When a box is broken and drops with its contents, the record says so. The contents no longer go to an
+  unknown place. Placing a filled box records what came with it.
+- Boxes that were recorded before this update are filled in after the first start.
+- New setting `record.item_contents` (Fabric: `record_item_contents`), on by default.
+
+### Fixed
+
+- NeoForge: placing the last block of a stack, or eating the last piece of food, was also recorded as a broken item
+  (`BREAK_ITEM`).
+- The guides said that `/ig lookup` cannot filter by enchantment, trim, name, or date. It can.
+
 ## [1.1.0] - 2026-12-26
 
 Make ItemGraph your own without code. Nothing changes until you change a setting.

@@ -477,16 +477,23 @@ matches collide. Lookup does not treat
 `fingerprint_hash` as an input and does not claim that equal fingerprints identify the same
 physical item.
 
-Not implemented: metadata predicates such as enchantment or trim filters, absolute UTC
-time predicates, and direct
-`fingerprint:<hash>` syntax. For example, these remain design ideas, not accepted command
-syntax:
+Item details such as enchantments, trims, names, and fingerprint hashes, and absolute UTC times, are
+filter tokens for `/ig lookup`, `/ig trace item-filtered`, `/ig gui item-filtered`, and `/ig export`; see
+[Arguments](#arguments). `/ig trace item` takes only the forms listed above.
 
-```text
-enchant:minecraft:mending
-trim:sentry
-fingerprint:<hash>
-```
+### Items inside other items
+
+`ig_fingerprint_contents` stores which items a shulker box, bundle, or other holder carries. Queries use it
+in two ways:
+
+- `/ig trace item` and `/ig gui item` add every movement of a holder that has the item inside. The amount is the
+  holders moved times the items in each. The row keeps the label of the holder's own row and names the holder
+  in its details: `[inside fingerprint#7 minecraft:red_shulker_box]`.
+- `include` and the item filters of `/ig lookup` also match what is inside. Item details inside a holder match
+  only when that item's component index is `COMPLETE`, so nothing inside is ever a "possible" match. The row's
+  details end with `holding=[...]`. `exclude` never hides a holder because of its contents.
+
+Player and container trails list a holder once, as itself, and say what it holds.
 
 ## Result representation
 

@@ -672,7 +672,7 @@ public final class FlowBrowserService {
 
     static ItemStack hopItem(TraceHop hop) {
         boolean transformation = hop.source() == TraceHop.Source.TRANSFORMATION;
-        String itemDescription = hop.item() == null ? "item" : hop.item().describe();
+        String itemDescription = hop.item() == null ? "item" : hop.item().withContents(null).describe();
         String provenance = switch (hop.evidenceClass()) {
             case OBSERVED -> "[OBSERVED]";
             case INFERRED -> "[INFERRED conf=" + QueryFormatter.formatConfidence(hop.confidence()) + "]";
@@ -684,6 +684,12 @@ public final class FlowBrowserService {
                 : provenance + " " + hop.amount() + "x " + itemDescription;
         List<String> lore = new ArrayList<>();
         lore.add(t("browser.amount", "Amount: {0}x", hop.amount()));
+        if (hop.containedIn() != null) {
+            lore.add(t("browser.inside", "Inside: {0}", hop.containedIn().describe()));
+        }
+        if (hop.item() != null && hop.item().contents() != null) {
+            lore.add(t("browser.holding", "Contains: {0}", hop.item().contents()));
+        }
         if (hop.quantityImpact() != hop.amount()) {
             lore.add(t("browser.quantity_impact", "Quantity impact: {0}", hop.quantityImpact()));
         }

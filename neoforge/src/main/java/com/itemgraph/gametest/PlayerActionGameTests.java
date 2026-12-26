@@ -38,4 +38,11 @@ public final class PlayerActionGameTests {
     public static void placedBlocksAreRecordedInEveryGameMode(GameTestHelper helper) {
         BlockPlacementConformanceFixture.run(helper, helper.makeMockServerPlayerInLevel(), false);
     }
+
+    @GameTest(templateNamespace = "itemgraph", template = "empty", batch = "itemgraph_filled_container",
+            timeoutTicks = 1_000)
+    @SuppressWarnings("removal")
+    public static void itemsInACarriedShulkerBoxKeepTheirTrail(GameTestHelper helper) {
+        FilledContainerConformanceFixture.run(helper, helper.makeMockServerPlayerInLevel());
+    }
 }

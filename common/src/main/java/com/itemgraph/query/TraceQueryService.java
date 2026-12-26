@@ -19,6 +19,8 @@ public final class TraceQueryService {
 
     private static final String OBSERVATIONS_BASE = ObservationQueries.SELECT_FROM
             + " WHERE o.fingerprint_id = ?";
+    private static final String HOLDER_OBSERVATIONS_BASE = ObservationQueries.SELECT_FROM
+            + " WHERE o.fingerprint_id IN " + ItemContentQueries.HOLDERS_OF_ITEM;
 
     private record CursorSql(String clause, List<Long> parameters) {}
 
@@ -135,9 +137,9 @@ public final class TraceQueryService {
         int applied = QueryLimits.clampLimit(requestedLimit);
         int fetch = applied + 1;
 
-        List<TraceHop> hops = new ArrayList<>();
-        hops.addAll(loadObservedHops(conn, fingerprintId, fetch, window));
-        hops.addAll(loadInferredHops(conn, fingerprintId, fetch, window));
+        FingerprintRef fingerprint = loadFingerprint(conn, fingerprintId);
+        List<TraceHop> hops = new ArrayList<>(movementHops(conn, fingerprint, fetch, window, null,
+                TracePage.Direction.BACKWARD));
         hops.addAll(loadTransformations(conn, fingerprintId, fetch, window));
         hops.sort(TraceHop.CHRONOLOGICAL);
 
@@ -148,7 +150,7 @@ public final class TraceQueryService {
         }
 
         return new TraceResult(
-                loadFingerprint(conn, fingerprintId),
+                fingerprint,
                 hops,
                 window,
                 applied,
@@ -213,12 +215,24 @@ public final class TraceQueryService {
                                        QueryWindow window, TraceCursor cursor, TracePage.Direction direction)
             throws SQLException {
         int fetch = pageSize + 1;
-        List<TraceHop> hops = new ArrayList<>();
-        hops.addAll(loadObservedHops(conn, fingerprint.id(), fetch, window, cursor, direction));
-        hops.addAll(loadInferredHops(conn, fingerprint.id(), fetch, window, cursor, direction));
+        List<TraceHop> hops = new ArrayList<>(movementHops(conn, fingerprint, fetch, window, cursor, direction));
         hops.addAll(loadTransformations(conn, fingerprint.id(), fetch, window, cursor, direction));
         return page("item " + fingerprint.describeFull(), fingerprint, null, List.of(), hops,
                 pageSize, window, direction, cursor);
+    }
+
+    /** Movements of the item itself and of every shulker box, bundle or other holder with the item inside. */
+    private List<TraceHop> movementHops(Connection conn, FingerprintRef item, int fetch, QueryWindow window,
+                                        TraceCursor cursor, TracePage.Direction direction) throws SQLException {
+        List<TraceHop> hops = new ArrayList<>();
+        hops.addAll(loadObservedHops(conn, OBSERVATIONS_BASE, item.id(), fetch, window, cursor, direction));
+        hops.addAll(loadInferredHops(conn, "= ?", item.id(), fetch, window, cursor, direction));
+        List<TraceHop> holderHops = new ArrayList<>();
+        holderHops.addAll(loadObservedHops(conn, HOLDER_OBSERVATIONS_BASE, item.id(), fetch, window, cursor, direction));
+        holderHops.addAll(loadInferredHops(conn, "IN " + ItemContentQueries.HOLDERS_OF_ITEM, item.id(), fetch,
+                window, cursor, direction));
+        hops.addAll(ItemContentQueries.asContentHops(conn, item, holderHops));
+        return hops;
     }
 
     public TracePage tracePlayerPage(Connection conn, String playerQuery, int requestedPageSize,
@@ -502,7 +516,7 @@ public final class TraceQueryService {
                 }
             }
         }
-        return new ArrayList<>(results.values());
+        return ItemContentQueries.withContents(conn, new ArrayList<>(results.values()));
     }
 
     /** Which recorded items a typed name means. */
@@ -597,23 +611,13 @@ public final class TraceQueryService {
             }
         }
         List<FingerprintRef> named = candidates.stream().filter(item -> isNamedBy(item, query)).toList();
-        return named.isEmpty() ? List.copyOf(candidates) : named;
+        return ItemContentQueries.withContents(conn, named.isEmpty() ? candidates : named);
     }
 
-    private List<TraceHop> loadObservedHops(Connection conn, long fingerprintId, int fetch, QueryWindow window)
-            throws SQLException {
-        return loadObservedHops(conn, fingerprintId, fetch, window, null, TracePage.Direction.BACKWARD);
-    }
-
-    private List<TraceHop> loadObservedHops(Connection conn, long fingerprintId, int fetch,
-                                            QueryWindow window, TraceCursor cursor) throws SQLException {
-        return loadObservedHops(conn, fingerprintId, fetch, window, cursor, TracePage.Direction.FORWARD);
-    }
-
-    private List<TraceHop> loadObservedHops(Connection conn, long fingerprintId, int fetch,
+    private List<TraceHop> loadObservedHops(Connection conn, String base, long fingerprintId, int fetch,
                                             QueryWindow window, TraceCursor cursor,
                                             TracePage.Direction direction) throws SQLException {
-        StringBuilder sql = new StringBuilder(OBSERVATIONS_BASE);
+        StringBuilder sql = new StringBuilder(base);
         if (window.sinceMs() != null) {
             sql.append(" AND COALESCE(o.timestamp_end_ms, o.timestamp_ms) >= ?");
         }
@@ -696,20 +700,11 @@ public final class TraceQueryService {
                 .map(TraceHop::observed).toList();
     }
 
-    private List<TraceHop> loadInferredHops(Connection conn, long fingerprintId, int fetch, QueryWindow window)
-            throws SQLException {
-        return loadInferredHops(conn, fingerprintId, fetch, window, null, TracePage.Direction.BACKWARD);
-    }
-
-    private List<TraceHop> loadInferredHops(Connection conn, long fingerprintId, int fetch,
-                                            QueryWindow window, TraceCursor cursor) throws SQLException {
-        return loadInferredHops(conn, fingerprintId, fetch, window, cursor, TracePage.Direction.FORWARD);
-    }
-
-    private List<TraceHop> loadInferredHops(Connection conn, long fingerprintId, int fetch,
+    private List<TraceHop> loadInferredHops(Connection conn, String fingerprintCondition, long fingerprintId, int fetch,
                                             QueryWindow window, TraceCursor cursor,
                                             TracePage.Direction direction) throws SQLException {
-        StringBuilder sql = new StringBuilder(EDGES_BASE).append(" WHERE e.edge_state = 'ACTIVE' AND e.fingerprint_id = ?");
+        StringBuilder sql = new StringBuilder(EDGES_BASE).append(" WHERE e.edge_state = 'ACTIVE' AND e.fingerprint_id ")
+                .append(fingerprintCondition);
         if (window.sinceMs() != null) {
             sql.append(" AND e.time_end >= ?");
         }
@@ -739,7 +734,7 @@ public final class TraceQueryService {
                 }
             }
         }
-        return hops;
+        return ItemContentQueries.hopsWithContents(conn, hops);
     }
 
     private List<TraceHop> loadNodeEdges(Connection conn, long nodeId, int fetch, QueryWindow window)
@@ -786,7 +781,7 @@ public final class TraceQueryService {
                 }
             }
         }
-        return hops;
+        return ItemContentQueries.hopsWithContents(conn, hops);
     }
 
     private TraceHop mapEdgeHop(ResultSet rs) throws SQLException {
@@ -974,12 +969,12 @@ public final class TraceQueryService {
                 if (!rs.next()) {
                     return FingerprintRef.missing(fingerprintId);
                 }
-                return new FingerprintRef(
+                return ItemContentQueries.withContents(conn, new FingerprintRef(
                         fingerprintId,
                         rs.getString("item_id"),
                         rs.getString("custom_name"),
                         rs.getString("fingerprint_hash")
-                );
+                ));
             }
         }
     }

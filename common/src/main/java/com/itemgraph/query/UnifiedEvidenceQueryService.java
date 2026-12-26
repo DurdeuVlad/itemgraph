@@ -380,7 +380,7 @@ public final class UnifiedEvidenceQueryService {
                             WHEN dest.node_type = 'PLAYER' THEN dest.owner_uuid
                             ELSE COALESCE(origin.owner_uuid, dest.owner_uuid) END AS player_uuid,
                        f.id AS fingerprint_row_id, f.item_id, f.component_summary,
-                       f.component_index_state,
+                       f.component_index_state, %s,
                        origin.custom_label AS origin_label,
                        dest.custom_label AS dest_label
                 FROM ig_observations o
@@ -392,7 +392,7 @@ public final class UnifiedEvidenceQueryService {
                 LEFT JOIN ig_observation_dispositions disposition ON disposition.observation_id = o.id
                 WHERE 1 = 1
                 """.formatted(OBSERVATION_LEVEL, OBSERVATION_X, OBSERVATION_Y, OBSERVATION_Z,
-                EventPlace.knownSql("o", "origin", "dest")));
+                EventPlace.knownSql("o", "origin", "dest"), HOLDER_ID));
         List<Object> args = new ArrayList<>();
         appendActionFilter(sql, args, OBSERVATION_ACTION, filters.eventTypes(), true);
         appendEvidenceClassFilter(sql, args,
@@ -415,10 +415,8 @@ public final class UnifiedEvidenceQueryService {
         } else {
             appendObservationExactLocation(sql, args, levelId, exactPositions);
         }
-        appendSubjectFilter(sql, args, "f.item_id", filters.includeSubjects(), false);
         appendSubjectFilter(sql, args, "f.item_id", filters.excludeSubjects(), true);
-        ItemMetadataSql.append(sql, args, filters.itemPredicates(),
-                "f.id", "f.item_id", "f.fingerprint_hash");
+        ItemMetadataSql.appendItemOrContents(sql, args, filters.itemPredicates(), filters.includeSubjects());
         sql.append(" ORDER BY o.timestamp_ms DESC, "
                 + "CASE WHEN UPPER(o.source_type) = 'GRIEFLOGGER' THEN 'GRIEFLOGGER' ELSE 'OBSERVATION' END ASC, "
                 + "o.id DESC LIMIT ?");
@@ -470,6 +468,7 @@ public final class UnifiedEvidenceQueryService {
                     if ("OBSERVED".equals(evidenceClass) && "AMBIGUOUS".equals(groupState)) {
                         evidenceClass = "AMBIGUOUS";
                     }
+                    detail += holding(conn, rs);
                     Long sourceGroupId = nullableLong(rs, "source_group_id");
                     String rowLevel = rs.getString("level_id");
                     Double rowX = knownPlace(rs, "x");
@@ -622,7 +621,7 @@ public final class UnifiedEvidenceQueryService {
                        origin.owner_uuid AS origin_uuid,
                        destination.custom_label AS destination_label,
                        destination.owner_uuid AS destination_uuid,
-                       f.item_id, f.component_index_state
+                       f.item_id, f.component_index_state, %s
                 FROM ig_inferred_edges e
                 LEFT JOIN ig_nodes origin ON origin.id = e.from_node_id
                 LEFT JOIN ig_nodes destination ON destination.id = e.to_node_id
@@ -633,7 +632,7 @@ public final class UnifiedEvidenceQueryService {
                 LEFT JOIN ig_item_fingerprints f ON f.id = e.fingerprint_id
                 WHERE e.edge_state = 'ACTIVE'
                 """.formatted(EDGE_LEVEL, EDGE_X, EDGE_Y, EDGE_Z,
-                EventPlace.knownSql(null, "ground", "origin")));
+                EventPlace.knownSql(null, "ground", "origin"), HOLDER_ID));
         List<Object> args = new ArrayList<>();
         appendEvidenceClassFilter(sql, args, "'INFERRED'", filters.evidenceClasses());
         appendUserFilter(sql, args, List.of("origin.custom_label", "destination.custom_label"),
@@ -648,10 +647,8 @@ public final class UnifiedEvidenceQueryService {
         }
         appendEvidenceLocation(sql, args, EDGE_LEVEL, EDGE_X, EDGE_Y, EDGE_Z,
                 levelId, centerX, centerY, centerZ, filters.radiusBlocks(), exactPositions);
-        appendSubjectFilter(sql, args, "f.item_id", filters.includeSubjects(), false);
         appendSubjectFilter(sql, args, "f.item_id", filters.excludeSubjects(), true);
-        ItemMetadataSql.append(sql, args, filters.itemPredicates(),
-                "f.id", "f.item_id", "f.fingerprint_hash");
+        ItemMetadataSql.appendItemOrContents(sql, args, filters.itemPredicates(), filters.includeSubjects());
         sql.append(" ORDER BY e.time_start DESC, e.id DESC LIMIT ?");
         args.add(limit);
 
@@ -667,7 +664,8 @@ public final class UnifiedEvidenceQueryService {
                             + (explanation == null || explanation.isBlank() ? "" : " " + explanation)
                             + (filters.requiresComponentIndex()
                             && !"COMPLETE".equals(rs.getString("component_index_state"))
-                                    ? " component_filter=UNRESOLVED" : "");
+                                    ? " component_filter=UNRESOLVED" : "")
+                            + holding(conn, rs);
                     rows.add(new UnifiedEvidenceDetail(
                             "INFERRED", "edge#" + rs.getLong("id"), rs.getLong("time_start"),
                             rs.getString("level_id"), knownPlace(rs, "x"),
@@ -688,6 +686,16 @@ public final class UnifiedEvidenceQueryService {
             }
         }
         return rows;
+    }
+
+    /** The fingerprint id of a row's item when it carries items inside, else null. */
+    private static final String HOLDER_ID = "CASE WHEN EXISTS (SELECT 1"
+            + " FROM ig_fingerprint_contents held WHERE held.fingerprint_id = f.id) THEN f.id END AS holder_id";
+
+    /** What the item of this row carries inside, always the last part of the detail. */
+    private static String holding(Connection conn, ResultSet rs) throws SQLException {
+        Long holder = nullableLong(rs, "holder_id");
+        return holder == null ? "" : " holding=[" + ItemContentQueries.describe(conn, List.of(holder)).get(holder) + "]";
     }
 
     private static void appendActionFilter(StringBuilder sql, List<Object> args, String expression,

@@ -2,6 +2,7 @@ package com.itemgraph.fabric.gametest;
 
 import com.itemgraph.gametest.BlockPlacementConformanceFixture;
 import com.itemgraph.gametest.DrainedDepositConformanceFixture;
+import com.itemgraph.gametest.FilledContainerConformanceFixture;
 import com.itemgraph.gametest.MergedDropConformanceFixture;
 import com.itemgraph.gametest.WorkstationConformanceFixture;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
@@ -32,5 +33,11 @@ public final class PlayerActionGameTests implements FabricGameTest {
     @SuppressWarnings("removal")
     public void placedBlocksAreRecordedInEveryGameMode(GameTestHelper helper) {
         BlockPlacementConformanceFixture.run(helper, helper.makeMockServerPlayerInLevel(), true);
+    }
+
+    @GameTest(template = "fabric-gametest-api-v1:empty", batch = "itemgraph_filled_container", timeoutTicks = 1_000)
+    @SuppressWarnings("removal")
+    public void itemsInACarriedShulkerBoxKeepTheirTrail(GameTestHelper helper) {
+        FilledContainerConformanceFixture.run(helper, helper.makeMockServerPlayerInLevel());
     }
 }

@@ -46,5 +46,6 @@ public final class FingerprintComponentIndex {
             update.setLong(2, fingerprintId);
             update.executeUpdate();
         }
+        FingerprintContents.persist(connection, fingerprintId, item);
     }
 }
