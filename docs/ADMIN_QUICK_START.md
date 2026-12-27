@@ -283,6 +283,7 @@ items thrown from its screen onto the ground, or the contents of backpacks.
 A trail does not end when someone puts the item in a shulker box and carries the box away.
 `/ig trace item` also shows every step of a shulker box, bundle, or other item that had
 the item inside, such as `64x inside red_shulker_box`. Tracing the box itself shows what it holds.
+In `/ig gui`, those steps have the box as their icon.
 
 What ItemGraph does not see:
 
