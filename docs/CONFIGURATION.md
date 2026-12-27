@@ -73,7 +73,8 @@ reach on purpose:
 - Database logins and paths are never shown or changed by command.
 - `general.database_backend`, `operations.server_side_only`, and `retention.purge_minimum_days` can be
   read by command, but changed only in the file.
-- `retention.raw_evidence` deletes evidence, so only the server console can change it.
+- `retention.raw_evidence` and `retention.old_records` decide if evidence is deleted, so only the server console can
+  change them. `retention.archive_folder` can be changed only in the file.
 
 ## Choose what is recorded
 
@@ -134,6 +135,7 @@ Before you leave something out, know what it means for an investigation:
 | Network DB TLS mode | `general.database_ssl_mode` (database file) | `database_ssl_mode` | string / `disable` | `disable`, `trust`, `verify-ca`, `verify-full` | Restart |
 | Network DB timeout | `general.database_connection_timeout_ms` (database file) | `database_connection_timeout_ms` | integer / `5000` | `[250,120000]` milliseconds | Restart |
 | Optional indexes | `storage.use_indexes` | `use_indexes` | boolean / `true` | `true` or `false`; migration-owned unique and required foreign-key indexes remain | Restart |
+| Shrink the database file by itself | `storage.compact_unused_percent` | `compact_unused_percent` | integer / `0` | `[0,90]`. SQLite only. At a start, once at least this percentage of the file is unused, ItemGraph makes the file smaller first. That start takes longer, on large files by a minute or more. `0` does it only after `/ig compact` | Restart |
 | GriefLogger source integration | `general.grieflogger_integration_enabled` | `grieflogger_integration_enabled` | boolean / `false` | `false` keeps native-only operation and does not probe a source database (unless auto-migration below detects the mod); `true` enables read-only migration sync/import | Restart |
 | GriefLogger auto-migration | `general.grieflogger_auto_migrate` | `grieflogger_auto_migrate` | boolean / `true` | When the GriefLogger mod is detected at server start, `true` enables the read-only bridge, finds its database, and imports the history that ItemGraph does not have; `false` leaves coexistence untouched | Restart |
 | GriefLogger source path | `general.grieflogger_database_path` | `grieflogger_database_path` | string / `database.db` | The default `database.db` finds `config/grieflogger/database.db` or, for GriefLogger 1.2, `database.db` in the server folder; set an explicit path for any other place; source remains read-only | Restart |
@@ -155,6 +157,9 @@ Before you leave something out, know what it means for an investigation:
 | Merge automation transfers | `capture.merge_automation_seconds` | `merge_automation_seconds` | integer / `60` | `[0,3600]` seconds. The first hopper or capability transfer of an item is stored at once; identical repeats within this window become one row with the exact total quantity, transfer count, and start and end time. `0` stores every transfer as its own row | At once by command |
 | Ambient events | `capture.ambient_events` | `ambient_events` | boolean / `false` | `true` also records every mob spawn and despawn (`ENTITY_SPAWN`, `ENTITY_DESPAWN`) and fluids flowing into air or another fluid. They move no items and can add hundreds of thousands of records per day. Kills, item entities, projectiles, and fluids that wash away a block are always recorded | At once by command |
 | Raw evidence retention | `retention.raw_evidence` | `raw_evidence_retention` | string / `indefinite` | `indefinite` keeps everything. A number of days in `[7,36500]`, for example `"90"`, deletes older evidence once a day, for good | Restart |
+| What happens to old records | `retention.old_records` | `old_records` | string / `delete` | `delete` removes records older than `retention.raw_evidence` for good; `archive` moves them into a file that `/ig archive restore` brings back | At once, console only |
+| Archive folder | `retention.archive_folder` | `archive_folder` | string / empty | Empty uses `archives` beside the SQLite database, or `itemgraph/archives` in the server folder with MySQL and MariaDB. Any folder works, also on another disk | Restart, file only |
+| Hold for restored records | `retention.restored_hold_days` | `restored_hold_days` | integer / `14` | `[1,3650]` days in which the daily cleanup leaves restored records alone, so an investigation can finish | At once by command |
 | Purge minimum | `retention.purge_minimum_days` | `purge_minimum_days` | integer / `30` | `[1,36500]` days. The youngest records that a player may delete with `/ig purge`; the console may always go down to 1. It keeps a stolen operator account from wiping fresh evidence | Restart, file only |
 
 ### Your own texts
@@ -177,7 +182,7 @@ so vanilla clients do not need ItemGraph or language files. The bundled language
 `zh_cn` is present only in the pinned GriefLogger 26.2 source research, not in ItemGraph. The exact GriefLogger
 1.2.10-1.21.1 release fixture has no locale inventory, so no exact-release locale compatibility claim is made.
 
-Localization coverage is deliberately partial (recorded scope). All 328 catalog
+Localization coverage is deliberately partial (recorded scope). All 362 catalog
 keys are present and validated in each of `en_us`, `nl_nl`, and `zh_tw`, but the
 nine `source.<sha256>` hover/action-label keys (Evidence, Item, Canonical metadata
 fingerprint, Event, UTC time, Origin, Destination, Previous, Next) and the five-line
@@ -189,12 +194,75 @@ returns the exact untranslated phrase set if coverage is ever extended; the
 `journeys` and `permissions` topics are the natural first
 candidates.
 
+### Keep the database small
+
+A busy server writes for months, and old records are rarely needed. You have three choices:
+
+| You want to | Do this | Old records are |
+| --- | --- | --- |
+| Keep everything at hand | Nothing, this is the default | In the database |
+| Keep everything, but in a small file | `/ig archive`, or set `retention.old_records` to `archive` | In archive files, a tenth of the size or less |
+| Forget them | `/ig purge`, or leave `retention.old_records` on `delete` | Gone for good |
+
+To let old records go by themselves, enter this in the server console and restart:
+
+```text
+ig config set retention.old_records archive
+ig config set retention.raw_evidence 90
+```
+
+Every day, ItemGraph then moves records older than 90 days into an archive file. Keep this order: with the lines the other way
+round, a cleanup in between would delete the records.
+
+### Archiving and restoring old evidence
+
+| Command | Effect |
+| --- | --- |
+| `/ig archive <days>` | Shows how many records are older. Changes nothing |
+| `/ig archive <days> confirm` | Moves them out of the database into one file |
+| `/ig archive`, `/ig archive list` | Lists the archives, and says where their records are |
+| `/ig archive restore <name>` | Checks the file, and shows how many of its records are missing in the database. Changes nothing |
+| `/ig archive restore <name> confirm` | Brings them back |
+
+These commands need `itemgraph.archive` (level 4 when unset). A player can only archive records older than
+`retention.purge_minimum_days`. The server keeps running; the work is done in small steps in the background.
+
+**What to expect.** Lookups and traces search the database, not the files. While records are only in a file, empty
+answers and `/ig status` say so and point to `/ig archive`. Restored records have the same event and link numbers as
+before, so an old `/ig explain` line in a ticket works again. The file stays after a restore.
+
+**The files** are named after the date and end in `.jsonl.gz`. They are compressed text with one JSON value per
+line, readable without ItemGraph. They hold player names, coordinates, and chat unredacted: keep them as private as the
+database, and include them in your backups. Each file also holds the items and places its records name, so if the database is
+lost, you can put the file into the archive folder of a server with a new, empty one and restore it there. Restoring into a
+database that already uses the same numbers for other records is refused.
+
+**If something goes wrong,** nothing is lost:
+
+- Records leave the database only after the finished file was read back from the disk and its SHA-256 hash matched.
+- After a crash or a stop in the middle, the next start goes on where it was.
+- A file that was changed, cut off, or belongs to another database is refused before anything is written.
+- With too little disk space the archive is given up, and the database stays as it was.
+
+### Making the SQLite file smaller
+
+Deleted and archived records leave empty room inside the database file. New records use that room first, so the file
+stops growing, but it does not shrink by itself. `/ig status full` shows the size and how much of it is unused.
+
+`/ig compact` gives the room back to the disk **at the next server start**, before anyone joins, because it needs the file for
+itself. It needs free disk space of twice the size of the remaining records. To do it without asking, set
+`storage.compact_unused_percent`, for example to `50`. If the disk is too full or the step fails, the database stays as it was and
+the server starts normally.
+
+MySQL and MariaDB reuse freed space themselves. Giving it back to the disk needs their own `OPTIMIZE TABLE`,
+which can block writes for minutes, so ItemGraph leaves it to the database administrator.
+
 ### Deleting old evidence
 
 ItemGraph never deletes raw observations or audit events on its own. An admin can ask for
 it in two ways:
 
-- Set the retention value above to a number of days. The cleanup then runs once a day.
+- Set `retention.raw_evidence` to a number of days, with `retention.old_records` on `delete`. The cleanup then runs once a day.
 - Run `/ig purge <days>` to see how many records are older, then `/ig purge <days> confirm`
   to delete them. It needs `itemgraph.purge` (level 4 when unset). A player can only delete
   records older than `retention.purge_minimum_days` (30 by default); the server console can go down to 1 day.
@@ -203,9 +271,7 @@ Deleted evidence cannot be recovered, so make a backup first. The cleanup works 
 steps on a background thread. A record is kept while a newer inferred link still cites it.
 Imported GriefLogger copies and the item and location dictionaries also stay. Every run is
 recorded in `ig_retention_runs`, and `/ig status`, traces, and empty lookups say which dates
-were deleted. Freed space is reused, so the database stops growing, but the SQLite file does
-not get smaller by itself. To shrink it, stop the server and run `VACUUM` on
-`itemgraph/itemgraph.db` with the `sqlite3` tool.
+were deleted. To shrink the SQLite file afterwards, see [above](#making-the-sqlite-file-smaller).
 
 During legacy upgrades, migrations V3–V5 retain the old observation columns, raw
 payloads, and referenced fingerprint values in `ig_legacy_observation_evidence` before clearing rows with obsolete
@@ -216,8 +282,7 @@ version 16. It cannot recover rows erased by V3–V5 before this preservation fi
 V18 adds nullable, unique queue-event UUID columns to the observation,
 transformation, and audit ledgers. New queued records carry one UUID across
 retries; existing records remain readable with a null UUID.
-Keep database backups under the server operator's backup policy. ItemGraph does
-not delete raw rows just because they were exported or archived.
+Keep database backups under the server operator's backup policy. `/ig export` never deletes a record.
 
 ## Bounded queue behavior
 
@@ -300,8 +365,8 @@ failed decode encounter, including repeats returned from the negative cache; it
 does not count other unresolved evidence classes. These counters contain no item
 payloads, player names, UUIDs, coordinates, or database credentials. They reset
 when the ingestion service starts. See the [performance test plan](TEST_PLAN.md#performance-test-plan)
-for the exact CI workloads, enforced fixture limits, and budgets that remain
-unmeasured.
+for the exact CI workloads and enforced fixture limits, and [performance](PERFORMANCE.md) for what ItemGraph
+costs on a real server and the budgets it must keep.
 
 CI stores redacted JSON reports for the NeoForge SQLite 8,000-event burst, the
 Fabric SQLite 32-event tick-flush probe, NeoForge and Fabric network probes
@@ -316,9 +381,8 @@ returns. No database operation runs in the loader lifecycle callback.
 The NeoForge and Fabric server-thread submission limits remain 50 ms per probe
 and are enforced by CI. These are operational safeguards, not staging-derived
 production budgets. CI exercises the registered `/ig lookup` handler against
-disposable MySQL and MariaDB databases with mocked server/player objects; live
-client delivery, real server tick impact, actual modded-inventory adapters, an
-idle baseline, and staging latency/memory budgets remain unverified. The queue
+disposable MySQL and MariaDB databases with mocked server/player objects. The budgets for real servers, with player
+bots and third-party mods, are in [performance](PERFORMANCE.md). The queue
 remains capped at 10,000 entries per queue, flush cadence remains 1–100 ticks,
 and SQL batches remain capped at 1,000 records.
 
