@@ -68,6 +68,7 @@ public class DatabaseManager {
             throw new IllegalArgumentException("database settings must not be null");
         }
         close();
+        DriverLogging.quiet();
         this.settings = requestedSettings;
         this.dialect = DatabaseDialect.fromSettings(requestedSettings);
         this.databasePath = requestedSettings.sqlitePath();
@@ -113,6 +114,8 @@ public class DatabaseManager {
             this.connection = DialectConnection.wrap(raw, this.dialect);
             this.currentSchemaVersion = MigrationRunner.runMigrations(this.connection, this.dialect);
             StorageIndexManager.apply(this.connection, this.dialect, requestedSettings.useIndexes());
+            DatabaseCompaction.runIfDue(this.connection, requestedSettings,
+                    com.itemgraph.config.ItemGraphSettings.number("storage.compact_unused_percent"));
             this.initialized = true;
             LOGGER.info("ItemGraph database initialized successfully (schema version: {}).", this.currentSchemaVersion);
         } catch (ClassNotFoundException e) {

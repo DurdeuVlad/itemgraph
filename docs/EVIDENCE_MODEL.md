@@ -93,7 +93,10 @@ unresolved reason codes; no unsupported inventory adapter is queried.
 Raw observations and audit events are retained indefinitely unless an admin sets a number of
 retention days or runs `/ig purge` ([details](CONFIGURATION.md#deleting-old-evidence)). A cleanup
 deletes an inferred link together with its evidence, never the evidence alone, and results
-state the date before which records were deleted. Legacy migrations V3, V4,
+state the date before which records were deleted. An archive ([details](CONFIGURATION.md#archiving-and-restoring-old-evidence))
+moves a link, its evidence, and its allocations into the file together. A record that a newer link still cites stays in the
+database, and the file holds a copy of every record that a moved link cites, so each file explains its links by itself. Restored rows
+are byte for byte the old ones, with their old IDs. Legacy migrations V3, V4,
 and V5 preserve every pre-reset observation's source identifiers, timestamp, endpoints,
 fingerprint values, action, quantity, and `raw_data` bytes in
 `ig_legacy_observation_evidence` before removing obsolete endpoint projections from

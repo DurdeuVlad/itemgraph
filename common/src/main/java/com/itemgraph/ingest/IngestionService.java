@@ -1,7 +1,9 @@
 package com.itemgraph.ingest;
 
+import com.itemgraph.config.ItemGraphSettings;
 import com.itemgraph.correlation.CorrelationEngine;
 import com.itemgraph.correlation.CorrelationResult;
+import com.itemgraph.retention.EvidenceArchive;
 import com.itemgraph.retention.EvidenceCleanup;
 import com.itemgraph.db.DatabaseManager;
 import com.itemgraph.graph.NodeManager;
@@ -23,6 +25,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 
 public class IngestionService {
     private static final Logger LOGGER = LoggerFactory.getLogger(IngestionService.class);
@@ -40,6 +43,8 @@ public class IngestionService {
     private final CorrelationEngine correlationEngine;
     private static final long CLEANUP_INTERVAL_MS = TimeUnit.DAYS.toMillis(1);
     private final EvidenceCleanup cleanup;
+    private final EvidenceArchive archive;
+    private volatile boolean archivesResumed;
     private final AtomicBoolean cleanupQueued = new AtomicBoolean();
     private volatile int retentionDays;
 
@@ -89,6 +94,7 @@ public class IngestionService {
         this.nodeManager = nodeManager;
         this.correlationEngine = correlationEngine;
         this.cleanup = new EvidenceCleanup(dbManager);
+        this.archive = new EvidenceArchive(dbManager);
     }
 
     /** Replaces the running capture as the source of the session start. */
@@ -165,9 +171,11 @@ public class IngestionService {
             skippedSourceRows = 0;
             coverage.reset();
             contentsFilledInUpTo = 0;
+            archivesResumed = false;
             running.set(true);
             try {
                 cleanup.loadHistory();
+                archive.loadHistory();
             } catch (Exception e) {
                 LOGGER.warn("ItemGraph could not read its cleanup history", e);
             }
@@ -225,6 +233,7 @@ public class IngestionService {
      * shared database connection.
      */
     void runIngestionSafely() {
+        resumeArchivesSafely();
         openCoverageSafely();
         if (adapter.isIntegrationEnabled()) {
             try {
@@ -264,6 +273,17 @@ public class IngestionService {
         }
     }
 
+    /** Once per start and before correlation, which must not see half of a restored archive. */
+    private void resumeArchivesSafely() {
+        if (archivesResumed || !dbManager.isInitialized()) return;
+        try {
+            archive.resume(running::get);
+            archivesResumed = true;
+        } catch (Throwable t) {
+            LOGGER.error("ItemGraph could not look for unfinished archives; it is retried on the next cycle", t);
+        }
+    }
+
     private void openCoverageSafely() {
         try {
             openCoverage();
@@ -282,7 +302,7 @@ public class IngestionService {
 
     private void runCorrelationSafely() {
         try {
-            runCorrelation();
+            runCorrelation(running::get);
         } catch (Throwable t) {
             LOGGER.error("Unexpected error in ItemGraph scheduled correlation pass", t);
         }
@@ -292,11 +312,16 @@ public class IngestionService {
      * Runs one correlation pass. The scheduled and manual worker tasks share one executor;
      * the connection monitor also protects direct callers from overlapping ingestion writes.
      */
-    public synchronized CorrelationResult runCorrelation() {
+    public CorrelationResult runCorrelation() {
+        return runCorrelation(() -> true);
+    }
+
+    /** The worker's own passes end early when the server stops. */
+    private synchronized CorrelationResult runCorrelation(BooleanSupplier keepGoing) {
         long started = System.nanoTime();
         boolean succeeded = false;
         try {
-            CorrelationResult result = correlationEngine.runCorrelation();
+            CorrelationResult result = correlationEngine.runCorrelation(keepGoing);
             succeeded = result.success();
             return result;
         } finally {
@@ -318,34 +343,52 @@ public class IngestionService {
         if (days <= 0 || !running.get()) return;
         try {
             long now = System.currentTimeMillis();
-            if (now - cleanup.lastStartedMs() >= CLEANUP_INTERVAL_MS) {
-                cleanup.delete(now - TimeUnit.DAYS.toMillis(days), "retention.raw_evidence=" + days, running::get);
+            if (now - Math.max(cleanup.lastStartedMs(), archive.lastStartedMs()) < CLEANUP_INTERVAL_MS) return;
+            long cutoffMs = now - TimeUnit.DAYS.toMillis(days);
+            long fromMs = archive.heldBeforeMs(now, ItemGraphSettings.number("retention.restored_hold_days"));
+            if (fromMs >= cutoffMs) return;
+            String reason = "retention.raw_evidence=" + days;
+            if (ItemGraphSettings.text("retention.old_records").equals("archive")) {
+                archive.archive(fromMs, cutoffMs, reason, running::get);
+            } else {
+                archive.delete(cleanup, fromMs, cutoffMs, reason, running::get);
             }
+            com.itemgraph.db.DatabaseCompaction.shrinkLog(dbManager.getConnection());
         } catch (Throwable t) {
             LOGGER.error("Scheduled ItemGraph cleanup failed; it is retried on the next cycle", t);
         }
     }
 
+    /** Work on old evidence that an admin asked for. */
+    @FunctionalInterface
+    public interface RetentionJob<T> {
+        T run(EvidenceArchive archive, EvidenceCleanup cleanup, java.util.function.BooleanSupplier keepGoing) throws Exception;
+    }
+
     /**
-     * Queues one admin-requested cleanup. {@code whenDone} runs on the worker thread with a
-     * null result after a failure. Returns false when stopped or when one is already queued.
+     * Queues one admin-requested job. {@code whenDone} runs on the worker thread and gets the result or the
+     * failure. Returns false when ItemGraph is stopped or another job is waiting or running.
      */
-    public boolean requestCleanupAsync(long cutoffMs, String requestedBy,
-                                       java.util.function.Consumer<EvidenceCleanup.Result> whenDone) {
+    public <T> boolean requestRetentionJob(String description, RetentionJob<T> job,
+                                           java.util.function.BiConsumer<T, Throwable> whenDone) {
         ScheduledExecutorService current = executor;
         if (!running.get() || current == null || !cleanupQueued.compareAndSet(false, true)) {
             return false;
         }
         try {
             current.execute(() -> {
-                EvidenceCleanup.Result result = null;
+                T result = null;
+                Throwable failure = null;
                 try {
-                    result = cleanup.delete(cutoffMs, requestedBy, running::get);
+                    resumeArchivesSafely();
+                    result = job.run(archive, cleanup, running::get);
+                    com.itemgraph.db.DatabaseCompaction.shrinkLog(dbManager.getConnection());
                 } catch (Throwable t) {
-                    LOGGER.error("ItemGraph cleanup requested by {} failed", requestedBy, t);
+                    LOGGER.error("ItemGraph {} failed", description, t);
+                    failure = t;
                 } finally {
                     cleanupQueued.set(false);
-                    whenDone.accept(result);
+                    whenDone.accept(result, failure);
                 }
             });
             return true;
@@ -353,6 +396,10 @@ public class IngestionService {
             cleanupQueued.set(false);
             return false;
         }
+    }
+
+    public EvidenceArchive archive() {
+        return archive;
     }
 
     /**

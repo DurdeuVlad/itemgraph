@@ -55,6 +55,28 @@ not take items from the player.
 `ItemContentsTest` covers what counts as inside, limits, storage, filling in older records, and the setting.
 `ItemContentQueriesTest` covers amounts, order, page limits, and filters.
 
+## Archiving, restoring, and compaction (after 1.2.0)
+
+Automatic, on SQLite, MySQL, and MariaDB (`EvidenceArchiveTest`):
+
+- Every row of every evidence table is compared before the archive and after the restore, also in an empty database.
+- The archive and the restore are stopped after every possible step and resumed as at a server start.
+- A damaged, shortened, changed, or foreign file is refused before the first change, and a full disk deletes nothing.
+- Records that a newer link still needs stay in the database, and restored records are held for the configured days.
+
+`LargeHistoryLookupTest` reads the database's own query plans: lookups at a place must use indexes, and a busy place must
+still answer completely.
+
+On a real server, once per release that touches this area:
+
+1. Fill a copy of a large history, run `/ig archive 90 confirm`, and kill the process (`kill -9`) while it removes
+   records. Start the server again and wait for the archive to finish.
+2. Run `/ig archive restore <name> confirm`, kill the process halfway, and start again.
+3. Compare a dump of every evidence table with the dump from before step 1. They must be equal.
+4. Run `/ig compact`, restart, and check that the file is smaller and `PRAGMA integrity_check` says `ok`.
+
+On 2026-12-27 this passed on NeoForge and Fabric 1.21.1 with 1.3 million records on SQLite.
+
 ## Objective
 
 ItemGraph must be reliable enough for moderation disputes.
@@ -678,6 +700,9 @@ Goal:
 Verify that ItemGraph reports authoritative inventory evidence independent of client rendering.
 
 ## Performance tests
+
+Budgets measured on real servers, with player bots and third-party mods, are in [performance](PERFORMANCE.md). This section covers the synthetic probes of the automatic checks. Older
+paragraphs below that call staging budgets open describe the state before those measurements.
 
 CI integration tests and GameTests emit redacted performance JSON under
 `ITEMGRAPH_PERFORMANCE_REPORT_DIR`. `tools/validate_itemgraph_performance_report.py`

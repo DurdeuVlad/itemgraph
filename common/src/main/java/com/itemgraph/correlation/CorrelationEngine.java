@@ -17,6 +17,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 
 /**
  * Phase 7 correlation: reconstructs item type, metadata, and quantity flow across the
@@ -142,6 +143,11 @@ public class CorrelationEngine {
      * Safe to call repeatedly; already-evaluated observations are never revisited.
      */
     public CorrelationResult runCorrelation() {
+        return runCorrelation(() -> true);
+    }
+
+    /** Stops between two observations when {@code keepGoing} is false; the next pass takes up the rest. */
+    public CorrelationResult runCorrelation(BooleanSupplier keepGoing) {
         long startTime = System.currentTimeMillis();
 
         if (!dbManager.isInitialized()) {
@@ -153,7 +159,7 @@ public class CorrelationEngine {
         try {
             Connection conn = dbManager.getConnection();
             synchronized (conn) {
-                lastResult = runCorrelationLocked(conn, startTime);
+                lastResult = runCorrelationLocked(conn, startTime, keepGoing);
                 return lastResult;
             }
         } catch (Exception e) {
@@ -165,7 +171,7 @@ public class CorrelationEngine {
         }
     }
 
-    private CorrelationResult runCorrelationLocked(Connection conn, long startTime) {
+    private CorrelationResult runCorrelationLocked(Connection conn, long startTime, BooleanSupplier keepGoing) {
         int finalised = 0;
         int edges = 0;
         int deferred = 0;
@@ -177,6 +183,7 @@ public class CorrelationEngine {
             // Exact links first: a drop must never take a pickup that carries another drop's
             // item entity UUID just because it was evaluated earlier.
             for (PendingObservation obs : pending) {
+                if (!keepGoing.getAsBoolean()) break;
                 if (DROP_ACTIONS.contains(obs.actionType()) && obs.targetNodeId() != null
                         && obs.itemEntityUuid() != null) {
                     edges += bridgeByItemEntity(conn, obs, startTime);
@@ -184,6 +191,7 @@ public class CorrelationEngine {
             }
 
             for (PendingObservation obs : pending) {
+                if (!keepGoing.getAsBoolean()) break;
                 if (PICKUP_ACTION.equals(obs.actionType())) {
                     // Pickups are evidence for the drop-side search. Stamping records that
                     // correlation has evaluated the pickup. Candidate lookup evaluates residual

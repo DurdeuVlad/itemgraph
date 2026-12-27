@@ -21,7 +21,7 @@ public final class CommandHelp {
             "goto",
             "lookup", "lookup near", "lookup page", "lookup player", "lookup filters", "lookup provenance",
             "lookup admin", "lookup world", "lookup lifecycle", "lookup transformations", "lookup metadata",
-            "export", "export full", "export verify", "export cancel", "purge", "config",
+            "export", "export full", "export verify", "export cancel", "purge", "archive", "compact", "config",
             "page",
             "trace", "trace item", "trace item filtered", "trace player", "trace container",
             "gui", "gui item", "gui item filtered", "gui player", "gui container", "inspect");
@@ -125,13 +125,13 @@ public final class CommandHelp {
                 "[ItemGraph] CHEST? /ig trace container; /ig help trace container.",
                 "[ItemGraph] NEARBY? /ig near; /ig lookup near; /ig help lookup; /ig inspect.",
                 "[ItemGraph] WHY LINKED? /ig event <observationId>; /ig explain <edgeId>.",
-                "[ItemGraph] REPORT? /ig help export. PAGES: /ig page <page>. CLEANUP: /ig purge.",
+                "[ItemGraph] REPORT? /ig help export. PAGES: /ig page <page>. OLD: /ig archive.",
                 "[ItemGraph] OPS: /ig status; /ig audit; /ig config; /ig ingest history.",
                 "[ItemGraph] Example: /ig help trace item; /ig help <topic>; /ig help guide."));
         topics.put("permissions", List.of(
                 "[ItemGraph] All commands need itemgraph.command; status/help need only it.",
                 "[ItemGraph] Example lookup: itemgraph.command + itemgraph.command.lookup.",
-                "[ItemGraph] Protected lookup adds itemgraph.audit.",
+                "[ItemGraph] Protected lookup adds itemgraph.audit. Dotted nodes do not inherit.",
                 "[ItemGraph] Provenance: lookup; chats/commands add itemgraph.audit.",
                 "[ItemGraph] /ig audit: itemgraph.command + itemgraph.audit.",
                 "[ItemGraph] Saved pages: add itemgraph.command.page to lookup grants.",
@@ -143,10 +143,10 @@ public final class CommandHelp {
                 "[ItemGraph] Direct GUI: itemgraph.command + itemgraph.gui + itemgraph.audit.",
                 "[ItemGraph] /ig ingest now: itemgraph.command + itemgraph.ingest.",
                 "[ItemGraph] Import: itemgraph.command + itemgraph.ingest + itemgraph.import.",
-                "[ItemGraph] Export: itemgraph.export + itemgraph.audit. Purge: itemgraph.purge.",
+                "[ItemGraph] Export: itemgraph.export + itemgraph.audit.",
                 "[ItemGraph] Level 4 if unset: itemgraph.metadata, itemgraph.export.full.",
+                "[ItemGraph] Also level 4: itemgraph.purge, itemgraph.archive, itemgraph.config.",
                 "[ItemGraph] Explicit false denies; other unset nodes use level 2.",
-                "[ItemGraph] Dotted nodes do not inherit. Settings: itemgraph.config (level 4).",
                 "[ItemGraph] Matrix/provider behavior: docs/SECURITY_AND_PERMISSIONS.md."));
         topics.put("journeys", List.of(
                 "[ItemGraph] Inspect: /ig inspect on; click blocks or containers.",
@@ -226,7 +226,27 @@ public final class CommandHelp {
                 "[ItemGraph] In game the minimum is 30 days (config retention.purge_minimum_days).",
                 "[ItemGraph] Automatic cleanup: config retention.raw_evidence, off by default.",
                 "[ItemGraph] Perm: itemgraph.command + itemgraph.purge (unset: level 4).",
+                "[ItemGraph] Keep them in a file instead: /ig help archive.",
                 "[ItemGraph] Example: /ig purge 90"));
+        topics.put("archive", List.of(
+                "[ItemGraph] Syntax: /ig archive <days> [confirm]",
+                "[ItemGraph] Moves records older than <days> out of the database into a file.",
+                "[ItemGraph] /ig archive list shows all archives and where their records are.",
+                "[ItemGraph] /ig archive restore <name> checks a file; add confirm to restore.",
+                "[ItemGraph] Restored records keep their ids. The file stays.",
+                "[ItemGraph] Every day by itself: config retention.old_records archive.",
+                "[ItemGraph] Files: archives beside the database (retention.archive_folder).",
+                "[ItemGraph] They hold everything unredacted. Keep them private, back them up.",
+                "[ItemGraph] Perm: itemgraph.command + itemgraph.archive (unset: level 4).",
+                "[ItemGraph] Example: /ig archive 90"));
+        topics.put("compact", List.of(
+                "[ItemGraph] Syntax: /ig compact",
+                "[ItemGraph] Deleted records leave empty room that new records use first.",
+                "[ItemGraph] This gives the room back to the disk at the next server start.",
+                "[ItemGraph] By itself: config storage.compact_unused_percent.",
+                "[ItemGraph] SQLite only. MySQL and MariaDB have OPTIMIZE TABLE.",
+                "[ItemGraph] Perm: itemgraph.command + itemgraph.archive (unset: level 4).",
+                "[ItemGraph] Example: /ig compact"));
         topics.put("config", List.of(
                 "[ItemGraph] Syntax: /ig config lists all settings; changed ones are yellow.",
                 "[ItemGraph] /ig config get <key> explains one setting and names its file.",

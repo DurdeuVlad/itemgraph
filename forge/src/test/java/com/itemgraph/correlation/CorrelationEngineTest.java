@@ -842,9 +842,9 @@ class CorrelationEngineTest {
         AtomicReference<String> threadName = new AtomicReference<>();
         CorrelationEngine recording = new CorrelationEngine(dbManager, WINDOW_SECONDS) {
             @Override
-            public CorrelationResult runCorrelation() {
+            public CorrelationResult runCorrelation(java.util.function.BooleanSupplier keepGoing) {
                 threadName.set(Thread.currentThread().getName());
-                CorrelationResult result = super.runCorrelation();
+                CorrelationResult result = super.runCorrelation(keepGoing);
                 correlated.countDown();
                 return result;
             }
