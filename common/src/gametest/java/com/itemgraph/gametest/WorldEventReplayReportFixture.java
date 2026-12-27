@@ -46,6 +46,7 @@ public final class WorldEventReplayReportFixture {
             Map.entry("FireBlock.checkBurnOut.removeBlock", "fire_burnout_remove"),
             Map.entry("FireBlock.checkBurnOut.setBlock", "fire_burnout_set"),
             // Forge replaces vanilla checkBurnOut with its own tryCatchFire.
+            Map.entry("FireBlock.checkBurnOut.onCaughtFire", "fire_caught"),
             Map.entry("FireBlock.tryCatchFire.removeBlock", "fire_burnout_remove"),
             Map.entry("FireBlock.tryCatchFire.setBlock", "fire_burnout_set"),
             Map.entry("FireBlock.tryCatchFire.onCaughtFire", "fire_caught"),
