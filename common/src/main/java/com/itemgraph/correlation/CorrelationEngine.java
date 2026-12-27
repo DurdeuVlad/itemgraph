@@ -102,6 +102,7 @@ public class CorrelationEngine {
 
     private final DatabaseManager dbManager;
     private final long windowSeconds;
+    private final ObservationEquivalenceService equivalence = new ObservationEquivalenceService();
 
     private volatile CorrelationResult lastResult = null;
 
@@ -176,14 +177,16 @@ public class CorrelationEngine {
         int edges = 0;
         int deferred = 0;
 
-        try {
-            new ObservationEquivalenceService().reconcile(conn, startTime);
+        // Few commits, not one per observation: new observations wait while the pass holds the connection.
+        try (PassTransaction transaction = PassTransaction.begin(conn)) {
+            equivalence.reconcile(conn, startTime, transaction);
             List<PendingObservation> pending = loadPendingGroundObservations(conn);
 
             // Exact links first: a drop must never take a pickup that carries another drop's
             // item entity UUID just because it was evaluated earlier.
             for (PendingObservation obs : pending) {
                 if (!keepGoing.getAsBoolean()) break;
+                transaction.letOthersWrite();
                 if (DROP_ACTIONS.contains(obs.actionType()) && obs.targetNodeId() != null
                         && obs.itemEntityUuid() != null) {
                     edges += bridgeByItemEntity(conn, obs, startTime);
@@ -192,6 +195,7 @@ public class CorrelationEngine {
 
             for (PendingObservation obs : pending) {
                 if (!keepGoing.getAsBoolean()) break;
+                transaction.letOthersWrite();
                 if (PICKUP_ACTION.equals(obs.actionType())) {
                     // Pickups are evidence for the drop-side search. Stamping records that
                     // correlation has evaluated the pickup. Candidate lookup evaluates residual
@@ -259,6 +263,7 @@ public class CorrelationEngine {
                 }
             }
 
+            transaction.commit();
             long duration = System.currentTimeMillis() - startTime;
             CorrelationResult result = new CorrelationResult(true, finalised, edges, deferred, duration, null);
             if (edges > 0 || finalised > 0) {
@@ -336,11 +341,12 @@ public class CorrelationEngine {
             JOIN ig_nodes origin ON origin.id = o.node_id
             LEFT JOIN ig_nodes dest ON dest.id = o.target_node_id
             WHERE o.correlated_at IS NULL
+              AND o.action_type IN (%s)
               AND (origin.node_type = ? OR dest.node_type = ?)
               AND EXISTS (SELECT 1 FROM ig_observation_match_checks c WHERE c.observation_id = o.id)
             ORDER BY o.timestamp_ms ASC, o.id ASC
             LIMIT ?
-        """;
+        """.formatted(ObservationEquivalenceService.GROUND_ACTIONS);
 
         List<PendingObservation> pending = new ArrayList<>();
         try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
@@ -478,20 +484,18 @@ public class CorrelationEngine {
         );
     }
 
-    private CandidateBatch findCandidatePickups(Connection conn, PendingObservation drop,
-                                                boolean sameItemEntityOnly) throws SQLException {
-        String sql = """
+    /** How much of observation {@code o} active links already use. Asked per row: summing all links would read the whole history. */
+    private static String allocated(String role) {
+        return "COALESCE((SELECT SUM(a.amount) FROM ig_edge_allocations a JOIN ig_inferred_edges e ON e.id = a.edge_id"
+                + " WHERE a.observation_id = o.id AND a.allocation_role = '" + role + "' AND e.edge_state = 'ACTIVE'), 0)";
+    }
+
+    static String candidatePickupsSql(boolean sameItemEntityOnly) {
+        return """
             SELECT o.id, o.timestamp_ms, o.target_node_id, o.amount, o.item_entity_uuid,
                    COUNT(*) OVER () AS candidate_count,
-                   COALESCE(alloc.allocated, 0) AS allocated_amount
+                   %s AS allocated_amount
             FROM ig_observations o
-            LEFT JOIN (
-                SELECT a.observation_id, SUM(a.amount) AS allocated
-                FROM ig_edge_allocations a
-                JOIN ig_inferred_edges e ON e.id = a.edge_id
-                WHERE a.allocation_role = 'DESTINATION' AND e.edge_state = 'ACTIVE'
-                GROUP BY a.observation_id
-            ) alloc ON alloc.observation_id = o.id
             WHERE o.action_type = ?
               AND %s = ?
               AND o.fingerprint_id = ?
@@ -500,11 +504,17 @@ public class CorrelationEngine {
               AND o.target_node_id IS NOT NULL
               AND o.correlation_status NOT IN ('CORROBORATING', 'SOURCE_AMBIGUOUS')
               AND EXISTS (SELECT 1 FROM ig_observation_match_checks c WHERE c.observation_id = o.id)
-              AND (o.amount - COALESCE(alloc.allocated, 0)) > 0
+              AND o.amount > %s
             ORDER BY (CASE WHEN ? IS NOT NULL AND o.item_entity_uuid = ? THEN 0 ELSE 1 END) ASC,
                      o.timestamp_ms ASC, o.id ASC
             LIMIT ?
-        """.formatted(sameItemEntityOnly ? "o.item_entity_uuid" : "o.node_id");
+        """.formatted(allocated("DESTINATION"), sameItemEntityOnly ? "o.item_entity_uuid" : "o.node_id",
+                allocated("DESTINATION"));
+    }
+
+    private CandidateBatch findCandidatePickups(Connection conn, PendingObservation drop,
+                                                boolean sameItemEntityOnly) throws SQLException {
+        String sql = candidatePickupsSql(sameItemEntityOnly);
 
         try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setString(1, PICKUP_ACTION);
@@ -528,20 +538,12 @@ public class CorrelationEngine {
         }
     }
 
-    private CandidateBatch findCompetingDrops(Connection conn, PendingObservation drop, Candidate pickup)
-            throws SQLException {
-        String sql = """
+    static String competingDropsSql() {
+        return """
             SELECT o.id, o.timestamp_ms, o.node_id, o.amount, o.item_entity_uuid,
                    COUNT(*) OVER () AS candidate_count,
-                   COALESCE(alloc.allocated, 0) AS allocated_amount
+                   %s AS allocated_amount
             FROM ig_observations o
-            LEFT JOIN (
-                SELECT a.observation_id, SUM(a.amount) AS allocated
-                FROM ig_edge_allocations a
-                JOIN ig_inferred_edges e ON e.id = a.edge_id
-                WHERE a.allocation_role = 'SOURCE' AND e.edge_state = 'ACTIVE'
-                GROUP BY a.observation_id
-            ) alloc ON alloc.observation_id = o.id
             WHERE o.action_type IN ('DROP_ITEM', 'THROW_ITEM', 'SHOOT_ITEM', 'DEATH_DROP')
               AND o.target_node_id = ?
               AND o.fingerprint_id = ?
@@ -549,10 +551,15 @@ public class CorrelationEngine {
               AND o.timestamp_ms >= ?
               AND o.correlation_status NOT IN ('CORROBORATING', 'SOURCE_AMBIGUOUS')
               AND EXISTS (SELECT 1 FROM ig_observation_match_checks c WHERE c.observation_id = o.id)
-              AND (o.amount - COALESCE(alloc.allocated, 0)) > 0
+              AND o.amount > %s
             ORDER BY ABS(o.timestamp_ms - ?) ASC, o.timestamp_ms ASC, o.id ASC
             LIMIT ?
-        """;
+        """.formatted(allocated("SOURCE"), allocated("SOURCE"));
+    }
+
+    private CandidateBatch findCompetingDrops(Connection conn, PendingObservation drop, Candidate pickup)
+            throws SQLException {
+        String sql = competingDropsSql();
 
         try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setLong(1, drop.targetNodeId());
@@ -654,13 +661,10 @@ public class CorrelationEngine {
 
     /**
      * Writes the inferred edge, its evidence rows, the source and destination quantity
-     * allocations, and updates observation lifecycle state atomically in a single transaction.
+     * allocations, and updates observation lifecycle state: all of it or nothing.
      */
     private void persistBridge(Connection conn, PendingObservation drop, Bridge bridge, long nowMs) throws SQLException {
-        boolean originalAutoCommit = conn.getAutoCommit();
-        try {
-            conn.setAutoCommit(false);
-
+        PassTransaction.step(conn, () -> {
             String explanation = buildExplanation(conn, drop, bridge);
 
             long edgeId;
@@ -734,15 +738,7 @@ public class CorrelationEngine {
                 pstmt.setLong(3, bridge.pickup().id());
                 pstmt.executeUpdate();
             }
-
-            conn.commit();
-        } catch (SQLException e) {
-            conn.rollback();
-            LOGGER.error("Failed to persist ground bridge for observation {}. Rolled back.", drop.id(), e);
-            throw e;
-        } finally {
-            conn.setAutoCommit(originalAutoCommit);
-        }
+        });
     }
 
     private void addGroupEvidence(Connection conn, long edgeId, long observationId) throws SQLException {

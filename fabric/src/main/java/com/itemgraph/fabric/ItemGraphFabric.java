@@ -126,7 +126,6 @@ public final class ItemGraphFabric implements ModInitializer {
         ItemGraphCommands.clearPageSessions();
         ItemGraphApiLifecycle.stop(server);
         FabricContainerSessionListener.flushAll();
-        FabricNativeAuditEventListener.clearPendingDrops();
         com.itemgraph.command.InspectionService.getInstance().clear();
         // Wait for the importer to terminate before closing the database it writes to.
         IngestionService.getInstance().stop();
@@ -134,6 +133,7 @@ public final class ItemGraphFabric implements ModInitializer {
     }
 
     private void onServerStopped(MinecraftServer server) {
+        FabricNativeAuditEventListener.recordDropsStillInTheAir();
         InternalObservationService.getInstance().stop();
         DatabaseManager.getInstance().close();
     }

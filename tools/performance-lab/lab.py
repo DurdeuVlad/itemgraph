@@ -145,6 +145,23 @@ class Database:
         with sqlite3.connect(f"file:{self.file}?mode=ro", uri=True, timeout=20) as db:
             return [[str(value) for value in row] for row in db.execute(sql)]
 
+    def statements(self) -> list[dict]:
+        """Where MySQL spent its time, to tell a slow query of ItemGraph from a slow disk. MariaDB does not record this."""
+        if self.backend != "mysql":
+            return []
+        sql = ("select count_star, round(avg_timer_wait / 1e9, 2), round(max_timer_wait / 1e9, 1), left(digest_text, 160)"
+               " from performance_schema.events_statements_summary_by_digest where schema_name = 'itemgraph'"
+               " and (digest_text like '%ig_%' or digest_text = 'COMMIT') order by sum_timer_wait desc limit 15")
+        root = [part.replace("-uitemgraph", "-uroot") for part in self.client()]
+        out = subprocess.run(root + ["-N", "-e", sql], check=True, capture_output=True, text=True).stdout
+        return [{"count": int(count), "ms_average": float(average), "ms_max": float(longest), "statement": text}
+                for count, average, longest, text in (line.split("\t") for line in out.splitlines())]
+
+    def forget_statements(self) -> None:
+        if self.backend == "mysql":
+            root = [part.replace("-uitemgraph", "-uroot") for part in self.client()]
+            subprocess.run(root + ["-e", "truncate performance_schema.events_statements_summary_by_digest"], check=True)
+
     def load(self, statements) -> None:
         if not self.network:
             db = sqlite3.connect(self.file)
@@ -523,6 +540,7 @@ def run(arguments: argparse.Namespace) -> int:
                 server.stop()
             say(f"{label}: loading the old history")
             database.load(history(int(time.time() * 1000)))
+            database.forget_statements()
             server.start()
         report["workload"] = {
             "seed": SEED, "old_observations": OBSERVATIONS if with_mod else 0,
@@ -559,6 +577,7 @@ def run(arguments: argparse.Namespace) -> int:
             time.sleep(3)
             report["counters"] = counters(server)
             report["new_records"] = new_records(database)
+            report["database_statements"] = database.statements()
         report["normal_stop_seconds"] = round(server.stop(), 1)
         say(f"{label}: third-party mods")
         server.add_mods(lambda name: name != "fabric-api")

@@ -1237,7 +1237,12 @@ public final class FabricNativeAuditEventListener {
                 pending.canonical().itemId(), rawData, pending.canonical(), pending.amount(), null));
     }
 
-    /** Drops all queued drops; test isolation and server-stop hygiene only. */
+    /** The server has stopped, so nothing will land any more: records waiting drops where they are now. */
+    static void recordDropsStillInTheAir() {
+        resolvePendingDrops(Long.MAX_VALUE);
+    }
+
+    /** Forgets all queued drops. For test isolation only. */
     static void clearPendingDrops() {
         PENDING_DROPS.clear();
     }

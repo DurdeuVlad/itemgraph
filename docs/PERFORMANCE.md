@@ -75,6 +75,9 @@ The gap grows with the history. With 1 million item records and 600,000 events, 
 - Lookup times are what a moderator waits: from sending the command to the first line of the answer. They
   are percentiles by nearest rank over every answered command of the run.
 - Memory is what is still in use after a full garbage collection, not the size that the system shows for Java.
+- After this measurement, linking and storing were made faster, because the first run on GitHub missed the budget for
+  storing on Fabric with MySQL. A repeat of that setup on this machine: the longest time to store a batch fell from 2300 to
+  153 ms. New records now wait for linking at most about 50 ms at a time, instead of until all of it is done.
 - The times to store and to link come from ItemGraph's own counters, which only know steps (5, 10, 25, 50, 100, 250 ms and so on).
   The value is the upper end of the step.
 

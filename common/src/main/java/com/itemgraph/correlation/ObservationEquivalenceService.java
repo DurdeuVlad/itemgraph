@@ -1,5 +1,6 @@
 package com.itemgraph.correlation;
 
+import java.lang.ref.WeakReference;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -21,6 +22,13 @@ public final class ObservationEquivalenceService {
     private static final String INTERNAL_SOURCE = "ITEMGRAPH_INTERNAL";
     private static final String LEGACY_INTERNAL_SOURCE = "INTERNAL";
     private static final String EXTERNAL_SOURCE = "GRIEFLOGGER";
+
+    /** Every action that moves an item to or from the ground. Only these are compared between sources and linked. */
+    static final String GROUND_ACTIONS = "'DROP_ITEM', 'THROW_ITEM', 'SHOOT_ITEM', 'DEATH_DROP', 'PICKUP_ITEM',"
+            + " 'DROP_CANCELLED', 'DROP_UNRESOLVED', 'DEATH_DROP_UNRESOLVED', 'DEATH_DROP_CANCELLED'";
+
+    /** The connection on which no linked observation was left unchecked. New ones always arrive without a link. */
+    private WeakReference<Connection> linkedAllChecked = new WeakReference<>(null);
 
     private enum EventFamily {
         DROP,
@@ -57,11 +65,12 @@ public final class ObservationEquivalenceService {
         }
     }
 
-    public int reconcile(Connection conn, long nowMs) throws SQLException {
+    int reconcile(Connection conn, long nowMs, PassTransaction transaction) throws SQLException {
         Set<Long> handled = new LinkedHashSet<>();
         int groupsCreated = 0;
 
         for (GroundObservation observation : loadUncheckedObservations(conn)) {
+            transaction.letOthersWrite();
             if (handled.contains(observation.id())) {
                 continue;
             }
@@ -104,22 +113,34 @@ public final class ObservationEquivalenceService {
     }
 
     private List<GroundObservation> loadUncheckedObservations(Connection conn) throws SQLException {
+        List<GroundObservation> observations = loadUnchecked(conn, "IS NULL", MAX_OBSERVATIONS_PER_PASS);
+        int room = MAX_OBSERVATIONS_PER_PASS - observations.size();
+        if (room > 0 && linkedAllChecked.get() != conn) {
+            // Reads the whole history, so only until it finds nothing more.
+            List<GroundObservation> linked = loadUnchecked(conn, "IS NOT NULL", room);
+            if (linked.isEmpty()) linkedAllChecked = new WeakReference<>(conn);
+            observations.addAll(linked);
+        }
+        return observations;
+    }
+
+    private static List<GroundObservation> loadUnchecked(Connection conn, String linked, int limit) throws SQLException {
         String sql = """
             SELECT o.id, o.source_type, o.timestamp_ms, o.node_id, o.target_node_id,
                    o.fingerprint_id, o.action_type, o.amount, o.item_entity_uuid
             FROM ig_observations o
-            WHERE o.action_type IN ('DROP_ITEM', 'THROW_ITEM', 'SHOOT_ITEM', 'DEATH_DROP', 'PICKUP_ITEM',
-                                    'DROP_CANCELLED', 'DROP_UNRESOLVED', 'DEATH_DROP_UNRESOLVED', 'DEATH_DROP_CANCELLED')
+            WHERE o.correlated_at %s
+              AND o.action_type IN (%s)
               AND NOT EXISTS (
                   SELECT 1 FROM ig_observation_match_checks c WHERE c.observation_id = o.id
               )
-            ORDER BY CASE WHEN o.correlated_at IS NULL THEN 0 ELSE 1 END, o.id ASC
+            ORDER BY o.id ASC
             LIMIT ?
-        """;
+        """.formatted(linked, GROUND_ACTIONS);
 
         List<GroundObservation> observations = new ArrayList<>();
         try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setInt(1, MAX_OBSERVATIONS_PER_PASS);
+            pstmt.setInt(1, limit);
             try (ResultSet rs = pstmt.executeQuery()) {
                 while (rs.next()) {
                     observations.add(readObservation(rs));
@@ -242,9 +263,7 @@ public final class ObservationEquivalenceService {
                 ? "Distinct source event IDs share one ItemEntity UUID and matching action, fingerprint, amount, actor, and time window."
                 : ambiguousGroupExplanation(observations, matchBasis);
 
-        boolean originalAutoCommit = conn.getAutoCommit();
-        try {
-            conn.setAutoCommit(false);
+        PassTransaction.step(conn, () -> {
             long groupId = insertGroup(conn, state, matchBasis, explanation, nowMs);
             insertMembers(conn, groupId, observations, canonical, confirmed, nowMs);
             if (confirmed) {
@@ -254,13 +273,7 @@ public final class ObservationEquivalenceService {
             } else {
                 supersedeGroupAllocations(conn, observations);
             }
-            conn.commit();
-        } catch (SQLException e) {
-            conn.rollback();
-            throw e;
-        } finally {
-            conn.setAutoCommit(originalAutoCommit);
-        }
+        });
     }
 
     private long insertGroup(Connection conn, String state, String matchBasis,
