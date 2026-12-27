@@ -37,7 +37,7 @@ public final class PerformanceReportFixture {
         StringBuilder json = new StringBuilder(1_800);
         json.append("{\n  \"schema_version\": 3,\n  \"loader\": ").append(quote(loader))
                 .append(",\n  \"scenario\": ").append(quote(scenario))
-                .append(",\n  \"minecraft_version\": \"1.21.1\",")
+                .append(",\n  \"minecraft_version\": \"1.20.1\",")
                 .append("\n  \"backend\": ").append(quote(backend)).append(',')
                 .append("\n  \"grieflogger_runtime_state\": ").append(quote(griefLoggerRuntimeState)).append(',')
                 .append("\n  \"workload\": {");

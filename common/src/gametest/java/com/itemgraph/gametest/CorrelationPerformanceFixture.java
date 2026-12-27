@@ -44,17 +44,19 @@ public final class CorrelationPerformanceFixture {
         var server = helper.getLevel().getServer();
         Probe probe = new Probe(helper, loader, griefLoggerRuntimeState);
         helper.runAfterDelay(1, probe::completeOnGameTestTick);
-        CompletableFuture.runAsync(probe::prepare)
-                .whenComplete((ignored, failure) -> server.execute(() -> {
-                    if (probe.failureCleanupStarted.get()) {
-                        return;
-                    }
-                    if (failure != null) {
-                        probe.fail("could not prepare isolated correlation workload", failure);
-                        return;
-                    }
-                    probe.schedulePass(1);
-                }));
+        // The test before this one can still leave a few events of its own. They must not count here.
+        helper.runAfterDelay(40, () ->
+            CompletableFuture.runAsync(probe::prepare)
+                    .whenComplete((ignored, failure) -> server.execute(() -> {
+                        if (probe.failureCleanupStarted.get()) {
+                            return;
+                        }
+                        if (failure != null) {
+                            probe.fail("could not prepare isolated correlation workload", failure);
+                            return;
+                        }
+                        probe.schedulePass(1);
+                    })));
     }
 
     private static final class Probe {

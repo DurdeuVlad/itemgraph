@@ -5,7 +5,7 @@ import net.minecraft.world.level.material.Fluid;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-/** Reads the fluid stored by the returned BucketItem on Minecraft 1.21.1. */
+/** Reads the fluid stored by the returned BucketItem on Minecraft 1.20.1. */
 @Mixin(BucketItem.class)
 public interface BucketItemAccessor {
     @Accessor("content")

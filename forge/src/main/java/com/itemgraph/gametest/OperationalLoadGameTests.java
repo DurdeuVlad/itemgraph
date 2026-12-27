@@ -92,7 +92,7 @@ public final class OperationalLoadGameTests {
                 peakQueueSize[0] = Math.max(peakQueueSize[0], observations.getQueueSize());
                 if (batchNumber == BATCH_COUNT - 1) {
                     ItemGraph.LOGGER.info(
-                            "Issue #30 local Forge probe: loader=Forge 21.1.248 mc=1.21.1 "
+                            "Issue #30 local Forge probe: loader=Forge 47.1.33 mc=1.20.1 "
                                     + "grieflogger=false accepted={} batches={} batchSize={} "
                                     + "totalEnqueueMs={} maxServerThreadBatchMs={} peakQueue={} "
                                     + "queueCapacityPerType=10000 flushEveryTicks={} idlePollMs={} maxBatchSize={}",

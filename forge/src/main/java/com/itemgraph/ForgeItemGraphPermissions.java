@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** Forge 1.21.1 adapter for ItemGraph's exact named permission nodes. */
+/** Forge 1.20.1 adapter for ItemGraph's exact named permission nodes. */
 public final class ForgeItemGraphPermissions {
     private static final List<PermissionNode<Boolean>> NODES = List.of(
             node(ItemGraphPermissions.COMMAND),
