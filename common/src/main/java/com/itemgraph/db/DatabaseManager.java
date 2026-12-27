@@ -68,6 +68,7 @@ public class DatabaseManager {
             throw new IllegalArgumentException("database settings must not be null");
         }
         close();
+        DriverLogging.quiet();
         this.settings = requestedSettings;
         this.dialect = DatabaseDialect.fromSettings(requestedSettings);
         this.databasePath = requestedSettings.sqlitePath();

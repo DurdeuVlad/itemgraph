@@ -36,7 +36,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 MINECRAFT = "1.21.1"
 NEOFORGE = "21.1.248"
-FABRIC_LOADER = "0.16.9"
+FABRIC_LOADER = "0.20.1"
 MINEFLAYER = "4.39.1"
 SEED = 7
 OBSERVATIONS = 200_000
@@ -246,14 +246,14 @@ class Server:
         if loader == "neoforge":
             base = cache / "neoforge-server"
             if not (base / "run.sh").is_file():
-                installer = download(NEOFORGE_INSTALLER[0], cache / "neoforge-installer.jar", NEOFORGE_INSTALLER[1])
+                installer = download(NEOFORGE_INSTALLER[0], cache / f"neoforge-{NEOFORGE}-installer.jar", NEOFORGE_INSTALLER[1])
                 base.mkdir(exist_ok=True)
                 subprocess.run(["java", "-jar", str(installer), "--install-server", str(base)], check=True,
                                cwd=base, stdout=subprocess.DEVNULL)
             (folder / "libraries").symlink_to(base / "libraries")
             self.start_with = [f"@libraries/net/neoforged/neoforge/{NEOFORGE}/unix_args.txt"]
         else:
-            jar_file = download(FABRIC_SERVER, cache / "fabric-server.jar", None)
+            jar_file = download(FABRIC_SERVER, cache / f"fabric-server-{FABRIC_LOADER}.jar", None)
             base = cache / "fabric-server"
             base.mkdir(exist_ok=True)
             for name in ("libraries", "versions", ".fabric"):
@@ -570,7 +570,7 @@ def run(arguments: argparse.Namespace) -> int:
         if with_mod:
             time.sleep(3)
             report["third_party_counters"] = counters(server)
-            stalled_stop(server, database, report, label)
+            stalls(server, database, report, label)
         else:
             server.stop()
     finally:
@@ -586,29 +586,45 @@ def run(arguments: argparse.Namespace) -> int:
     return 0
 
 
-def stalled_stop(server: Server, database: Database, report: dict, label: str) -> None:
-    """Stops the server while its database hangs, then checks that the waiting records come back."""
+def stalls(server: Server, database: Database, report: dict, label: str) -> None:
+    """Hangs the database twice: for ten seconds on a running server, and right before the server stops."""
+    pending = server.folder / "itemgraph" / "itemgraph-pending-evidence.json"
+    new = f"from ig_observations where action_type = 'ADMIN_ITEM_CREATE' and id >= {FIRST_ID + OBSERVATIONS}"
+    stored = lambda: int(database.query(f"select count(*) {new}")[0][0])
+
+    def fill(slots) -> None:
+        for slot in slots:
+            server.run(f"item replace block 0 {FLOOR} 6 container.{slot} with minecraft:emerald {slot + 1}")
+
+    def wait(count: int) -> bool:
+        until = time.monotonic() + 60
+        while stored() < count and time.monotonic() < until:
+            time.sleep(.5)
+        return stored() == count and not pending.is_file()
+
+    say(f"{label}: the database hangs for ten seconds")
+    count = stored()
+    database.stall()
+    fill(range(10))
+    time.sleep(10)
+    tick = server.ask("tick query", r"P99: ([\d.]+)ms")
+    database.resume()
+    report["stall"] = {"tick_ms_p99": float(tick.group(1)), "records_stored_afterwards": wait(count + 10)}
+    time.sleep(5)
     say(f"{label}: stop while the database hangs")
     since = len(server.text())
     database.stall()
-    time.sleep(8)
-    tick = server.ask("tick query", r"P99: ([\d.]+)ms")
+    fill(range(10, 20))
+    time.sleep(1.5)
     seconds = server.stop()
     text = server.text()[since:]
-    pending = server.folder / "itemgraph" / "itemgraph-pending-evidence.json"
     saved = pending.is_file()
-    waiting = re.findall(r'"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"', pending.read_text()) if saved else []
     database.resume()
+    before = stored()
     server.start()
-    until = time.monotonic() + 60
-    while pending.is_file() and time.monotonic() < until:
-        time.sleep(.2)
     report["stalled_stop"] = {
-        "seconds": round(seconds, 1), "tick_ms_p99_while_stalled": float(tick.group(1)),
-        "recovery_file_written": saved, "uuids_in_recovery_file": len(set(waiting)),
-        "recovery_file_replayed": saved and not pending.is_file(),
-        "critical_errors": len(re.findall(r"CRITICAL", text)),
-    }
+        "seconds": round(seconds, 1), "recovery_file_written": saved, "records_waiting": count + 20 - before,
+        "records_stored_after_restart": wait(count + 20), "critical_errors": text.count("CRITICAL")}
     report["third_party_records"] = new_records(database)
     server.stop()
 
@@ -663,8 +679,9 @@ def measured(name: str, report: dict, control: dict):
                                          ("enqueueFailed", "persistFailedBatches", "queryFailed", "correlationFailed")),
         "new_observations": lambda: sum(report["third_party_records"].values()),
         "stalled_stop_seconds": lambda: stop["seconds"],
-        "stalled_stop_tick_ms_p99": lambda: stop["tick_ms_p99_while_stalled"],
-        "stalled_stop_records_back": lambda: int(stop["recovery_file_replayed"]),
+        "stalled_tick_ms_p99": lambda: report["stall"]["tick_ms_p99"],
+        "stalled_records_stored": lambda: int(report["stall"]["records_stored_afterwards"]
+                                              and stop["records_stored_after_restart"]),
         "normal_stop_seconds": lambda: report["normal_stop_seconds"],
     }
     return values[name]()

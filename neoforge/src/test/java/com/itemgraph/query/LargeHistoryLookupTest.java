@@ -201,8 +201,12 @@ class LargeHistoryLookupTest {
 
     private void empty() throws SQLException {
         try (Statement statement = connection.createStatement()) {
-            for (String table : List.of("ig_edge_allocations", "ig_edge_evidence", "ig_inferred_edges", "ig_observations",
-                    "ig_audit_events", "ig_item_fingerprints", "ig_nodes")) {
+            // Other test classes leave rows behind in the shared network databases.
+            for (String table : List.of("ig_edge_allocations", "ig_edge_evidence", "ig_inferred_edges",
+                    "ig_observation_group_members", "ig_observation_groups", "ig_observation_match_checks",
+                    "ig_observation_dispositions", "ig_audit_event_supersessions", "ig_audit_events",
+                    "ig_item_transformations", "ig_legacy_observation_evidence", "ig_observations",
+                    "ig_fingerprint_contents", "ig_fingerprint_components", "ig_item_fingerprints", "ig_nodes")) {
                 statement.execute("DELETE FROM " + table);
             }
         }

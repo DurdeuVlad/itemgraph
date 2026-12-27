@@ -15,6 +15,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.net.URI;
@@ -54,25 +55,22 @@ class NetworkBackendPerformanceIntegrationTest {
 
     private static final class CommandProbe {
         private final CommandSourceStack source;
-        private final String expectedDetailPrefix;
+        private final String expectedSubject;
         private volatile long startedNanos;
         private final AtomicInteger evidenceLines = new AtomicInteger();
         private final AtomicBoolean completed = new AtomicBoolean();
         private volatile long finishedNanos;
         private volatile boolean failed;
 
-        private CommandProbe(CommandSourceStack source, String expectedDetailPrefix) {
+        private CommandProbe(CommandSourceStack source, String expectedSubject) {
             this.source = source;
-            this.expectedDetailPrefix = expectedDetailPrefix;
+            this.expectedSubject = expectedSubject;
         }
 
         private void successfulMessage(String renderedLine, ThreadLocal<CommandProbe> callbackProbe) {
             callbackProbe.set(this);
-            // Synthetic benchmark action names are intentionally absent from the
-            // production taxonomy, so lookup correctly labels them UNCLASSIFIED.
-            // Match this run's unique raw audit detail instead of assuming a class.
-            if (renderedLine.contains("audit#")
-                    && renderedLine.contains("detail=" + expectedDetailPrefix)) {
+            // The subject is unique to this run, so rows of an earlier run do not count.
+            if (renderedLine.contains(expectedSubject)) {
                 evidenceLines.incrementAndGet();
             }
         }
@@ -86,6 +84,14 @@ class NetworkBackendPerformanceIntegrationTest {
             if (completed.compareAndSet(false, true)) {
                 finishedNanos = System.nanoTime();
             }
+        }
+    }
+
+    /** NeoForge's own start-up: without the mod list, Minecraft's registries fail to load when this class runs first. */
+    @BeforeAll
+    static void initMinecraft() {
+        if (net.neoforged.fml.loading.LoadingModList.get() == null) {
+            net.neoforged.fml.loading.LoadingModList.of(List.of(), List.of(), List.of(), List.of(), java.util.Map.of());
         }
     }
 
@@ -229,7 +235,7 @@ class NetworkBackendPerformanceIntegrationTest {
                 var event = new InternalObservationService.InternalAuditEvent(
                         System.currentTimeMillis(), eventType, null, null, "minecraft:overworld",
                         sequence % 256, 64, (sequence / 256) % 256,
-                        "itemgraph:issue32-backend-probe", prefix + sequence, null);
+                        subject(prefix), prefix + sequence, null);
                 long singleEnqueueStarted = System.nanoTime();
                 assertTrue(service.submitAuditEvent(event), "bounded audit queue rejected probe row " + sequence);
                 enqueueNanos += System.nanoTime() - singleEnqueueStarted;
@@ -241,7 +247,7 @@ class NetworkBackendPerformanceIntegrationTest {
                     assertSame(modeledServerThread, Thread.currentThread(),
                             "Brigadier parsing and player position reads must stay on the modeled server thread");
                     for (int command = 0; command < LOOKUP_THREADS * REGISTERED_COMMANDS_PER_THREAD; command++) {
-                        CommandProbe probe = newCommandProbe(commandServer, callbackProbeContext, prefix);
+                        CommandProbe probe = newCommandProbe(commandServer, callbackProbeContext, subject(prefix));
                         commandProbes.add(probe);
                         probe.startedNanos = System.nanoTime();
                         int accepted = commandDispatcher.execute("ig lookup radius.20", probe.source);
@@ -473,11 +479,11 @@ class NetworkBackendPerformanceIntegrationTest {
 
     private static CommandProbe newCommandProbe(MinecraftServer server,
                                                 ThreadLocal<CommandProbe> callbackProbeContext,
-                                                String expectedDetailPrefix) {
+                                                String expectedSubject) {
         CommandSourceStack source = mock(CommandSourceStack.class);
         ServerPlayer player = mock(ServerPlayer.class);
         ServerLevel level = mock(ServerLevel.class);
-        CommandProbe probe = new CommandProbe(source, expectedDetailPrefix);
+        CommandProbe probe = new CommandProbe(source, expectedSubject);
         when(source.getServer()).thenReturn(server);
         when(source.getEntity()).thenReturn(player);
         when(source.hasPermission(2)).thenReturn(true);
@@ -498,6 +504,11 @@ class NetworkBackendPerformanceIntegrationTest {
             return null;
         }).when(source).sendFailure(any());
         return probe;
+    }
+
+    private static String subject(String prefix) {
+        // Short, because long names are cut in chat
+        return "itemgraph:probe-" + Integer.toHexString(prefix.hashCode());
     }
 
     private static long completedCommands(ConcurrentLinkedQueue<CommandProbe> probes) {

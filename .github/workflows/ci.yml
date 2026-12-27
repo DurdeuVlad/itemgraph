@@ -142,6 +142,23 @@ jobs:
           mkdir -p "$ITEMGRAPH_WORLD_EVENT_REPORT_DIR"
           ./gradlew :neoforge:runGameTestServer :fabric:runGameTest
 
+      - name: Measure queues and lookups against MySQL and MariaDB on both loaders
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_m9_batch }}
+        env:
+          ITEMGRAPH_PERFORMANCE_REPORT_DIR: ${{ runner.temp }}/itemgraph-performance-reports/raw
+          ITEMGRAPH_TEST_MARIADB_URL: jdbc:mariadb://127.0.0.1:3306/itemgraph
+          ITEMGRAPH_TEST_MARIADB_USER: itemgraph
+          ITEMGRAPH_TEST_MARIADB_PASSWORD: itemgraph
+          ITEMGRAPH_TEST_MYSQL_URL: jdbc:mariadb://127.0.0.1:3307/itemgraph?allowPublicKeyRetrieval=true
+          ITEMGRAPH_TEST_MYSQL_USER: itemgraph
+          ITEMGRAPH_TEST_MYSQL_PASSWORD: itemgraph
+        # --rerun: the unit test step above passed without a report folder and wrote no reports.
+        run: >-
+          ./gradlew
+          :neoforge:test --rerun --tests '*NetworkBackendPerformanceIntegrationTest' --tests '*InternalObservationServiceTest'
+          :fabric:test --rerun --tests '*FabricNetworkBackendPerformanceIntegrationTest'
+          -x :fabric:runGameTest
+
       - name: Verify final disconnect evidence drains before database close
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_m9_batch }}
         run: |

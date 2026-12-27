@@ -25,6 +25,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 
 public class IngestionService {
     private static final Logger LOGGER = LoggerFactory.getLogger(IngestionService.class);
@@ -301,7 +302,7 @@ public class IngestionService {
 
     private void runCorrelationSafely() {
         try {
-            runCorrelation();
+            runCorrelation(running::get);
         } catch (Throwable t) {
             LOGGER.error("Unexpected error in ItemGraph scheduled correlation pass", t);
         }
@@ -311,11 +312,16 @@ public class IngestionService {
      * Runs one correlation pass. The scheduled and manual worker tasks share one executor;
      * the connection monitor also protects direct callers from overlapping ingestion writes.
      */
-    public synchronized CorrelationResult runCorrelation() {
+    public CorrelationResult runCorrelation() {
+        return runCorrelation(() -> true);
+    }
+
+    /** The worker's own passes end early when the server stops. */
+    private synchronized CorrelationResult runCorrelation(BooleanSupplier keepGoing) {
         long started = System.nanoTime();
         boolean succeeded = false;
         try {
-            CorrelationResult result = correlationEngine.runCorrelation(running::get);
+            CorrelationResult result = correlationEngine.runCorrelation(keepGoing);
             succeeded = result.success();
             return result;
         } finally {
