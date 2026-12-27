@@ -85,6 +85,9 @@ public final class AuditEventQueryService {
                 args.add(centerZ);
             } else {
                 double radius = Math.max(1.0, Math.min(MAX_RADIUS_BLOCKS, requestedRadius));
+                sql.append(" AND a.x BETWEEN ? AND ?"); // the index finds these; the ball is cut out of them
+                args.add(centerX - radius);
+                args.add(centerX + radius);
                 sql.append(" AND ((a.x - ?) * (a.x - ?) + (a.y - ?) * (a.y - ?) + (a.z - ?) * (a.z - ?)) <= ?");
                 args.add(centerX);
                 args.add(centerX);
@@ -270,13 +273,9 @@ public final class AuditEventQueryService {
         sql.append(" AND level_id = ?");
         args.add(levelId);
         double radius = filters.radiusBlocks();
-        sql.append(" AND ABS(x - ?) <= ? AND ABS(y - ?) <= ? AND ABS(z - ?) <= ?");
-        args.add(centerX);
-        args.add(radius);
-        args.add(centerY);
-        args.add(radius);
-        args.add(centerZ);
-        args.add(radius);
+        sql.append(" AND x BETWEEN ? AND ? AND y BETWEEN ? AND ? AND z BETWEEN ? AND ?");
+        args.addAll(List.of(centerX - radius, centerX + radius, centerY - radius, centerY + radius,
+                centerZ - radius, centerZ + radius));
         appendSubjectFilter(sql, args, "subject_id", filters.includeSubjects(), false);
         appendSubjectFilter(sql, args, "subject_id", filters.excludeSubjects(), true);
         sql.append(" ORDER BY timestamp_ms DESC, id DESC LIMIT ? OFFSET ?");

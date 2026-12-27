@@ -35,6 +35,8 @@ final class StorageIndexManager {
             index("ig_observations", "idx_obs_correlation_pending", "correlated_at, timestamp_ms"),
             index("ig_observations", "idx_obs_bridge_lookup", "node_id, fingerprint_id, timestamp_ms"),
             index("ig_observations", "idx_obs_bridge_target_lookup", "target_node_id, fingerprint_id, timestamp_ms"),
+            index("ig_observations", "idx_obs_event_place", "event_level_id, event_x"),
+            index("ig_nodes", "idx_nodes_place", "level_id, x, y, z"),
             index("ig_edge_evidence", "idx_edge_evidence_obs", "observation_id"),
             index("ig_edge_allocations", "idx_alloc_obs_role", "observation_id, allocation_role"),
             index("ig_edge_allocations", "idx_alloc_edge", "edge_id"),

@@ -315,7 +315,7 @@ public class IngestionService {
         long started = System.nanoTime();
         boolean succeeded = false;
         try {
-            CorrelationResult result = correlationEngine.runCorrelation();
+            CorrelationResult result = correlationEngine.runCorrelation(running::get);
             succeeded = result.success();
             return result;
         } finally {
