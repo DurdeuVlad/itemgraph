@@ -294,6 +294,9 @@ class DatabaseManagerTest {
         db.initialize(DatabaseSettings.sqlite(path, true));
         assertTrue(hasIndex(db.getConnection(), "ig_observations", "idx_obs_time_fp"));
         assertTrue(hasIndex(db.getConnection(), "ig_grieflogger_lookup", "idx_gl_lookup_subject"));
+        assertTrue(hasIndex(db.getConnection(), "ig_observations", "idx_obs_action_pending"));
+        assertFalse(hasIndex(db.getConnection(), "ig_observations", "idx_obs_action_type"));
+        assertFalse(hasIndex(db.getConnection(), "ig_observations", "idx_obs_correlation_pending"));
 
         db.close();
         db.initialize(DatabaseSettings.sqlite(path, false));

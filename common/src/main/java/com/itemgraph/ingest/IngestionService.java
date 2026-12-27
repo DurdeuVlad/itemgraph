@@ -18,8 +18,6 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Types;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
@@ -48,7 +46,6 @@ public class IngestionService {
     private final AtomicBoolean cleanupQueued = new AtomicBoolean();
     private volatile int retentionDays;
 
-    private final Map<String, Long> fingerprintCache = new ConcurrentHashMap<>();
 
     private volatile ScheduledExecutorService executor;
     private final Object lifecycleLock = new Object();
@@ -262,6 +259,7 @@ public class IngestionService {
                         conn.commit();
                     } catch (SQLException | RuntimeException failure) {
                         conn.rollback();
+                        nodeManager.clearCaches();
                         throw failure;
                     } finally {
                         conn.setAutoCommit(autoCommit);
@@ -726,6 +724,8 @@ public class IngestionService {
                 igConn.commit();
             } catch (SQLException e) {
                 igConn.rollback();
+                // The rows of this batch are gone, so their ids must not be used by the retry.
+                nodeManager.clearCaches();
                 LOGGER.error("Failed to persist batch for GriefLogger table '{}' at rowid {}. Rolled back.", tableName, afterRowId, e);
                 throw e;
             } finally {
@@ -927,65 +927,9 @@ public class IngestionService {
         }
     }
 
+    /** Delegates to {@link InternalObservationService}, so both sources share one row and one memory per item. */
     public long getOrCreateFingerprint(Connection conn, String materialName, byte[] rawData) throws SQLException {
-        com.itemgraph.canon.CanonicalItem canonical = com.itemgraph.canon.ItemCanonicalizer.canonicalize(materialName, rawData);
-        String itemId = canonical.itemId();
-        String hash = canonical.fingerprintHash();
-
-        Long cached = fingerprintCache.get(hash);
-        if (cached != null) {
-            com.itemgraph.canon.FingerprintComponentIndex.persist(conn, cached, canonical);
-            return cached;
-        }
-
-        String selectSql = "SELECT id FROM ig_item_fingerprints WHERE fingerprint_hash = ?";
-        try (PreparedStatement pstmt = conn.prepareStatement(selectSql)) {
-            pstmt.setString(1, hash);
-            try (ResultSet rs = pstmt.executeQuery()) {
-                if (rs.next()) {
-                    long id = rs.getLong("id");
-                    fingerprintCache.put(hash, id);
-                    com.itemgraph.canon.FingerprintComponentIndex.persist(conn, id, canonical);
-                    return id;
-                }
-            }
-        }
-
-        String insertSql = "INSERT OR IGNORE INTO ig_item_fingerprints "
-                + "(item_id, fingerprint_hash, custom_name, rarity, component_summary, component_index_state) "
-                + "VALUES (?, ?, ?, ?, ?, ?)";
-        try (PreparedStatement pstmt = conn.prepareStatement(insertSql, Statement.RETURN_GENERATED_KEYS)) {
-            pstmt.setString(1, itemId);
-            pstmt.setString(2, hash);
-            pstmt.setString(3, canonical.customName());
-            pstmt.setString(4, canonical.rarity());
-            pstmt.setString(5, canonical.componentSummary());
-            pstmt.setString(6, canonical.componentIndexState());
-            pstmt.executeUpdate();
-            try (ResultSet keys = pstmt.getGeneratedKeys()) {
-                if (keys.next()) {
-                    long id = keys.getLong(1);
-                    fingerprintCache.put(hash, id);
-                    com.itemgraph.canon.FingerprintComponentIndex.persist(conn, id, canonical);
-                    return id;
-                }
-            }
-        }
-
-        // If insert was ignored (race condition or existing), query again
-        try (PreparedStatement pstmt = conn.prepareStatement(selectSql)) {
-            pstmt.setString(1, hash);
-            try (ResultSet rs = pstmt.executeQuery()) {
-                if (rs.next()) {
-                    long id = rs.getLong("id");
-                    fingerprintCache.put(hash, id);
-                    com.itemgraph.canon.FingerprintComponentIndex.persist(conn, id, canonical);
-                    return id;
-                }
-            }
-        }
-
-        throw new SQLException("Failed to resolve or create fingerprint for " + itemId);
+        return InternalObservationService.getInstance().getOrCreateFingerprint(conn, materialName, rawData);
     }
 
     /**

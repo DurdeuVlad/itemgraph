@@ -2488,7 +2488,22 @@ public class InternalObservationService {
         return nodeManager.getOrCreateUnknownNode(conn, obs.targetLevelName());
     }
 
+    /**
+     * The row of this item. Its components and contents are written once and never change, so a known
+     * item costs no statement: on a network database each one is a round trip while records wait.
+     */
     public long getOrCreateFingerprint(Connection conn, CanonicalItem canonical) throws SQLException {
+        NodeManager known = IngestionService.getInstance().getNodeManager();
+        RecordingRules rules = recordingRules;
+        Long id = known.knownFingerprint(conn, rules, canonical.fingerprintHash());
+        if (id == null) {
+            id = storeFingerprint(conn, canonical);
+            known.rememberFingerprint(conn, rules, canonical.fingerprintHash(), id);
+        }
+        return id;
+    }
+
+    private static long storeFingerprint(Connection conn, CanonicalItem canonical) throws SQLException {
         String selectSql = "SELECT id FROM ig_item_fingerprints WHERE fingerprint_hash = ? LIMIT 1";
         try (PreparedStatement pstmt = conn.prepareStatement(selectSql)) {
             pstmt.setString(1, canonical.fingerprintHash());

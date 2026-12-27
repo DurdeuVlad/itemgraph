@@ -26,11 +26,19 @@ Old evidence can move into files and come back, and lookups stay fast on servers
 
 - Lookups on long histories answer much sooner. With 1 million item records and 600,000 events, searches that did
   not finish within two minutes now take less than a second. The answers are the same.
+- Linking dropped items to who picked them up no longer gets slower as the history grows. Each dropped item used to
+  read every link ever made, and new records waited meanwhile.
+- Storing records on MySQL and MariaDB takes fewer requests to the database: an item that is already known is no
+  longer sent again with every movement.
 - The server stops sooner while ItemGraph is linking records or its database hangs. Waiting records are kept on
   disk and stored after the next start.
 
 ### Fixed
 
+- An item that a player threw in the last half second before a server stop now gets its record. It had none while
+  it was still in the air.
+- After a failed write, records read from GriefLogger could be stored with the wrong item or place, or not at all, until
+  the server was restarted.
 - The debug log no longer gets a line for every database statement. In one test that was 39 MB.
 
 ## [1.2.0+mc1.20.1] - 2026-12-28

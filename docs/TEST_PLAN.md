@@ -75,7 +75,18 @@ On a real server, once per release that touches this area:
 3. Compare a dump of every evidence table with the dump from before step 1. They must be equal.
 4. Run `/ig compact`, restart, and check that the file is smaller and `PRAGMA integrity_check` says `ok`.
 
-On 2026-12-27 this passed on NeoForge and Fabric 1.21.1 with 1.3 million records on SQLite.
+On 2026-12-27 this passed on Forge and Fabric 1.20.1 and on NeoForge and Fabric 1.21.1 with 1.3 million records on SQLite.
+No record was gone or different. Only links that ItemGraph found meanwhile were new.
+
+## Server stop with players online (after 1.2.0)
+
+Two players throw items, or move them between chests, while the server gets `stop`. Afterwards, for each player:
+items taken minus items given in the records must equal what the saved player file holds. Repeat it five times.
+
+On 2026-12-27 this found that an item still in the air had no record. After the fix, five stops on Fabric 1.21.1 matched
+exactly. On NeoForge 1.21.1 nine of ten players matched. The tenth had a stack on the mouse cursor, and Minecraft itself lost
+it: it saves the players first and then disconnects only some of them, so that stack is neither in the player file nor in
+the world.
 
 ## Objective
 

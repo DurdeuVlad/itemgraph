@@ -32,7 +32,6 @@ final class StorageIndexManager {
     // appear here: disabling performance indexes must not weaken deduplication.
     private static final List<Index> OPTIONAL_INDEXES = List.of(
             index("ig_observations", "idx_obs_time_fp", "timestamp_ms, fingerprint_id"),
-            index("ig_observations", "idx_obs_correlation_pending", "correlated_at, timestamp_ms"),
             index("ig_observations", "idx_obs_bridge_lookup", "node_id, fingerprint_id, timestamp_ms"),
             index("ig_observations", "idx_obs_bridge_target_lookup", "target_node_id, fingerprint_id, timestamp_ms"),
             index("ig_observations", "idx_obs_event_place", "event_level_id, event_x"),
@@ -49,7 +48,7 @@ final class StorageIndexManager {
             index("ig_fingerprint_contents", "idx_fingerprint_contents_item",
                     "content_fingerprint_id, fingerprint_id"),
             index("ig_item_transformations", "idx_trans_player", "player_node_id, timestamp_ms"),
-            index("ig_observations", "idx_obs_action_type", "action_type"),
+            index("ig_observations", "idx_obs_action_pending", "action_type, correlated_at"),
             index("ig_inferred_edges", "idx_edges_state_time", "edge_state, time_start"),
             index("ig_observation_group_members", "idx_obs_group_members_group", "group_id, member_role"),
             index("ig_observations", "idx_obs_source_match", "source_type, action_type, fingerprint_id, timestamp_ms"),
@@ -65,12 +64,20 @@ final class StorageIndexManager {
             index("ig_grieflogger_lookup", "idx_gl_lookup_subject", "subject_id, timestamp_ms DESC")
     );
 
+    /** Both are replaced by idx_obs_action_pending. Most records are never linked, so an index on that alone finds nearly all. */
+    private static final List<Index> RETIRED_INDEXES = List.of(
+            index("ig_observations", "idx_obs_action_type", "action_type"),
+            index("ig_observations", "idx_obs_correlation_pending", "correlated_at, timestamp_ms"));
+
     private StorageIndexManager() {
     }
 
     static void apply(Connection connection, DatabaseDialect dialect, boolean useIndexes) throws SQLException {
         Set<IndexKey> existing = existingIndexNames(connection);
         try (Statement statement = connection.createStatement()) {
+            for (Index index : RETIRED_INDEXES) {
+                if (existing.contains(new IndexKey(index.table(), index.name()))) statement.execute(dropSql(index, dialect));
+            }
             for (Index index : OPTIONAL_INDEXES) {
                 boolean present = existing.contains(new IndexKey(index.table(), index.name()));
                 if (useIndexes && !present) {
@@ -84,12 +91,14 @@ final class StorageIndexManager {
                             && isOnlyForeignKeySupportingIndex(connection, index)) {
                         continue;
                     }
-                    statement.execute(dialect == DatabaseDialect.SQLITE
-                            ? "DROP INDEX " + index.name()
-                            : "DROP INDEX " + index.name() + " ON " + index.table());
+                    statement.execute(dropSql(index, dialect));
                 }
             }
         }
+    }
+
+    private static String dropSql(Index index, DatabaseDialect dialect) {
+        return "DROP INDEX " + index.name() + (dialect == DatabaseDialect.SQLITE ? "" : " ON " + index.table());
     }
 
     private static Set<IndexKey> existingIndexNames(Connection connection) throws SQLException {

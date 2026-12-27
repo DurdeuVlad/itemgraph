@@ -1734,6 +1734,39 @@ class InternalObservationServiceTest {
         }
     }
 
+    /** A remembered row id must not outlive the row, the database, or the rules that decided what is stored with it. */
+    @Test
+    void rememberedFingerprintsAreForgottenWithTheirRow(@TempDir Path testTempDir) throws Exception {
+        CanonicalItem item = new CanonicalItem("minecraft:stone", ItemCanonicalizer.sha256Hex("remembered"), null, "COMMON", "");
+        DatabaseManager.getInstance().initialize(testTempDir.resolve("one.db"));
+        Connection connection = DatabaseManager.getInstance().getConnection();
+        service.getOrCreateFingerprint(connection, new CanonicalItem("minecraft:dirt",
+                ItemCanonicalizer.sha256Hex("first"), null, "COMMON", ""));
+
+        connection.setAutoCommit(false);
+        service.getOrCreateFingerprint(connection, item);
+        connection.rollback();
+        connection.setAutoCommit(true);
+        IngestionService.getInstance().getNodeManager().clearCaches();
+        assertEquals(service.getOrCreateFingerprint(connection, item), storedFingerprint(connection, item));
+
+        DatabaseManager.getInstance().close();
+        DatabaseManager.getInstance().initialize(testTempDir.resolve("two.db"));
+        connection = DatabaseManager.getInstance().getConnection();
+        assertEquals(service.getOrCreateFingerprint(connection, item), storedFingerprint(connection, item));
+    }
+
+    private static long storedFingerprint(Connection connection, CanonicalItem item) throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT id FROM ig_item_fingerprints WHERE fingerprint_hash = ?")) {
+            statement.setString(1, item.fingerprintHash());
+            try (ResultSet rows = statement.executeQuery()) {
+                assertTrue(rows.next(), "the item has no row");
+                return rows.getLong(1);
+            }
+        }
+    }
+
     @Test
     void testGetOrCreateFingerprintDedup(@TempDir Path testTempDir) throws Exception {
         Path dbPath = testTempDir.resolve("fp_test.db");
