@@ -37,7 +37,7 @@ REASON_CODE = re.compile(r"[A-Z][A-Z0-9_]{0,127}\Z")
 CAUSE_REF = re.compile(r"cause-[0-9]{1,6}\Z")
 CAUSE_ALIASES = {
     "explosion_destroy", "explosion_keep", "piston_extend", "fluid", "fluid_spread", "fluid_exception",
-    "fire_burnout_remove", "fire_burnout_set", "fire_tick_set", "enderman_take", "enderman_place",
+    "fire_burnout_remove", "fire_burnout_set", "fire_tick_set", "fire_tick_remove", "fire_caught", "enderman_take", "enderman_place",
     "falling_block", "falling_spawn", "falling_exception", "falling_land",
 }
 UUID = re.compile(r"(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")

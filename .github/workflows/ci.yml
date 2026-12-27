@@ -179,7 +179,10 @@ jobs:
               if not path.is_file():
                   sys.exit(f"{loader} GameTest log is missing: {path}")
               lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
-              rejected = [line for line in lines if "Rejected " in line
+              # The idle probe stops the service on purpose, so only the last stop counts.
+              started = max((index for index, line in enumerate(lines)
+                             if "ItemGraph internal observation service started" in line), default=0)
+              rejected = [line for line in lines[started:] if "Rejected " in line
                           and "after shutdown admission closed" in line]
               disconnects = [index for index, line in enumerate(lines)
                              if "test-mock-player left the game" in line]
