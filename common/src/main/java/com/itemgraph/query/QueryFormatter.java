@@ -464,13 +464,24 @@ public final class QueryFormatter {
 
     /** Says what a result cannot cover, so a deleted or unrecorded event never reads as "nothing happened". */
     private static void addCleanupNote(List<String> lines) {
-        long deletedBefore = com.itemgraph.retention.EvidenceCleanup.deletedBeforeMs();
-        if (deletedBefore > 0) {
-            lines.add("  " + t("cleanup.note", "Records before {0} were deleted by a cleanup.", formatTime(deletedBefore)));
-        }
+        cleanupNotes().forEach(note -> lines.add("  " + note));
         if (com.itemgraph.recording.RecordingHistory.hasGaps()) {
             lines.add("  " + leftOutNote());
         }
+    }
+
+    /** Which old records are gone, and which an admin can bring back. */
+    public static List<String> cleanupNotes() {
+        List<String> notes = new ArrayList<>();
+        long deletedBefore = com.itemgraph.retention.EvidenceCleanup.deletedBeforeMs();
+        long archivedBefore = com.itemgraph.retention.EvidenceArchive.archivedBeforeMs();
+        if (deletedBefore > 0) {
+            notes.add(t("cleanup.note", "Records before {0} were deleted by a cleanup.", formatTime(deletedBefore)));
+        }
+        if (archivedBefore > 0) {
+            notes.add(t("archive.note", "Records before {0} are in archive files: /ig archive.", formatTime(archivedBefore)));
+        }
+        return notes;
     }
 
     private static String leftOutNote() {

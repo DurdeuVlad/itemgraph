@@ -26,14 +26,15 @@ public final class EvidenceCleanup {
     static final int BATCH = 500;
 
     /** True while an inferred edge that ends at or after the cutoff still cites the observation. */
-    private static final String OLD_OBSERVATIONS = """
+    static final String OLD_OBSERVATIONS = """
             FROM ig_observations o
-            WHERE o.timestamp_ms < ? AND COALESCE(o.timestamp_end_ms, o.timestamp_ms) < ?
+            WHERE o.timestamp_ms >= ? AND o.timestamp_ms < ? AND COALESCE(o.timestamp_end_ms, o.timestamp_ms) < ?
               AND NOT EXISTS (SELECT 1 FROM ig_edge_evidence ev
                               JOIN ig_inferred_edges e ON e.id = ev.edge_id
                               WHERE ev.observation_id = o.id AND e.time_end >= ?)
             """;
-    private static final List<String> TIMED_TABLES = List.of(
+    /** Tables whose rows are old as soon as they happened before the cutoff. */
+    static final List<String> TIMED_TABLES = List.of(
             "ig_audit_events", "ig_item_transformations", "ig_legacy_observation_evidence");
 
     private static volatile long deletedBeforeMs;
@@ -69,7 +70,8 @@ public final class EvidenceCleanup {
 
     /** Counts what {@link #delete} would remove. */
     public static long count(Connection connection, long cutoffMs) throws SQLException {
-        long total = queryLong(connection, "SELECT COUNT(*) " + OLD_OBSERVATIONS, cutoffMs, cutoffMs, cutoffMs);
+        long total = queryLong(connection, "SELECT COUNT(*) " + OLD_OBSERVATIONS,
+                Long.MIN_VALUE, cutoffMs, cutoffMs, cutoffMs);
         for (String table : TIMED_TABLES) {
             total += queryLong(connection, "SELECT COUNT(*) FROM " + table + " WHERE timestamp_ms < ?", cutoffMs);
         }
@@ -78,6 +80,11 @@ public final class EvidenceCleanup {
 
     /** Deletes everything older than {@code cutoffMs}; stops between batches when {@code keepGoing} is false. */
     public Result delete(long cutoffMs, String requestedBy, BooleanSupplier keepGoing) throws SQLException {
+        return delete(Long.MIN_VALUE, cutoffMs, requestedBy, keepGoing);
+    }
+
+    /** Like above, but leaves everything before {@code fromMs} alone. */
+    public Result delete(long fromMs, long cutoffMs, String requestedBy, BooleanSupplier keepGoing) throws SQLException {
         long startedAt = System.currentTimeMillis();
         if (cutoffMs >= startedAt) {
             throw new IllegalArgumentException("cleanup cutoff must be in the past");
@@ -97,10 +104,10 @@ public final class EvidenceCleanup {
         long deleted = 0;
         boolean complete = true;
         List<Batch> steps = new ArrayList<>();
-        steps.add(connection -> deleteObservations(connection, cutoffMs));
-        steps.add(connection -> deleteAuditEvents(connection, cutoffMs));
-        steps.add(connection -> deleteTransformations(connection, cutoffMs));
-        steps.add(connection -> deleteLegacyArchive(connection, cutoffMs));
+        steps.add(connection -> deleteObservations(connection, fromMs, cutoffMs));
+        steps.add(connection -> deleteAuditEvents(connection, fromMs, cutoffMs));
+        steps.add(connection -> deleteTransformations(connection, fromMs, cutoffMs));
+        steps.add(connection -> deleteLegacyArchive(connection, fromMs, cutoffMs));
         for (Batch step : steps) {
             int removed;
             do {
@@ -135,9 +142,13 @@ public final class EvidenceCleanup {
         return new Result(total, finished);
     }
 
-    private static int deleteObservations(Connection connection, long cutoffMs) throws SQLException {
-        List<Long> ids = queryIds(connection, "SELECT o.id " + OLD_OBSERVATIONS + " LIMIT " + BATCH,
-                cutoffMs, cutoffMs, cutoffMs);
+    private static int deleteObservations(Connection connection, long fromMs, long cutoffMs) throws SQLException {
+        return removeObservations(connection, queryIds(connection, "SELECT o.id " + OLD_OBSERVATIONS + " LIMIT " + BATCH,
+                fromMs, cutoffMs, cutoffMs, cutoffMs));
+    }
+
+    /** Removes these observations with everything that only exists because of them. */
+    static int removeObservations(Connection connection, List<Long> ids) throws SQLException {
         if (ids.isEmpty()) return 0;
         String observations = in(ids);
         // Every edge still citing these rows ended before the cutoff, so it goes with them.
@@ -165,9 +176,12 @@ public final class EvidenceCleanup {
         }
     }
 
-    private static int deleteAuditEvents(Connection connection, long cutoffMs) throws SQLException {
-        List<Long> ids = queryIds(connection,
-                "SELECT id FROM ig_audit_events WHERE timestamp_ms < ? LIMIT " + BATCH, cutoffMs);
+    private static int deleteAuditEvents(Connection connection, long fromMs, long cutoffMs) throws SQLException {
+        return removeAuditEvents(connection, queryIds(connection, "SELECT id FROM ig_audit_events"
+                + " WHERE timestamp_ms >= ? AND timestamp_ms < ? LIMIT " + BATCH, fromMs, cutoffMs));
+    }
+
+    static int removeAuditEvents(Connection connection, List<Long> ids) throws SQLException {
         if (ids.isEmpty()) return 0;
         try (Statement statement = connection.createStatement()) {
             statement.executeUpdate("DELETE FROM ig_audit_event_supersessions WHERE superseded_event_id IN " + in(ids));
@@ -175,32 +189,44 @@ public final class EvidenceCleanup {
         }
     }
 
-    private static int deleteTransformations(Connection connection, long cutoffMs) throws SQLException {
-        List<Long> ids = queryIds(connection,
-                "SELECT id FROM ig_item_transformations WHERE timestamp_ms < ? LIMIT " + BATCH, cutoffMs);
+    private static int deleteTransformations(Connection connection, long fromMs, long cutoffMs) throws SQLException {
+        return removeTransformations(connection, queryIds(connection, "SELECT id FROM ig_item_transformations"
+                + " WHERE timestamp_ms >= ? AND timestamp_ms < ? LIMIT " + BATCH, fromMs, cutoffMs));
+    }
+
+    static int removeTransformations(Connection connection, List<Long> ids) throws SQLException {
         if (ids.isEmpty()) return 0;
         try (Statement statement = connection.createStatement()) {
             return statement.executeUpdate("DELETE FROM ig_item_transformations WHERE id IN " + in(ids));
         }
     }
 
-    private static int deleteLegacyArchive(Connection connection, long cutoffMs) throws SQLException {
-        List<Long> ids = queryIds(connection, "SELECT DISTINCT original_observation_id"
-                + " FROM ig_legacy_observation_evidence WHERE timestamp_ms < ? LIMIT " + BATCH, cutoffMs);
+    private static int deleteLegacyArchive(Connection connection, long fromMs, long cutoffMs) throws SQLException {
+        return removeLegacyRows(connection, queryIds(connection, "SELECT DISTINCT original_observation_id"
+                + " FROM ig_legacy_observation_evidence WHERE timestamp_ms >= ? AND timestamp_ms < ? LIMIT " + BATCH,
+                fromMs, cutoffMs), fromMs, cutoffMs);
+    }
+
+    static int removeLegacyRows(Connection connection, List<Long> ids, long fromMs, long cutoffMs) throws SQLException {
         if (ids.isEmpty()) return 0;
         try (PreparedStatement statement = connection.prepareStatement("DELETE FROM ig_legacy_observation_evidence"
-                + " WHERE timestamp_ms < ? AND original_observation_id IN " + in(ids))) {
-            statement.setLong(1, cutoffMs);
+                + " WHERE timestamp_ms >= ? AND timestamp_ms < ? AND original_observation_id IN " + in(ids))) {
+            statement.setLong(1, fromMs);
+            statement.setLong(2, cutoffMs);
             return statement.executeUpdate();
         }
     }
 
     @FunctionalInterface
-    private interface Batch {
+    interface Batch {
         int run(Connection connection) throws SQLException;
     }
 
     private int inTransaction(Batch batch) throws SQLException {
+        return inTransaction(database, batch);
+    }
+
+    static int inTransaction(DatabaseManager database, Batch batch) throws SQLException {
         Connection connection = database.getConnection();
         synchronized (connection) {
             boolean autoCommit = connection.getAutoCommit();
@@ -218,11 +244,11 @@ public final class EvidenceCleanup {
         }
     }
 
-    private static String in(List<Long> ids) {
+    static String in(List<Long> ids) {
         return ids.stream().map(String::valueOf).collect(Collectors.joining(",", "(", ")"));
     }
 
-    private static List<Long> queryIds(Connection connection, String sql, long... values) throws SQLException {
+    static List<Long> queryIds(Connection connection, String sql, long... values) throws SQLException {
         List<Long> ids = new ArrayList<>();
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             for (int i = 0; i < values.length; i++) statement.setLong(i + 1, values[i]);
@@ -233,7 +259,7 @@ public final class EvidenceCleanup {
         return ids;
     }
 
-    private static long queryLong(Connection connection, String sql, long... values) throws SQLException {
+    static long queryLong(Connection connection, String sql, long... values) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             for (int i = 0; i < values.length; i++) statement.setLong(i + 1, values[i]);
             try (ResultSet rows = statement.executeQuery()) {

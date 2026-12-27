@@ -182,6 +182,8 @@ public final class ItemGraphCommands {
                                         .executes(ctx -> purge(ctx, false))
                                         .then(Commands.literal("confirm").executes(ctx -> purge(ctx, true)))))
 
+                        .then(ArchiveCommands.build())
+                        .then(ArchiveCommands.buildCompact())
                         .then(ConfigCommands.build())
 
                         // /ig event <observationId|event:uuid>
@@ -1982,14 +1984,16 @@ public final class ItemGraphCommands {
                             + ingestion.getSkippedSourceRows() + " (already recorded by ItemGraph)"));
             statusLines.add("[ItemGraph] inference ledger: activeEdges=" + activeEdges + " supersededEdges=" + supersededEdges);
             int retentionDays = ingestion.retentionDays();
-            long deletedBefore = EvidenceCleanup.deletedBeforeMs();
+            String oldRecords = String.join(" ", QueryFormatter.cleanupNotes());
             statusLines.add((retentionDays == 0
                     ? ItemGraphLanguage.text("status.retention_forever", "[ItemGraph] retention: records are kept forever.")
+                    : ItemGraphSettings.text("retention.old_records").equals("archive")
+                    ? ItemGraphLanguage.text("status.retention_archive", "[ItemGraph] retention: records older than {0} days are moved to archive files daily.", retentionDays)
                     : ItemGraphLanguage.text("status.retention_days", "[ItemGraph] retention: records older than {0} days are deleted daily.", retentionDays))
-                    + (deletedBefore == 0 ? "" : " " + ItemGraphLanguage.text("cleanup.note",
-                            "Records before {0} were deleted by a cleanup.", QueryFormatter.formatTime(deletedBefore))));
+                    + (oldRecords.isEmpty() ? "" : " " + oldRecords));
             String leftOut = ConfigCommands.statusLine();
             if (full) {
+                statusLines.add(statusLines.size() - 1, ArchiveCommands.storageLine(conn, dbSettings));
                 if (leftOut != null) {
                     statusLines.add(leftOut + " (" + InternalObservationService.getInstance().getTotalLeftOut()
                             + " records left out since the server started)");
@@ -2157,9 +2161,11 @@ public final class ItemGraphCommands {
                             EvidenceCleanup.count(conn, cutoffMs), cutoff, String.valueOf(days)))));
         }
         MinecraftServer server = source.getServer();
-        boolean queued = IngestionService.getInstance().requestCleanupAsync(cutoffMs, source.getTextName(), result ->
-                server.execute(() -> {
-                    if (result == null) {
+        String requestedBy = source.getTextName();
+        boolean queued = IngestionService.getInstance().requestRetentionJob("cleanup requested by " + requestedBy,
+                (archive, cleanup, keepGoing) -> archive.delete(cleanup, Long.MIN_VALUE, cutoffMs, requestedBy, keepGoing),
+                (result, failure) -> server.execute(() -> {
+                    if (failure != null) {
                         source.sendFailure(Component.literal(ItemGraphLanguage.text("purge.failed",
                                 "[ItemGraph] Cleanup failed; see the server log.")));
                     } else if (!result.complete()) {

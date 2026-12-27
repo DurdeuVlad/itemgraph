@@ -288,6 +288,7 @@ final class ConfigCommands {
         Stream<String> values = switch (setting.key()) {
             case "general.language" -> ItemGraphLanguage.locales().stream();
             case "retention.raw_evidence" -> Stream.of("indefinite", "365", "90");
+            case "retention.old_records" -> Stream.of("delete", "archive");
             default -> setting.isSwitch() ? Stream.of("true", "false") : Stream.of(setting.format(setting.defaultValue()));
         };
         return SharedSuggestionProvider.suggest(values, builder);
