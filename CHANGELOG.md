@@ -6,6 +6,34 @@ Versions follow `MAJOR.MINOR.PATCH`. Before 1.0.0, minor versions could change b
 
 ## [Unreleased]
 
+Old evidence can move into files and come back, and lookups stay fast on servers with a long history.
+
+### Added
+
+- `/ig archive <days>` moves records older than that many days out of the database into one compressed file.
+  `/ig archive` lists the files, and `/ig archive restore <name>` brings the records back with their old IDs, also into
+  an empty database. Nothing is deleted before the file is complete and was read back. A server that
+  stops or crashes halfway continues at the next start.
+- `retention.old_records = "archive"` makes the automatic cleanup write files instead of deleting. Restored records
+  stay for `retention.restored_hold_days`. The files go to `retention.archive_folder`. The default still keeps
+  everything: nothing is archived or deleted until you ask for it.
+- `/ig compact` shrinks the SQLite file at the next server start. `storage.compact_unused_percent` does it
+  by itself once that much of the file is empty (off by default).
+- New permission `itemgraph.archive` for these commands, operator level 4 by default.
+- [Performance](docs/PERFORMANCE.md): what ItemGraph costs on real servers with players, hoppers, and other mods, the limits
+  every version is checked against, and how to repeat the measurement.
+
+### Changed
+
+- Lookups on long histories answer much sooner. With 1 million item records and 600,000 events, searches that did
+  not finish within two minutes now take less than a second. The answers are the same.
+- The server stops sooner while ItemGraph is linking records or its database hangs. Waiting records are kept on
+  disk and stored after the next start.
+
+### Fixed
+
+- The debug log no longer gets a line for every database statement. In one test that was 39 MB.
+
 ## [1.2.0] - 2026-12-28
 
 Breaking a filled shulker box and walking off with it no longer hides what was inside.

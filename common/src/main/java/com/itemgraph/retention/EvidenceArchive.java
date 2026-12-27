@@ -224,10 +224,15 @@ public final class EvidenceArchive {
             } catch (AtomicMoveNotSupportedException unsupported) {
                 Files.move(part, target);
             }
+            forceFolder(folder);
             entry = new Entry(name, State.MOVING, fromMs, cutoffMs, now, requestedBy, records, Files.size(target), hash, null);
             store(entry);
         } catch (SQLException | IOException | RuntimeException failure) {
-            discard(name);
+            try {
+                discard(name);
+            } catch (SQLException later) {
+                failure.addSuppressed(later); // the next start removes it
+            }
             throw failure;
         } finally {
             activity = "";
@@ -687,14 +692,11 @@ public final class EvidenceArchive {
         }
     }
 
-    /** Only for archives whose records were never deleted. */
+    /**
+     * Forgets an archive whose records were never deleted. The state goes first: when a lost connection hides
+     * that the archive already became MOVING, its file must stay.
+     */
     private void discard(String name) throws SQLException {
-        try {
-            Files.deleteIfExists(part(name));
-            Files.deleteIfExists(file(name));
-        } catch (IOException left) {
-            LOGGER.warn("ItemGraph could not remove the unused file of archive {}", name, left);
-        }
         EvidenceCleanup.inTransaction(database, connection -> {
             try (PreparedStatement delete = connection.prepareStatement(
                     "DELETE FROM ig_evidence_archives WHERE archive_name = ? AND state = 'WRITING'")) {
@@ -702,6 +704,22 @@ public final class EvidenceArchive {
                 return delete.executeUpdate();
             }
         });
+        if (list().stream().anyMatch(entry -> entry.name().equals(name))) return;
+        try {
+            Files.deleteIfExists(part(name));
+            Files.deleteIfExists(file(name));
+        } catch (IOException left) {
+            LOGGER.warn("ItemGraph could not remove the unused file of archive {}", name, left);
+        }
+    }
+
+    /** Makes the new file name survive a power cut. Windows cannot open a folder like this and does not need it. */
+    private static void forceFolder(Path folder) {
+        try (java.nio.channels.FileChannel channel = java.nio.channels.FileChannel.open(folder)) {
+            channel.force(true);
+        } catch (IOException unsupported) {
+            LOGGER.debug("Cannot flush the folder {}", folder, unsupported);
+        }
     }
 
     /** Null for a file that was put into the folder by hand. */

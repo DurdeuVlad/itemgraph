@@ -68,6 +68,7 @@ final class ArchiveFile {
 
     static final class Writer implements AutoCloseable {
         private final FileChannel channel;
+        private final GZIPOutputStream gzip;
         private final OutputStream out;
         private final MessageDigest digest = sha256();
         private final Map<String, List<String>> columns = new HashMap<>();
@@ -75,7 +76,8 @@ final class ArchiveFile {
 
         Writer(Path file, int schemaVersion, long fromMs, long cutoffMs, long createdAtMs) throws IOException {
             channel = FileChannel.open(file, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
-            out = new BufferedOutputStream(new GZIPOutputStream(Channels.newOutputStream(channel), 65_536), 65_536);
+            gzip = new GZIPOutputStream(Channels.newOutputStream(channel), 65_536);
+            out = new BufferedOutputStream(gzip, 65_536);
             JsonObject header = new JsonObject();
             header.addProperty("format", FORMAT);
             header.addProperty("version", VERSION);
@@ -127,6 +129,8 @@ final class ArchiveFile {
             end.addProperty("sha256", hash);
             line(end.toString());
             out.flush();
+            gzip.finish();
+            channel.force(true);
             close();
             return hash;
         }

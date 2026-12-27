@@ -664,6 +664,8 @@ def measured(name: str, report: dict, control: dict):
     values = {
         "idle_tick_ms_added": lambda: round(phases["idle"]["tick_ms_average"] - plain["idle"]["tick_ms_average"], 3),
         "load_tick_ms_added": lambda: round(phases["load"]["tick_ms_average"] - plain["load"]["tick_ms_average"], 3),
+        "third_party_tick_ms_added": lambda: round(phases["third_party"]["tick_ms_average"]
+                                                   - plain["third_party"]["tick_ms_average"], 3),
         "moderators_tick_ms_added": lambda: round(busy["tick_ms_average"] - phases["load"]["tick_ms_average"], 3),
         "moderators_tick_ms_p95": lambda: busy["tick_ms_p95_median_window"],
         "live_heap_mb_added": lambda: round(phases["load"]["live_heap_mb"] - plain["load"]["live_heap_mb"], 1),

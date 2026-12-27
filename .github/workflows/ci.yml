@@ -103,6 +103,9 @@ jobs:
       - name: Test ItemGraph performance report validation
         run: python3 tools/test_validate_itemgraph_performance_report.py
 
+      - name: Test the performance budget check
+        run: python3 tools/test_performance_lab.py
+
       - name: Test cross-loader world-event replay report validation
         run: python3 tools/test_compare_itemgraph_world_event_reports.py
 
@@ -290,3 +293,59 @@ jobs:
 
       - name: Play a singleplayer world and read its history
         run: xvfb-run -a -s "-screen 0 854x480x24" python3 tools/test_singleplayer.py ${{ matrix.loader }}
+
+  server-performance:
+    name: Performance budgets on real servers (${{ matrix.loader }})
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_m9_batch }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        loader: [neoforge, fabric]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Node.js for the player bots
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build the ItemGraph JAR
+        run: |
+          sed -i 's/\r$//' ./gradlew
+          chmod +x ./gradlew
+          ./gradlew :${{ matrix.loader }}:${{ matrix.loader == 'neoforge' && 'jar' || 'remapJar' }}
+          ./gradlew --stop
+
+      # One after another: two servers at once would measure each other.
+      - name: Measure without ItemGraph, then with each database
+        run: |
+          jar="$(ls build/libs/itemgraph-*-${{ matrix.loader }}.jar)"
+          python3 tools/performance-lab/lab.py run --loader ${{ matrix.loader }} --backend none --out "$RUNNER_TEMP/server-performance"
+          for backend in sqlite mariadb mysql; do
+            python3 tools/performance-lab/lab.py run --loader ${{ matrix.loader }} --backend "$backend" --jar "$jar" --out "$RUNNER_TEMP/server-performance"
+          done
+
+      - name: Fail when a budget is missed
+        run: python3 tools/performance-lab/lab.py check --reports "$RUNNER_TEMP/server-performance"
+
+      - name: Upload the measurements
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: itemgraph-server-performance-${{ matrix.loader }}
+          path: ${{ runner.temp }}/server-performance/*.json
+          if-no-files-found: error
+          retention-days: 90
