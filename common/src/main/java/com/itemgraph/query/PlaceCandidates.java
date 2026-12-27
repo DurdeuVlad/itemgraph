@@ -20,6 +20,8 @@ import java.util.stream.Collectors;
  */
 final class PlaceCandidates {
     static final int MAX = 5_000;
+    /** With more records than this at the place, going through them for drops is slower than reading the newest links. */
+    private static final int MAX_READ_FOR_LINKS = 50_000;
 
     /**
      * What makes links: only these actions are the start of one ({@code CorrelationEngine}).
@@ -41,11 +43,11 @@ final class PlaceCandidates {
         String nodes = "SELECT id FROM ig_nodes WHERE level_id = ? AND x BETWEEN ? AND ? AND y BETWEEN ? AND ? AND z BETWEEN ? AND ?";
         List<Object> box = List.of(levelId, x - radius, x + radius, y - radius, y + radius, z - radius, z + radius);
         List<Object> arguments = twice(box);
-        Set<Long> drops = ids(connection, withEnd(nodes, DROPS), arguments);
+        Set<Long> links = links(connection, nodes, arguments);
         arguments.addAll(box.subList(0, 3));
         return new PlaceCandidates(ids(connection, withEnd(nodes, "")
                 + " UNION ALL SELECT id FROM ig_observations WHERE event_level_id = ? AND event_x BETWEEN ? AND ?", arguments),
-                linksOf(connection, drops));
+                links);
     }
 
     /** Records with an end at exactly one of the positions. */
@@ -59,7 +61,7 @@ final class PlaceCandidates {
         }
         List<Object> arguments = twice(place);
         return new PlaceCandidates(ids(connection, withEnd(nodes, ""), arguments),
-                linksOf(connection, ids(connection, withEnd(nodes, DROPS), arguments)));
+                links(connection, nodes, arguments));
     }
 
     void filterObservations(StringBuilder sql, String idColumn) {
@@ -75,7 +77,15 @@ final class PlaceCandidates {
         if (ids != null) sql.append(" AND ").append(idColumn).append(" IN ").append(ids.isEmpty() ? "(-1)" : in(ids));
     }
 
-    private static Set<Long> linksOf(Connection connection, Set<Long> drops) throws SQLException {
+    private static Set<Long> links(Connection connection, String nodes, List<Object> arguments) throws SQLException {
+        String count = "SELECT COUNT(*) FROM (" + withEnd(nodes, "") + " LIMIT " + (MAX_READ_FOR_LINKS + 1) + ") records";
+        try (PreparedStatement statement = connection.prepareStatement(count)) {
+            for (int i = 0; i < arguments.size(); i++) statement.setObject(i + 1, arguments.get(i));
+            try (ResultSet row = statement.executeQuery()) {
+                if (row.next() && row.getInt(1) > MAX_READ_FOR_LINKS) return null;
+            }
+        }
+        Set<Long> drops = ids(connection, withEnd(nodes, DROPS), arguments);
         if (drops == null || drops.isEmpty()) return drops;
         return ids(connection, "SELECT edge_id FROM ig_edge_evidence WHERE observation_id IN " + in(drops), List.of());
     }
