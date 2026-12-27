@@ -1,0 +1,265 @@
+{
+  "schema_version": 1,
+  "loader": "neoforge",
+  "backend": "sqlite",
+  "environment": {
+    "itemgraph_commit": "1100ef97b3d5661308ac512d66ebbbe9702275c4",
+    "itemgraph_jar_sha256": "6f5a2dd58609f95f6669ff6bd74e7c9a951eb24c0c80fe2ca69543ebcd07acca",
+    "minecraft": "1.21.1",
+    "loader_version": "21.1.248",
+    "java": "OpenJDK 64-Bit Server VM (build 21.0.13.1+2-1-24.04.1-Ubuntu, mixed mode, sharing)",
+    "heap": "1536 MB, G1",
+    "cpus": 4,
+    "system": "Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39",
+    "third_party_mods": {
+      "hopper-gadgetry": "21.1.2",
+      "create": "6.0.10",
+      "puzzles-lib": "21.1.66"
+    },
+    "database": "3.46.1 (sqlite-jdbc 3.46.1.0)"
+  },
+  "workload": {
+    "seed": 7,
+    "old_observations": 200000,
+    "old_events": 120000,
+    "seconds_per_phase": 60,
+    "hoppers_moving": 40,
+    "hoppers_idle": 100,
+    "worker_players": 2,
+    "moderators": 4,
+    "hopper_gadgetry_grated_hoppers_moving": 40,
+    "create_smart_chutes": 10
+  },
+  "phases": {
+    "idle": {
+      "seconds": 61.2,
+      "tick_windows": 12,
+      "ticks_per_window": 100,
+      "tick_ms_average": 0.142,
+      "tick_ms_p95_median_window": 0.2,
+      "tick_ms_p99_worst_window": 2.8,
+      "process_cpu_percent_of_one_core": 6.0,
+      "threads": {
+        "ItemGraph-Ingestion-Worker": {
+          "cpu_ms_per_s": 0.012,
+          "allocated_mb_per_s": 0.0
+        },
+        "ItemGraph-Internal-Worker": {
+          "cpu_ms_per_s": 0.315,
+          "allocated_mb_per_s": 0.001
+        },
+        "Server thread": {
+          "cpu_ms_per_s": 54.263,
+          "allocated_mb_per_s": 0.257
+        }
+      },
+      "live_heap_mb": 158.4
+    },
+    "load": {
+      "seconds": 61.2,
+      "tick_windows": 12,
+      "ticks_per_window": 100,
+      "tick_ms_average": 1.392,
+      "tick_ms_p95_median_window": 2.3,
+      "tick_ms_p99_worst_window": 7.7,
+      "process_cpu_percent_of_one_core": 19.4,
+      "threads": {
+        "ItemGraph-Ingestion-Worker": {
+          "cpu_ms_per_s": 1.201,
+          "allocated_mb_per_s": 0.07
+        },
+        "ItemGraph-Internal-Worker": {
+          "cpu_ms_per_s": 3.018,
+          "allocated_mb_per_s": 0.129
+        },
+        "Server thread": {
+          "cpu_ms_per_s": 89.306,
+          "allocated_mb_per_s": 8.103
+        }
+      },
+      "worker_trips": 82,
+      "worker_errors": 0,
+      "live_heap_mb": 195.1
+    },
+    "load_and_moderators": {
+      "seconds": 61.2,
+      "tick_windows": 12,
+      "ticks_per_window": 100,
+      "tick_ms_average": 1.217,
+      "tick_ms_p95_median_window": 1.7,
+      "tick_ms_p99_worst_window": 12.2,
+      "process_cpu_percent_of_one_core": 29.3,
+      "threads": {
+        "ItemGraph-Ingestion-Worker": {
+          "cpu_ms_per_s": 1.52,
+          "allocated_mb_per_s": 0.099
+        },
+        "ItemGraph-Internal-Worker": {
+          "cpu_ms_per_s": 2.68,
+          "allocated_mb_per_s": 0.117
+        },
+        "ItemGraph-Query-Timeout": {
+          "cpu_ms_per_s": 0.146,
+          "allocated_mb_per_s": 0.0
+        },
+        "ItemGraph-Query-Worker": {
+          "cpu_ms_per_s": 122.629,
+          "allocated_mb_per_s": 2.602
+        },
+        "Server thread": {
+          "cpu_ms_per_s": 92.17,
+          "allocated_mb_per_s": 12.643
+        }
+      },
+      "worker_trips": 84,
+      "worker_errors": 0,
+      "live_heap_mb": 195.3,
+      "lookups": {
+        "answered": 252,
+        "unanswered": 0,
+        "ms_p50": 60.3,
+        "ms_p95": 229.8,
+        "ms_max": 397.8,
+        "by_command": {
+          "/ig audit": {
+            "answered": 36,
+            "ms_p50": 61.6,
+            "ms_max": 154.9
+          },
+          "/ig lookup include.diamond radius.20": {
+            "answered": 36,
+            "ms_p50": 51.7,
+            "ms_max": 143.4
+          },
+          "/ig lookup radius.20": {
+            "answered": 36,
+            "ms_p50": 82.5,
+            "ms_max": 136.1
+          },
+          "/ig lookup user.Worker1 time.1h": {
+            "answered": 36,
+            "ms_p50": 62.5,
+            "ms_max": 209.3
+          },
+          "/ig near": {
+            "answered": 36,
+            "ms_p50": 79.1,
+            "ms_max": 397.8
+          },
+          "/ig trace item diamond": {
+            "answered": 36,
+            "ms_p50": 34.8,
+            "ms_max": 396.3
+          },
+          "/ig trace player Worker1": {
+            "answered": 36,
+            "ms_p50": 40.3,
+            "ms_max": 243.1
+          }
+        }
+      }
+    },
+    "third_party": {
+      "seconds": 61.2,
+      "tick_windows": 12,
+      "ticks_per_window": 100,
+      "tick_ms_average": 0.65,
+      "tick_ms_p95_median_window": 0.8,
+      "tick_ms_p99_worst_window": 35.7,
+      "process_cpu_percent_of_one_core": 9.5,
+      "threads": {
+        "ItemGraph-Ingestion-Worker": {
+          "cpu_ms_per_s": 0.282,
+          "allocated_mb_per_s": 0.027
+        },
+        "ItemGraph-Internal-Worker": {
+          "cpu_ms_per_s": 0.56,
+          "allocated_mb_per_s": 0.04
+        },
+        "Server thread": {
+          "cpu_ms_per_s": 63.925,
+          "allocated_mb_per_s": 6.133
+        }
+      },
+      "live_heap_mb": 262.6
+    }
+  },
+  "counters": {
+    "enqueueCount": "1529",
+    "enqueueP95": "<=1ms",
+    "enqueueFailed": "0",
+    "persistBatches": "267",
+    "persistFailedBatches": "0",
+    "persistedItems": "1649",
+    "largestBatch": "45",
+    "commitP95": "<=5ms",
+    "commitMaxMs": "62",
+    "queryCount": "252",
+    "queryP95": "<=100ms",
+    "queryFailed": "0",
+    "correlationCount": "4",
+    "correlationP95": "<=250ms",
+    "correlationFailed": "0",
+    "queuePeak": "30",
+    "queueRejectedItems": "0",
+    "unresolvedPayloadDecodeFailures": "0",
+    "decodeFailureCacheInsertions": "0",
+    "decodeCacheHits": "0",
+    "heapUsedBytes": "418054432",
+    "heapMaxBytes": "1610612736"
+  },
+  "new_records": {
+    "ADD_ITEM PLAYER": 164,
+    "ADMIN_ITEM_CREATE UNKNOWN": 10,
+    "DROP_ITEM PLAYER": 166,
+    "HOPPER_INSERT CONTAINER": 120,
+    "PICKUP_ITEM GROUND": 87,
+    "REMOVE_ITEM CONTAINER": 164
+  },
+  "normal_stop_seconds": 0.8,
+  "third_party_counters": {
+    "enqueueCount": "20",
+    "enqueueP95": "<=1ms",
+    "enqueueFailed": "0",
+    "persistBatches": "2",
+    "persistFailedBatches": "0",
+    "persistedItems": "200",
+    "largestBatch": "100",
+    "commitP95": "<=100ms",
+    "commitMaxMs": "64",
+    "queryCount": "0",
+    "queryP95": "n/a",
+    "queryFailed": "0",
+    "correlationCount": "2",
+    "correlationP95": "<=100ms",
+    "correlationFailed": "0",
+    "queuePeak": "93",
+    "queueRejectedItems": "0",
+    "unresolvedPayloadDecodeFailures": "0",
+    "decodeFailureCacheInsertions": "0",
+    "decodeCacheHits": "0",
+    "heapUsedBytes": "293199896",
+    "heapMaxBytes": "1610612736"
+  },
+  "stall": {
+    "tick_ms_p99": 1.0,
+    "records_stored_afterwards": true
+  },
+  "stalled_stop": {
+    "seconds": 0.9,
+    "recovery_file_written": true,
+    "records_waiting": 10,
+    "records_stored_after_restart": true,
+    "critical_errors": 0
+  },
+  "third_party_records": {
+    "ADD_ITEM PLAYER": 164,
+    "ADMIN_ITEM_CREATE UNKNOWN": 30,
+    "CAPABILITY_EXTRACT CONTAINER": 20,
+    "CAPABILITY_INSERT UNKNOWN": 20,
+    "DROP_ITEM PLAYER": 166,
+    "HOPPER_INSERT CONTAINER": 444,
+    "PICKUP_ITEM GROUND": 87,
+    "REMOVE_ITEM CONTAINER": 164
+  }
+}

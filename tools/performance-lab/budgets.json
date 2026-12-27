@@ -1,0 +1,24 @@
+{
+  "limits": {
+    "idle_tick_ms_added": {"max": 0.5},
+    "load_tick_ms_added": {"max": 2.0},
+    "third_party_tick_ms_added": {"max": 2.0},
+    "moderators_tick_ms_added": {"max": 1.0},
+    "moderators_tick_ms_p95": {"max": 10.0},
+    "live_heap_mb_added": {"max": 64.0},
+    "worker_cpu_ms_per_s": {"max": 300.0},
+    "worker_allocated_mb_per_s": {"max": 40.0},
+    "commit_p95_ms": {"max": 100.0},
+    "correlation_p95_ms": {"max": 5000.0},
+    "lookup_p95_ms": {"max": 2000.0},
+    "lookups_answered": {"min": 100},
+    "lookups_unanswered": {"max": 0},
+    "rejected_records": {"max": 0},
+    "failed_operations": {"max": 0},
+    "new_observations": {"min": 500},
+    "stalled_tick_ms_p99": {"max": 25.0},
+    "stalled_stop_seconds": {"max": 15.0},
+    "stalled_records_stored": {"min": 1},
+    "normal_stop_seconds": {"max": 5.0}
+  }
+}

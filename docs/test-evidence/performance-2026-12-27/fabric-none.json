@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "loader": "fabric",
+  "backend": "none",
+  "environment": {
+    "itemgraph_commit": null,
+    "itemgraph_jar_sha256": null,
+    "minecraft": "1.21.1",
+    "loader_version": "0.20.1",
+    "java": "OpenJDK 64-Bit Server VM (build 21.0.13.1+2-1-24.04.1-Ubuntu, mixed mode, sharing)",
+    "heap": "1536 MB, G1",
+    "cpus": 4,
+    "system": "Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39",
+    "third_party_mods": {
+      "hopper-gadgetry": "21.1.2",
+      "puzzles-lib": "21.1.66",
+      "forge-config-api-port": "21.1.6",
+      "fabric-api": "0.116.12"
+    },
+    "database": "none"
+  },
+  "workload": {
+    "seed": 7,
+    "old_observations": 0,
+    "old_events": 0,
+    "seconds_per_phase": 60,
+    "hoppers_moving": 40,
+    "hoppers_idle": 100,
+    "worker_players": 2,
+    "moderators": 0,
+    "hopper_gadgetry_grated_hoppers_moving": 40
+  },
+  "phases": {
+    "idle": {
+      "seconds": 61.2,
+      "tick_windows": 12,
+      "ticks_per_window": 100,
+      "tick_ms_average": 0.2,
+      "tick_ms_p95_median_window": 0.2,
+      "tick_ms_p99_worst_window": 2.7,
+      "process_cpu_percent_of_one_core": 6.2,
+      "threads": {
+        "Server thread": {
+          "cpu_ms_per_s": 58.162,
+          "allocated_mb_per_s": 0.211
+        }
+      },
+      "live_heap_mb": 178.8
+    },
+    "load": {
+      "seconds": 61.2,
+      "tick_windows": 12,
+      "ticks_per_window": 100,
+      "tick_ms_average": 1.433,
+      "tick_ms_p95_median_window": 2.0,
+      "tick_ms_p99_worst_window": 7.1,
+      "process_cpu_percent_of_one_core": 17.1,
+      "threads": {
+        "Server thread": {
+          "cpu_ms_per_s": 94.925,
+          "allocated_mb_per_s": 3.666
+        }
+      },
+      "worker_trips": 82,
+      "worker_errors": 0,
+      "live_heap_mb": 196.1
+    },
+    "third_party": {
+      "seconds": 61.2,
+      "tick_windows": 12,
+      "ticks_per_window": 100,
+      "tick_ms_average": 0.683,
+      "tick_ms_p95_median_window": 1.1,
+      "tick_ms_p99_worst_window": 3.3,
+      "process_cpu_percent_of_one_core": 8.9,
+      "threads": {
+        "Server thread": {
+          "cpu_ms_per_s": 68.845,
+          "allocated_mb_per_s": 2.467
+        }
+      },
+      "live_heap_mb": 176.5
+    }
+  },
+  "normal_stop_seconds": 1.3
+}
