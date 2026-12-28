@@ -67,7 +67,7 @@ public class ItemGraphConfig {
 
         @Override
         public void write(Setting setting, Object newValue) {
-            value(setting.key()).set(newValue);
+            RecentChanges.set(spec(setting), value(setting.key()), newValue);
             spec(setting).save();
         }
 

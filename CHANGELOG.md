@@ -6,6 +6,11 @@ Versions follow `MAJOR.MINOR.PATCH`. Before 1.0.0, minor versions could change b
 
 ## [Unreleased]
 
+### Fixed
+
+- NeoForge: a setting changed with `/ig config` could fall back to its old value when another one was changed half a
+  second earlier, for example by command blocks.
+
 ## [1.2.0] - 2026-12-28
 
 Breaking a filled shulker box and walking off with it no longer hides what was inside.
