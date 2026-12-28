@@ -483,6 +483,12 @@ public class ItemEntityEventListener {
         }
     }
 
+    /** The server has stopped, so nothing will land any more: records waiting drops where they are now. */
+    public static void recordDropsStillInTheAir() {
+        ItemEntityEventListener listener = activeListener;
+        if (listener != null) listener.resolvePendingDrops(Long.MAX_VALUE);
+    }
+
     private void resolvePendingDrops(long nowMs) {
         Iterator<Map.Entry<UUID, PendingDrop>> it = pendingDrops.entrySet().iterator();
         while (it.hasNext()) {

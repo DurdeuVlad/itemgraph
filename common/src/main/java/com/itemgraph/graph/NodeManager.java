@@ -1,10 +1,12 @@
 package com.itemgraph.graph;
 
+import java.lang.ref.WeakReference;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -42,7 +44,37 @@ public class NodeManager {
     private final Map<String, Long> externalInventoryNodeCache = new ConcurrentHashMap<>();
     private final Map<String, Long> unknownNodeCache = new ConcurrentHashMap<>();
 
+    private static final int KNOWN_FINGERPRINTS = 4_096;
+    /** Item hash to row id, for items whose row, components and contents are all stored. Least recently used go first. */
+    private final Map<String, Long> fingerprints = new LinkedHashMap<>(256, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Long> eldest) {
+            return size() > KNOWN_FINGERPRINTS;
+        }
+    };
+    private WeakReference<Connection> fingerprintsOf = new WeakReference<>(null);
+    private Object fingerprintRules;
+
     public NodeManager() {
+    }
+
+    /** The stored row of this item, or null. Another connection or other recording rules start from nothing. */
+    public Long knownFingerprint(Connection connection, Object rules, String hash) {
+        synchronized (fingerprints) {
+            if (fingerprintsOf.get() != connection || fingerprintRules != rules) {
+                fingerprints.clear();
+                fingerprintsOf = new WeakReference<>(connection);
+                fingerprintRules = rules;
+            }
+            return fingerprints.get(hash);
+        }
+    }
+
+    /** Remembers a stored item. {@link #clearCaches()} takes it back when the transaction fails. */
+    public void rememberFingerprint(Connection connection, Object rules, String hash, long id) {
+        synchronized (fingerprints) {
+            if (fingerprintsOf.get() == connection && fingerprintRules == rules) fingerprints.put(hash, id);
+        }
     }
 
     /**
@@ -56,6 +88,9 @@ public class NodeManager {
         armorStandNodeCache.clear();
         externalInventoryNodeCache.clear();
         unknownNodeCache.clear();
+        synchronized (fingerprints) {
+            fingerprints.clear();
+        }
     }
 
     private static String normalizeLevel(String level) {

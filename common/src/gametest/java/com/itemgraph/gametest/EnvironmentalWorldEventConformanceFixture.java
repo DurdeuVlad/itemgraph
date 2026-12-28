@@ -12,6 +12,7 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.WrappedGoal;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.GameRules;
@@ -82,6 +83,17 @@ public final class EnvironmentalWorldEventConformanceFixture {
                 for (long seed = 0; seed < 256; seed++) {
                     level.getBlockState(firePos).tick(level, firePos, RandomSource.create(seed));
                 }
+                // A fire that lost its ground goes out in its next tick. Without it, only chance decides
+                // whether a fire goes out during the test, and the reports of two loaders could differ.
+                BlockPos ground = fireFailedWriteTarget.above();
+                BlockPos goingOut = ground.above();
+                int withoutUpdates = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+                level.setBlock(ground, Blocks.STONE.defaultBlockState(), withoutUpdates);
+                level.setBlock(goingOut, Blocks.FIRE.defaultBlockState(), withoutUpdates);
+                level.setBlock(ground, Blocks.AIR.defaultBlockState(), withoutUpdates);
+                helper.assertTrue(level.getBlockState(goingOut).is(Blocks.FIRE), "the fire must still burn before its tick");
+                level.getBlockState(goingOut).tick(level, goingOut, RandomSource.create(0));
+                helper.assertTrue(level.getBlockState(goingOut).isAir(), "a fire without ground must go out");
             } finally {
                 level.getGameRules().getRule(GameRules.RULE_DOFIRETICK)
                         .set(fireTickWasEnabled, level.getServer());

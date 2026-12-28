@@ -1456,6 +1456,35 @@ class FabricNativeAuditEventListenerTest {
     }
 
     @Test
+    void dropStillInTheAirAtTheServerStopIsRecordedWhereItIs() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        InternalObservationService service = mock(InternalObservationService.class);
+        UUID playerUuid = UUID.randomUUID();
+        ServerPlayer player = mockDropPlayer(playerUuid);
+        UUID entityUuid = UUID.randomUUID();
+        ItemStack stack = new ItemStack(Items.DIAMOND, 5);
+        ItemEntity entity = mockFallingDrop(entityUuid, stack, 15.0, 65.0, -20.0);
+        CanonicalItem canonical = new CanonicalItem("minecraft:diamond", "fp-diamond", null, null, null);
+
+        try (MockedStatic<InternalObservationService> observations = mockStatic(InternalObservationService.class);
+             MockedStatic<ItemCanonicalizer> canonicalizer = mockStatic(ItemCanonicalizer.class)) {
+            observations.when(InternalObservationService::getInstance).thenReturn(service);
+            canonicalizer.when(() -> ItemCanonicalizer.canonicalizeStack(stack)).thenReturn(canonical);
+            queueServerPlayerDrop(player, entity, stack);
+            FabricNativeAuditEventListener.recordDropsStillInTheAir();
+            FabricNativeAuditEventListener.recordDropsStillInTheAir();
+        }
+
+        ArgumentCaptor<InternalObservationService.InternalObservation> captured = submitCaptor();
+        verify(service).submit(captured.capture());
+        assertEquals("DROP_ITEM", captured.getValue().actionType());
+        assertEquals("GROUND", captured.getValue().targetType());
+        assertEquals(65.0, captured.getValue().targetY());
+        assertEquals(entityUuid.toString(), captured.getValue().itemEntityUuid());
+    }
+
+    @Test
     void removedPendingDropEmitsConfirmedAtLastPosition() {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();

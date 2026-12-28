@@ -97,7 +97,7 @@ Every line that was not seen directly says so: `inferred`, `ambiguous`, or `part
 ## Made to run for years
 
 - All searches run in the background, off the server tick.
-- History is kept until you say otherwise. Set `retention.raw_evidence` to a number of days, or run `/ig purge`.
+- History is kept until you say otherwise. `/ig archive` moves old records into small files and brings them back when you need them. `/ig purge` deletes them for good.
 - SQLite works out of the box. MySQL and MariaDB are supported.
 - Separate permissions for LuckPerms and other permission mods: `itemgraph.command` for the basics, and nodes such as `itemgraph.gui` for each tool. Operators have access unless an explicit permission-provider denial says otherwise. `/ig help permissions` explains access nodes.
 - Moving from GriefLogger? ItemGraph imports its history and never changes the original.

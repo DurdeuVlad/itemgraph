@@ -16,7 +16,7 @@ public class MigrationRunner {
     private static final Logger LOGGER = LoggerFactory.getLogger(MigrationRunner.class);
 
     /** Latest schema version applied by this source tree. */
-    public static final int LATEST_VERSION = 28;
+    public static final int LATEST_VERSION = 29;
 
     private static final List<SchemaMigration> MIGRATIONS = List.of(
             new V1__InitialSchema(),
@@ -46,7 +46,8 @@ public class MigrationRunner {
             new V25__EventPlaces(),
             new V26__CaptureSessions(),
             new V27__RecordingChanges(),
-            new V28__FingerprintContents()
+            new V28__FingerprintContents(),
+            new V29__EvidenceArchives()
     );
 
     public static int runMigrations(Connection conn) throws SQLException {

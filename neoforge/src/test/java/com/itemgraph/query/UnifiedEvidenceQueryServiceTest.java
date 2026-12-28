@@ -629,6 +629,7 @@ class UnifiedEvidenceQueryServiceTest {
             statement.setLong(3, stoneFingerprint);
             statement.executeUpdate();
         }
+        citeADropFromAllLinks();
 
         List<UnifiedEvidenceDetail> rows = service.findFiltered(conn,
                 AuditLookupFilters.parse("state.inferred radius.100", 10_000L),
@@ -664,6 +665,7 @@ class UnifiedEvidenceQueryServiceTest {
             statement.setLong(6, stoneFingerprint);
             statement.executeUpdate();
         }
+        citeADropFromAllLinks();
 
         List<UnifiedEvidenceDetail> rows = service.findFiltered(conn,
                 AuditLookupFilters.parse("state.inferred radius.100", 10_000L),
@@ -752,6 +754,15 @@ class UnifiedEvidenceQueryServiceTest {
         auditWithDetail(action, timestamp, subject, null);
     }
 
+    /** Every link of the correlation engine cites its drop. */
+    private void citeADropFromAllLinks() throws Exception {
+        observation("ITEMGRAPH_INTERNAL", 1_000L, "DROP_ITEM", stoneFingerprint, 9);
+        try (java.sql.Statement statement = conn.createStatement()) {
+            statement.executeUpdate("INSERT INTO ig_edge_evidence (edge_id, observation_id)"
+                    + " SELECT e.id, o.id FROM ig_inferred_edges e, ig_observations o");
+        }
+    }
+
     private void auditWithDetail(String action, long timestamp, String subject, String detail) throws Exception {
         auditWithDetailAndRaw(action, timestamp, subject, detail, null);
     }
@@ -760,8 +771,8 @@ class UnifiedEvidenceQueryServiceTest {
             throws Exception {
         try (PreparedStatement statement = conn.prepareStatement("""
                 INSERT INTO ig_audit_events
-                    (event_type, timestamp_ms, player_uuid, player_name, level_id, x, y, z, subject_id, detail, source_type, raw_data)
-                VALUES (?, ?, 'uuid-alex', 'Alex', 'minecraft:overworld', 10, 64, 10, ?, ?, 'ITEMGRAPH_INTERNAL', ?)
+                    (event_type, timestamp_ms, player_uuid, player_name, level_id, x, y, z, subject_id, detail, source_type, raw_data, source_event_id)
+                VALUES (?, ?, 'uuid-alex', 'Alex', 'minecraft:overworld', 10, 64, 10, ?, ?, 'ITEMGRAPH_INTERNAL', ?, ?)
                 """)) {
             statement.setString(1, action);
             statement.setLong(2, timestamp);
@@ -772,6 +783,8 @@ class UnifiedEvidenceQueryServiceTest {
             } else {
                 statement.setBytes(5, rawData);
             }
+            // The game listeners give both records of a shot the same id.
+            statement.setObject(6, rawData == null ? null : timestamp);
             statement.executeUpdate();
         }
     }

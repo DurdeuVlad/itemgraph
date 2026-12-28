@@ -842,9 +842,9 @@ class CorrelationEngineTest {
         AtomicReference<String> threadName = new AtomicReference<>();
         CorrelationEngine recording = new CorrelationEngine(dbManager, WINDOW_SECONDS) {
             @Override
-            public CorrelationResult runCorrelation() {
+            public CorrelationResult runCorrelation(java.util.function.BooleanSupplier keepGoing) {
                 threadName.set(Thread.currentThread().getName());
-                CorrelationResult result = super.runCorrelation();
+                CorrelationResult result = super.runCorrelation(keepGoing);
                 correlated.countDown();
                 return result;
             }
@@ -865,6 +865,52 @@ class CorrelationEngineTest {
         assertTrue(recording.getLastResult().success());
         assertTrue(threadName.get().contains("ItemGraph-Ingestion-Worker"),
                 "correlation must never run on the server thread, but on " + threadName.get());
+    }
+
+    /** A failed link must not cost the links before it, nor leave half of itself. */
+    @Test
+    void aFailedLinkKeepsTheFinishedOnesAndIsRetried() throws Exception {
+        long playerA = insertPlayerNode("AlphaA");
+        long playerB = insertPlayerNode("BetaB");
+        long ground = insertGroundNode(20, 64, 20);
+        long good = insertFingerprint("minecraft:stone", "hash-good");
+        long bad = insertFingerprint("minecraft:dirt", "hash-bad");
+        long t = now - CLOSED;
+        insertObservation(t, playerA, ground, good, "DROP_ITEM", 1);
+        insertObservation(t + 1000, ground, playerB, good, "PICKUP_ITEM", 1);
+        long badDrop = insertObservation(t + 2000, playerA, ground, bad, "DROP_ITEM", 1);
+        insertObservation(t + 3000, ground, playerB, bad, "PICKUP_ITEM", 1);
+        try (Statement stmt = conn.createStatement()) {
+            // Refuses the last part of the second link, after its edge and evidence were written.
+            stmt.execute("CREATE TRIGGER refuse BEFORE INSERT ON ig_edge_allocations WHEN NEW.observation_id = "
+                    + badDrop + " BEGIN SELECT RAISE(ABORT, 'refused'); END");
+        }
+
+        assertFalse(engine.runCorrelation().success());
+        assertTrue(conn.getAutoCommit(), "the connection is handed back as it was");
+        assertEquals(1, loadEdges().size(), "the finished link stays, the failed one leaves nothing");
+        assertEquals(good, loadEdges().get(0).fingerprintId());
+
+        try (Statement stmt = conn.createStatement()) {
+            stmt.execute("DROP TRIGGER refuse");
+        }
+        assertTrue(engine.runCorrelation().success());
+        assertEquals(2, loadEdges().size());
+    }
+
+    /** Reading every link ever made for each dropped item took 375 ms per item on a history of 500,000. */
+    @Test
+    void candidateQueriesReadOnlyTheAllocationsOfTheirCandidates() throws Exception {
+        for (String sql : List.of(CorrelationEngine.candidatePickupsSql(false),
+                CorrelationEngine.candidatePickupsSql(true), CorrelationEngine.competingDropsSql())) {
+            StringBuilder plan = new StringBuilder();
+            try (Statement stmt = conn.createStatement(); ResultSet rs = stmt.executeQuery("EXPLAIN QUERY PLAN " + sql)) {
+                while (rs.next()) plan.append(rs.getString("detail")).append('\n');
+            }
+            assertTrue(plan.toString().contains("idx_alloc_obs_role (observation_id=? AND allocation_role=?)"), plan.toString());
+            assertFalse(plan.toString().contains("idx_edges_state_time"), plan.toString());
+            assertFalse(plan.toString().contains("SCAN a"), plan.toString());
+        }
     }
 
     // ------------------------------------------------------------------

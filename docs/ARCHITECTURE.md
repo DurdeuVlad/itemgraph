@@ -1058,6 +1058,30 @@ ItemGraph owns:
 - schema migrations
 - operational metrics
 
+**Archive files (schema V29).** `com.itemgraph.retention.EvidenceArchive` moves old records into files and back. The table
+`ig_evidence_archives` holds each archive's state, so a crash never leaves a question open:
+
+| State | Meaning | At the next start |
+| --- | --- | --- |
+| `WRITING` | The file is being written | The unfinished file is removed; all records are still in the database |
+| `MOVING` | The file was read back and its hash matches; records are being deleted | Deleting goes on |
+| `ARCHIVED` | The records are only in the file | Nothing |
+| `RESTORING` | Records are being inserted | Inserting goes on; rows that are back already are skipped |
+| `RESTORED` | The records are in the database, the file stays | Nothing. A later purge or archive of them sets `ARCHIVED` again |
+
+`EvidenceCleanup` decides for purge and archive alike which records may go: a link leaves together with its evidence and
+allocations, and a record that a newer link cites stays. The file (`ArchiveFile`) is gzip-compressed JSON lines, with a SHA-256
+hash of all lines at the end. A file format of its own, instead of a second SQLite file, works the same for all three
+databases. IDs come from auto-increment columns that never reuse a number, so a restored row gets its old ID back without
+conflict. `DatabaseCompaction` shrinks the SQLite file with `VACUUM` while the server starts, before anything is recorded; running it on a live server would
+hold the write lock for its whole duration.
+
+**Lookups at a place.** Joining every record with its places and then filtering reads the whole history.
+`com.itemgraph.query.PlaceCandidates` first collects the IDs of the few records at the place through the indexes
+`idx_nodes_place` and `idx_obs_event_place`, and the lookup reads only those. With more than 5,000 records at the place it reads the
+history newest first instead, which fills a page there quickly. `LargeHistoryLookupTest` checks the query plans on all
+three databases.
+
 **JDBC driver provisioning**: `sqlite-jdbc` `3.46.1.0` is embedded in every
 ItemGraph jar at `META-INF/iglibs/sqlite-jdbc-3.46.1.0.jar` (indexed by
 `META-INF/iglibs/libs.properties`) and loaded in a private, platform-parented

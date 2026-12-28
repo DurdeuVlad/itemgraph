@@ -66,6 +66,9 @@ public final class ItemGraphSettings {
 
         define("storage.use_indexes", "use_indexes", true, Applies.AFTER_RESTART, Access.COMMAND,
                 "Create extra database indexes, which make lookups faster.");
+        define("storage.compact_unused_percent", "compact_unused_percent", 0, 0, 90, Applies.AFTER_RESTART, Access.COMMAND,
+                "SQLite only: make the database file smaller while the server starts, once at least this percentage of it",
+                "is unused. It delays that start, on large files by a minute or more. 0 does it only after /ig compact.");
 
         define("correlation.ground_bridge_max_seconds", "ground_bridge_max_seconds", DEFAULT_GROUND_BRIDGE_MAX_SECONDS,
                 1, 86_400, Applies.AFTER_RESTART, Access.COMMAND,
@@ -93,6 +96,15 @@ public final class ItemGraphSettings {
                 "How long to keep evidence: 'indefinite' (nothing is ever deleted) or a number of days from 7 to 36500.",
                 "With a number, older evidence is deleted once a day and cannot be recovered.",
                 "By command only from the server console.");
+        define("retention.old_records", "old_records", "delete", NONE, NONE, Store.SERVER, Applies.AT_ONCE, Access.CONSOLE,
+                ItemGraphSettings::checkOldRecords,
+                "What happens to evidence older than retention.raw_evidence: 'delete' removes it for good, 'archive' moves",
+                "it into a file that /ig archive restore can bring back. By command only from the server console.");
+        define("retention.archive_folder", "archive_folder", "", Applies.AFTER_RESTART, Access.FILE,
+                "Folder for archive files. Empty uses the folder 'archives' beside the SQLite database,",
+                "or itemgraph/archives with MySQL and MariaDB. Another disk or a backup folder works too.");
+        define("retention.restored_hold_days", "restored_hold_days", 14, 1, 3_650, Applies.AT_ONCE, Access.COMMAND,
+                "The daily cleanup leaves restored records alone for this many days, so an investigation can finish.");
         define("retention.purge_minimum_days", "purge_minimum_days", 30, 1,
                 ItemGraphOperationalSettings.MAX_RETENTION_DAYS, Applies.AFTER_RESTART, Access.FILE,
                 "Youngest records, in days, that a player may delete with /ig purge. The console may always use 1.",
@@ -171,6 +183,10 @@ public final class ItemGraphSettings {
         return RUNNING.get(setting.key());
     }
 
+    public static String text(String key) {
+        return (String) running(get(key));
+    }
+
     public static int number(String key) {
         return (Integer) running(get(key));
     }
@@ -214,7 +230,7 @@ public final class ItemGraphSettings {
             case "capture.ambient_events" -> recorder.configureAmbientEvents((Boolean) valid);
             case "query.max_page_size" -> QueryLimits.configureMaxPageSize((Integer) valid);
             case "query.default_rows" -> QueryLimits.configureDefaultLimit((Integer) valid);
-            case "query.near_radius" -> { } // read by the command itself
+            case "query.near_radius", "retention.old_records", "retention.restored_hold_days" -> { } // read when needed
             default -> applyRecordingRules();
         }
     }
@@ -222,6 +238,14 @@ public final class ItemGraphSettings {
     /** Also needed after a datapack reload, because tags can have other members then. */
     public static void applyRecordingRules() {
         InternalObservationService.getInstance().configureRecording(RecordingRules.of(RUNNING));
+    }
+
+    private static String checkOldRecords(String value) {
+        String cleaned = value.trim().toLowerCase(Locale.ROOT);
+        if (!cleaned.equals("delete") && !cleaned.equals("archive")) {
+            throw new IllegalArgumentException("retention.old_records must be 'delete' or 'archive'");
+        }
+        return cleaned;
     }
 
     private static void define(String key, String fabricKey, Object defaultValue, int minimum, int maximum, Store file,
