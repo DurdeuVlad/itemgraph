@@ -36,6 +36,7 @@ public class ItemGraph {
         modContainer.registerConfig(ModConfig.Type.COMMON, ItemGraphConfig.CONNECTION_SPEC, ItemGraphConfig.CONNECTION_FILE);
         modContainer.registerConfig(ModConfig.Type.COMMON, ItemGraphConfig.RECORDING_SPEC,
                 Setting.Store.RECORDING.fileName());
+        modEventBus.addListener(com.itemgraph.config.RecentChanges::onReload);
         modEventBus.addListener((ModConfigEvent.Loading event) -> onServerConfigRead(event));
         modEventBus.addListener((ModConfigEvent.Reloading event) -> onServerConfigRead(event));
         RuntimeInformationPort runtimeInformation = new RuntimeInformationPort() {

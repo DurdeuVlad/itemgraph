@@ -41,6 +41,8 @@ Old evidence can move into files and come back, and lookups stay fast on servers
 - After a failed write, records read from GriefLogger could be stored with the wrong item or place, or not at all, until
   the server was restarted.
 - The debug log no longer gets a line for every database statement. In one test that was 39 MB.
+- NeoForge: a setting changed with `/ig config` could fall back to its old value when another one was changed half a
+  second earlier, for example by command blocks.
 
 ## [1.2.0] - 2026-12-28
 
