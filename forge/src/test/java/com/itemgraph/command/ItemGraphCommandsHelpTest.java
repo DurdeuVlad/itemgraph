@@ -686,7 +686,7 @@ class ItemGraphCommandsHelpTest {
                 "ItemGraph exposes its two named roots without GriefLogger command aliases");
         CommandNode<CommandSourceStack> root = dispatcher.getRoot().getChild("itemgraph");
         assertNotNull(root);
-        assertEquals(Set.of("help", "status", "near", "audit", "lookup", "ingest", "event", "explain", "page", "trace", "gui", "inspect", "goto", "export", "purge", "config"),
+        assertEquals(Set.of("help", "status", "near", "audit", "lookup", "ingest", "event", "explain", "page", "trace", "gui", "inspect", "goto", "export", "purge", "archive", "compact", "config"),
                 root.getChildren().stream().map(CommandNode::getName).collect(Collectors.toSet()));
         assertEquals(Set.of("now", "history"), childNames(root, "ingest"));
         assertEquals(Set.of("item", "item-filtered", "player", "container"), childNames(root, "trace"));
@@ -697,8 +697,13 @@ class ItemGraphCommandsHelpTest {
             assertTrue(configHelp.contains("/ig config " + child), "config help omits " + child);
         }
         assertEquals(Set.of("get", "set", "reset", "add", "remove", "history"), childNames(root, "config"));
+        assertEquals(Set.of("list", "restore", "days"), childNames(root, "archive"));
+        String archiveHelp = String.join("\n", CommandHelp.topicLines("archive"));
+        for (String child : List.of("list", "restore", "<days>")) {
+            assertTrue(archiveHelp.contains("/ig archive " + child), "archive help omits " + child);
+        }
 
-        for (String topLevel : Set.of("help", "commands", "permissions", "status", "audit", "lookup", "ingest", "event", "explain", "page", "trace", "gui", "inspect", "goto", "export", "purge", "config")) {
+        for (String topLevel : Set.of("help", "commands", "permissions", "status", "audit", "lookup", "ingest", "event", "explain", "page", "trace", "gui", "inspect", "goto", "export", "purge", "archive", "compact", "config")) {
             assertNotNull(CommandHelp.topicLines(topLevel), "missing help topic for /ig " + topLevel);
         }
         for (String path : List.of("ingest now", "ingest history", "lookup near", "lookup page", "lookup player",

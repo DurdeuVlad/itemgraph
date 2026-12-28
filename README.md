@@ -131,8 +131,10 @@ the [configuration reference](docs/CONFIGURATION.md); the essentials:
 Forge's database connection keys are under `general` in
 `config/itemgraph-database.toml`; the index setting is
 under `storage` in its server TOML. Evidence is kept forever by
-default; a [retention setting and `/ig purge`](docs/CONFIGURATION.md#deleting-old-evidence)
-delete old records when you ask for it. Legacy V3–V5 topology
+default. When the database gets too big, [`/ig archive`](docs/CONFIGURATION.md#keep-the-database-small) moves old
+records into small files and brings them back when you need them, and a
+[retention setting or `/ig purge`](docs/CONFIGURATION.md#deleting-old-evidence)
+deletes them. Legacy V3–V5 topology
 resets preserve old observation rows and their raw payloads in
 `ig_legacy_observation_evidence`; those superseded rows remain available for
 forensic review and are excluded from current graph queries.
@@ -154,7 +156,7 @@ config files, or in game with `/ig config` (level 4 when unset, tab completion i
   lists of items, blocks, entities, commands, players, and worlds to leave out.
 - **How it answers:** rows per answer, the radius of `/ig near`, and the language.
 - **What it says:** reword any text or add a language in `config/itemgraph/lang/`.
-- **How long it keeps records,** and how fresh a record a player may delete.
+- **How long it keeps records,** if old ones are deleted or moved into files, and how fresh a record a player may delete.
 
 Every setting with its file, default, and range is in the [configuration reference](docs/CONFIGURATION.md). To see
 what the settings left out and since when, run `/ig config history`. How ItemGraph rates its own certainty is fixed on
@@ -199,6 +201,9 @@ Run `/ig help permissions` for the exact access nodes; the full contract is in
 /ig export verify <filename>
 /ig export cancel <jobId>
 /ig purge <days> [confirm]
+/ig archive [list|<days> [confirm]]
+/ig archive restore <name> [confirm]
+/ig compact
 /ig config [get|set|reset|add|remove|history]
 /ig ingest now
 /ig ingest history
@@ -229,6 +234,8 @@ What each one is for:
 - `/ig trace item`: accepts numeric fingerprint IDs, item registry names, or custom item names. A full name wins over items that only contain it. Quotes are only needed when the name ends in a number (for example, `/ig gui item "Sword 2"`); use `/ig gui item "id:123"` to force an exact fingerprint ID when a bare numeric query is ambiguous. Shows supported chronological lineage, including anvil transformations. Items inside shulker boxes, bundles, and other items that carry items are followed too: the row then names the box, as in `64x inside red_shulker_box`. Craft/smelt outputs with unobserved inputs remain unresolved audit events and do not create trace edges.
 - `/ig trace item-filtered` and `/ig gui item-filtered`: narrow an item to an exact variant (custom name, damage, enchantment, lore, trim, or any component) and an exact UTC time range. These filters also work in `/ig lookup`. They need `itemgraph.metadata`, which falls back to level 4 when unset.
 - `/ig export`: saves an incident as a file you can hand to another moderator. Names, coordinates, and raw data are redacted unless you use `/ig export full`. `/ig export verify` detects any later edit. See [incident bundle format and limits](docs/INCIDENT_BUNDLES.md).
+- `/ig archive`: moves records older than a number of days into a compressed file, and brings them back with their old numbers. The daily cleanup can do it by itself. It needs `itemgraph.archive`, which falls back to level 4 when unset. See [keep the database small](docs/CONFIGURATION.md#keep-the-database-small).
+- `/ig compact`: gives the room of deleted and archived records back to the disk at the next start (SQLite).
 - `/ig config`: shows and changes the settings, and says for each change if it needs a restart. It needs `itemgraph.config`, which falls back to level 4 when unset.
 - `/ig trace player`: shows all movements involving a player across inventories, ground drops/pickups, containers, and armor stands.
 - `/ig trace container`: reconstructs item ingress and egress for a container at coordinates `(x, y, z)`.

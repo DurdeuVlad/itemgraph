@@ -68,9 +68,11 @@ public final class UnifiedEvidenceQueryService {
 
         List<UnifiedEvidenceDetail> all = new ArrayList<>();
         all.addAll(findAudit(conn, filters, levelId, centerX, centerY, centerZ, sourceLimit, null, false));
-        all.addAll(findObservations(conn, filters, levelId, centerX, centerY, centerZ, sourceLimit, null));
+        PlaceCandidates place = PlaceCandidates.near(conn, levelId, centerX, centerY, centerZ,
+                filters.radiusBlocks());
+        all.addAll(findObservations(conn, filters, levelId, centerX, centerY, centerZ, sourceLimit, null, place));
         all.addAll(findTransformations(conn, filters, levelId, centerX, centerY, centerZ, sourceLimit, null));
-        all.addAll(findInferredEdges(conn, filters, levelId, centerX, centerY, centerZ, sourceLimit, null));
+        all.addAll(findInferredEdges(conn, filters, levelId, centerX, centerY, centerZ, sourceLimit, null, place));
         all.addAll(findHistoricalGriefLogger(conn, filters, levelId, centerX, centerY, centerZ,
                 sourceLimit, null, false));
 
@@ -107,9 +109,10 @@ public final class UnifiedEvidenceQueryService {
                 List.of(), List.of(), List.of(), List.of(), 1.0, QueryWindow.unbounded());
         List<UnifiedEvidenceDetail> all = new ArrayList<>();
         all.addAll(findAudit(conn, allActions, levelId, 0, 0, 0, sourceLimit, uniquePositions, true));
-        all.addAll(findObservations(conn, allActions, levelId, 0, 0, 0, sourceLimit, uniquePositions));
+        PlaceCandidates place = PlaceCandidates.at(conn, levelId, uniquePositions);
+        all.addAll(findObservations(conn, allActions, levelId, 0, 0, 0, sourceLimit, uniquePositions, place));
         all.addAll(findTransformations(conn, allActions, levelId, 0, 0, 0, sourceLimit, uniquePositions));
-        all.addAll(findInferredEdges(conn, allActions, levelId, 0, 0, 0, sourceLimit, uniquePositions));
+        all.addAll(findInferredEdges(conn, allActions, levelId, 0, 0, 0, sourceLimit, uniquePositions, place));
         all.addAll(findHistoricalGriefLogger(conn, allActions, levelId, 0, 0, 0,
                 sourceLimit, uniquePositions, true));
         all.sort(EVIDENCE_ORDER);
@@ -286,7 +289,7 @@ public final class UnifiedEvidenceQueryService {
                   -- New projectile rows also have a quantity observation. Keep
                   -- only the new audit compatibility projection out of the
                   -- unified timeline when the durable observation with the
-                  -- same raw event identity exists. If persistence lost the
+                  -- same event id and raw identity exists. If persistence lost the
                   -- observation, retain the audit row as the only evidence.
                   AND NOT (UPPER(a.event_type) IN ('THROW_ITEM', 'SHOOT_ITEM')
                            AND a.source_type = 'ITEMGRAPH_INTERNAL'
@@ -295,6 +298,7 @@ public final class UnifiedEvidenceQueryService {
                                SELECT 1
                                FROM ig_observations o
                                WHERE o.source_type = 'ITEMGRAPH_INTERNAL'
+                                 AND o.source_event_id = a.source_event_id
                                  AND UPPER(o.action_type) = UPPER(a.event_type)
                                  AND o.raw_data IS NOT NULL
                                  AND o.raw_data = a.raw_data
@@ -360,7 +364,8 @@ public final class UnifiedEvidenceQueryService {
     private List<UnifiedEvidenceDetail> findObservations(Connection conn, AuditLookupFilters filters,
                                                           String levelId, double centerX,
                                                           double centerY, double centerZ, int limit,
-                                                          List<AuditEventQueryService.ExactPosition> exactPositions)
+                                                          List<AuditEventQueryService.ExactPosition> exactPositions,
+                                                            PlaceCandidates place)
             throws SQLException {
         StringBuilder sql = new StringBuilder("""
                 SELECT o.id, o.source_type, o.source_event_id, o.timestamp_ms, o.raw_data,
@@ -417,6 +422,7 @@ public final class UnifiedEvidenceQueryService {
         }
         appendSubjectFilter(sql, args, "f.item_id", filters.excludeSubjects(), true);
         ItemMetadataSql.appendItemOrContents(sql, args, filters.itemPredicates(), filters.includeSubjects());
+        place.filterObservations(sql, "o.id");
         sql.append(" ORDER BY o.timestamp_ms DESC, "
                 + "CASE WHEN UPPER(o.source_type) = 'GRIEFLOGGER' THEN 'GRIEFLOGGER' ELSE 'OBSERVATION' END ASC, "
                 + "o.id DESC LIMIT ?");
@@ -608,7 +614,8 @@ public final class UnifiedEvidenceQueryService {
     private List<UnifiedEvidenceDetail> findInferredEdges(Connection conn, AuditLookupFilters filters,
                                                             String levelId, double centerX,
                                                             double centerY, double centerZ, int limit,
-                                                            List<AuditEventQueryService.ExactPosition> exactPositions)
+                                                            List<AuditEventQueryService.ExactPosition> exactPositions,
+                                                            PlaceCandidates place)
             throws SQLException {
         if (!filters.eventTypes().isEmpty()) {
             return List.of();
@@ -649,6 +656,7 @@ public final class UnifiedEvidenceQueryService {
                 levelId, centerX, centerY, centerZ, filters.radiusBlocks(), exactPositions);
         appendSubjectFilter(sql, args, "f.item_id", filters.excludeSubjects(), true);
         ItemMetadataSql.appendItemOrContents(sql, args, filters.itemPredicates(), filters.includeSubjects());
+        place.filterLinks(sql, "e.id");
         sql.append(" ORDER BY e.time_start DESC, e.id DESC LIMIT ?");
         args.add(limit);
 
@@ -868,17 +876,12 @@ public final class UnifiedEvidenceQueryService {
             sql.append(")");
             return;
         }
-        sql.append(" AND ").append(xExpression).append(" IS NOT NULL AND ")
-                .append(yExpression).append(" IS NOT NULL AND ").append(zExpression)
-                .append(" IS NOT NULL AND ABS(").append(xExpression).append(" - ?) <= ?")
-                .append(" AND ABS(").append(yExpression).append(" - ?) <= ?")
-                .append(" AND ABS(").append(zExpression).append(" - ?) <= ?");
-        args.add(centerX);
-        args.add(radius);
-        args.add(centerY);
-        args.add(radius);
-        args.add(centerZ);
-        args.add(radius);
+        // BETWEEN, not ABS(x - ?): only a plain column range can use idx_audit_events_location_time.
+        sql.append(" AND ").append(xExpression).append(" BETWEEN ? AND ?")
+                .append(" AND ").append(yExpression).append(" BETWEEN ? AND ?")
+                .append(" AND ").append(zExpression).append(" BETWEEN ? AND ?");
+        args.addAll(List.of(centerX - radius, centerX + radius, centerY - radius, centerY + radius,
+                centerZ - radius, centerZ + radius));
     }
 
     private static void appendObservationExactLocation(StringBuilder sql, List<Object> args,

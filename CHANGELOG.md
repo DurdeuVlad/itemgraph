@@ -6,6 +6,41 @@ Versions follow `MAJOR.MINOR.PATCH`. Before 1.0.0, minor versions could change b
 
 ## [Unreleased]
 
+Old evidence can move into files and come back, and lookups stay fast on servers with a long history.
+
+### Added
+
+- `/ig archive <days>` moves records older than that many days out of the database into one compressed file.
+  `/ig archive` lists the files, and `/ig archive restore <name>` brings the records back with their old IDs, also into
+  an empty database. Nothing is deleted before the file is complete and was read back. A server that
+  stops or crashes halfway continues at the next start.
+- `retention.old_records = "archive"` makes the automatic cleanup write files instead of deleting. Restored records
+  stay for `retention.restored_hold_days`. The files go to `retention.archive_folder`. The default still keeps
+  everything: nothing is archived or deleted until you ask for it.
+- `/ig compact` shrinks the SQLite file at the next server start. `storage.compact_unused_percent` does it
+  by itself once that much of the file is empty (off by default).
+- New permission `itemgraph.archive` for these commands, operator level 4 by default.
+- [Performance](docs/PERFORMANCE.md): what ItemGraph costs on real servers with players, hoppers, and other mods.
+
+### Changed
+
+- Lookups on long histories answer much sooner. With 1 million item records and 600,000 events, searches that did
+  not finish within two minutes now take less than a second. The answers are the same.
+- Linking dropped items to who picked them up no longer gets slower as the history grows. Each dropped item used to
+  read every link ever made, and new records waited meanwhile.
+- Storing records on MySQL and MariaDB takes fewer requests to the database: an item that is already known is no
+  longer sent again with every movement.
+- The server stops sooner while ItemGraph is linking records or its database hangs. Waiting records are kept on
+  disk and stored after the next start.
+
+### Fixed
+
+- An item that a player threw in the last half second before a server stop now gets its record. It had none while
+  it was still in the air.
+- After a failed write, records read from GriefLogger could be stored with the wrong item or place, or not at all, until
+  the server was restarted.
+- The debug log no longer gets a line for every database statement. In one test that was 39 MB.
+
 ## [1.2.0+mc1.20.1] - 2026-12-28
 
 Breaking a filled shulker box and walking off with it no longer hides what was inside.

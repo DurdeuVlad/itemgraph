@@ -296,6 +296,8 @@ Milestones describe outcomes and proof, not a list of implementation chores.
   workloads, and production-like live-server tick-impact evidence are still missing.
   CI/local measurements are regression evidence, not production budgets.
   Numeric thresholds stay unset until measured in authorized staging.
+  (Updated 2026-12-27: measured. Budgets, environments, and results are in `docs/PERFORMANCE.md`; #58 used them
+  to choose the lookup, archive, and compaction work.)
 - Batch research checkpoint (2026-10-02): existing GitHub milestone #5 remains the M9
   boundary. (Updated 2026-10-06: the 12 open issues are now #32, #34–#37, #44–#45,
   #55–#58, and #153 — #33 closed and #153 joined the milestone; the earlier

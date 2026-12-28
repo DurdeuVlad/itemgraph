@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** Forge 1.21.1 adapter for ItemGraph's exact named permission nodes. */
+/** Forge 1.20.1 adapter for ItemGraph's exact named permission nodes. */
 public final class ForgeItemGraphPermissions {
     private static final List<PermissionNode<Boolean>> NODES = List.of(
             node(ItemGraphPermissions.COMMAND),
@@ -32,6 +32,7 @@ public final class ForgeItemGraphPermissions {
             node(ItemGraphPermissions.EXPORT),
             node(ItemGraphPermissions.EXPORT_FULL),
             node(ItemGraphPermissions.PURGE),
+            node(ItemGraphPermissions.ARCHIVE),
             node(ItemGraphPermissions.CONFIG));
     private static final Map<String, PermissionNode<Boolean>> BY_NAME = NODES.stream()
             .collect(Collectors.toUnmodifiableMap(PermissionNode::getNodeName, Function.identity()));

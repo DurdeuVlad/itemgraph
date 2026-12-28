@@ -204,6 +204,7 @@ public class ItemGraph {
     }
 
     private void onServerStopped(ServerStoppedEvent event) {
+        com.itemgraph.listener.ItemEntityEventListener.recordDropsStillInTheAir();
         com.itemgraph.ingest.InternalObservationService.getInstance().stop();
         DatabaseManager.getInstance().close();
     }

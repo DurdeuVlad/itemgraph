@@ -512,6 +512,10 @@ background JDBC heartbeats and reconnection after a closed connection. ItemGraph
 `server_side_only=true` is an explicit invariant; false is unsupported and is
 classified as a strict ItemGraph extension to preserve vanilla-client support.
 
+**Update 2026-12-27:** the measurements that the paragraphs above call open exist now. [Performance](PERFORMANCE.md) has the idle
+baseline, the load with players, hoppers, and third-party mods, the effect of searching moderators on the
+tick, memory, and the stop while the database hangs, on Minecraft 1.21.1 for both loaders on SQLite, MySQL, and MariaDB.
+
 ## Separate M10 operator cutover and retention plan
 
 This is a separate deployment procedure, not an M8 feature-parity test.

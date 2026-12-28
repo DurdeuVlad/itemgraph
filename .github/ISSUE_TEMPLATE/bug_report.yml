@@ -20,7 +20,7 @@ body:
     id: environment
     attributes:
       label: Minecraft, NeoForge, Java, and dependency versions
-      placeholder: Minecraft 1.21.1; NeoForge 21.1.248; Java 21
+      placeholder: Minecraft 1.20.1; Forge 47.1.33; Java 17
     validations:
       required: true
   - type: textarea

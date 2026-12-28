@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.Shadow;
  * Forge's BreakEvent runs before block removal. This return hook pairs the
  * creative break callback with vanilla's actual success result. This wrap is a
  * last resort because Forge exposes no post-result block-break event in
- * 1.21.1; the event alone cannot distinguish a canceled or failed mutation.
+ * 1.20.1; the event alone cannot distinguish a canceled or failed mutation.
  */
 @Mixin(ServerPlayerGameMode.class)
 abstract class AdminCreativeBlockResultMixin {

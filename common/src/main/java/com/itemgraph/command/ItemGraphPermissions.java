@@ -28,6 +28,9 @@ public final class ItemGraphPermissions {
     /** Deleting old evidence; unset grants fall back to level 4. */
     public static final String PURGE = "itemgraph.purge";
 
+    /** Moving old evidence into files and back, and compacting the database; unset grants fall back to level 4. */
+    public static final String ARCHIVE = "itemgraph.archive";
+
     /** Changing settings, which can stop evidence from being recorded; unset grants fall back to level 4. */
     public static final String CONFIG = "itemgraph.config";
 
@@ -46,6 +49,7 @@ public final class ItemGraphPermissions {
     /** Vanilla permission level that applies when no provider has set {@code node}. */
     public static int fallbackLevel(String node) {
         return METADATA.equals(node) || EXPORT_FULL.equals(node) || PURGE.equals(node)
+                || ARCHIVE.equals(node)
                 || CONFIG.equals(node) ? 4 : 2;
     }
 

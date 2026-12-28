@@ -49,7 +49,8 @@ Thus a lookup-only moderator must receive both `itemgraph.command` and
 | `/ig explain ...` | `itemgraph.command` + `itemgraph.explain` + `itemgraph.audit` | Command execution and asynchronous result delivery |
 | `/ig audit` | `itemgraph.command` + `itemgraph.audit` | Command execution and asynchronous result delivery |
 | `/ig gui ...`, container flow menus | `itemgraph.command` + `itemgraph.gui` + `itemgraph.audit` | Command execution, async page/detail delivery, menu validity, and every menu click/navigation action |
-| `/ig config ...` | `itemgraph.command` + `itemgraph.config` (level 4 when unset); `retention.raw_evidence` can be changed from the server console only | Command execution; `history` also at async result delivery |
+| `/ig archive ...`, `/ig compact` | `itemgraph.command` + `itemgraph.archive` (level 4 when unset) | Command execution and asynchronous result delivery |
+| `/ig config ...` | `itemgraph.command` + `itemgraph.config` (level 4 when unset); `retention.raw_evidence` and `retention.old_records` can be changed from the server console only | Command execution; `history` also at async result delivery |
 | `/ig ingest now` | `itemgraph.command` + `itemgraph.ingest` | Command execution |
 | `/ig ingest history` | `itemgraph.command` + `itemgraph.ingest` + `itemgraph.import` | Command execution |
 
@@ -197,8 +198,11 @@ filtered traces, the filtered flow browser, and exports. Incident bundles requir
 `itemgraph.export` plus `itemgraph.audit`; unredacted bundles also require
 `itemgraph.export.full`. `/ig purge` requires `itemgraph.purge`; in game it cannot delete records
 newer than `retention.purge_minimum_days` (30 by default, changeable only in the config file), so a stolen
-operator account cannot wipe fresh evidence.
-`itemgraph.metadata`, `itemgraph.export.full`, `itemgraph.purge`, and `itemgraph.config` fall back to
+operator account cannot wipe fresh evidence. `/ig archive` requires `itemgraph.archive` and has the same limit in game.
+Archive files hold full, unredacted records on the server's disk, and restoring refuses a file whose hash does not match.
+The hash shows damage and careless edits. It is no signature: someone with write access to both the folder and the database
+can forge a file.
+`itemgraph.metadata`, `itemgraph.export.full`, `itemgraph.purge`, `itemgraph.archive`, and `itemgraph.config` fall back to
 vanilla permission level 4 when a provider leaves them unset; every other node falls back
 to level 2. All of them are rechecked on the server thread before results, progress, or a
 finished export are delivered. Component query values are bounded canonical JSON; queries
