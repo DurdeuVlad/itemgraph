@@ -1,0 +1,121 @@
+/* How ItemGraph looks: the grey chest menu of the game, its slots, its purple
+   hover box and its chat. Another mod's wiki replaces this file, the fonts and
+   the templates, and keeps shell/ as it is. */
+@font-face{font-family:Heading;src:url(fonts/monocraft.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Heading;src:url(fonts/monocraft-600.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:Body;src:url(fonts/plex-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Body;src:url(fonts/plex-600.woff2) format("woff2");font-weight:500 800;font-display:swap}
+:root{
+  color-scheme:light;
+  --bg:#c6c6c6;        /* the chest menu */
+  --panel:#d9d9d9;
+  --raised:#ececec;
+  --deep:#b3b3b3;
+  --ink:#1e1b22;
+  --soft:#45414b;
+  --link:#2d22a3;
+  --mark:#4a1fb0;      /* the frame of a hover box */
+  --on-mark:#fff;
+  --good:#1e6b2c;
+  --bad:#9c1f1f;
+  --c:#4a1fb0;
+  --light:#fff;        /* the two edges of a menu */
+  --shade:#555;
+  --heading:Heading,Consolas,monospace;
+  --body:Body,"Segoe UI",system-ui,sans-serif;
+  --mono:Heading,Consolas,monospace;
+  --cut:none;
+  --cut-small:none;
+  --up:inset 3px 3px var(--light),inset -3px -3px var(--shade);
+  --slot:inset 2px 2px #373737,inset -2px -2px #fff;
+}
+/* Dark places: top bar, footer, chat, code */
+.bar,.foot,pre,.search,.tip{--ink:#fff;--soft:#c9c3d6;--link:#8ff;--panel:#33244a;--raised:#443063;--deep:#120a1c;--mark:#c9a8ff;--on-mark:#1b1226;--light:#6b55a0;--shade:#120a1c;color:var(--ink)}
+.bar,.foot{background:#1b1226}
+.bar{border-bottom:3px solid #4a1fb0}
+.search{background:#1b1226;outline:3px solid #5a26d8}
+pre{background:#17141a}
+h1,h2,h3,.text .setting h3{letter-spacing:-.02em;font-weight:600}
+.top h1{font-size:clamp(28px,3.6vw,44px);line-height:1.15}
+.text h2{font-size:26px;line-height:1.2}
+.text h3{font-size:20px;line-height:1.25}
+.home{font-size:21px}
+.side summary{font-size:17px;padding-top:16px}
+.toc b{font-size:15px}
+.next a{font-size:18px}
+th{font-size:15px;background:var(--panel)}
+kbd{font-size:15px}
+.card b,.answer h3,.admonition-title,.ability :is(h3,h4){font-size:18px}
+.answer h3{line-height:1.25}
+.search li b{font-size:17px}
+code{font-size:.86em}
+pre code{font-size:15px}
+.text .setting h3{font-size:16px}
+.card,.answer,.admonition,.next a,.links .get,.button,.tag{box-shadow:var(--up)}
+.button,.links .get{padding:12px 18px}
+.links .get{padding-block:10px}
+.shot img{border:3px solid;border-color:#373737 #fff #fff #373737}
+.side{box-shadow:inset -3px 0 var(--shade);background:var(--panel)}
+.side [aria-current]{box-shadow:var(--slot);background:#fff}
+.tag{padding:5px 11px}
+td{border-bottom-color:#a5a5a5}.setting{border-bottom-color:#a5a5a5}
+hr{background:#a5a5a5}
+
+/* A chat window with the answer of a command */
+.chat{background:rgb(16 14 20/.94);color:#fff;font:15px/1.6 var(--mono);padding:14px 16px;margin:16px 0;max-width:62em;overflow-wrap:anywhere;text-shadow:1px 1px #3f3f3f}
+.chat div{padding-left:1.2em;text-indent:-1.2em}
+.chat .cmd{color:#fff;background:#000;margin:-14px -16px 10px;padding:8px 16px 8px 2.2em}
+.chat i{font-style:normal}
+.inferred i,.chat .inferred{color:#d7a6ff}.chat .ambiguous{color:#ffd35c}.chat .unknown{color:#c2c2c2}
+.chat u{color:#5ff;text-underline-offset:3px}
+
+/* Evidence labels */
+.label{display:inline-block;background:#1b1226;color:#fff;font:14px/1 var(--mono);padding:6px 9px;border-left:5px solid var(--l)}
+.observed{--l:#5fe07a}.inferred{--l:#b56bff}.ambiguous{--l:#ffc93c}.unresolved{--l:#a9a9a9}
+.labels{display:grid;gap:12px;margin:16px 0}
+.labels section{background:var(--panel);box-shadow:var(--up);padding:16px 20px;max-width:46em}
+.labels p{margin:8px 0 0}
+
+/* The trail: slots joined by a line, broken where ItemGraph worked it out */
+.trail{list-style:none;display:flex;margin:18px 0;padding:22px 14px 16px;background:var(--panel);box-shadow:var(--up)}
+.text .trail li,.trail li{flex:1;margin:0;position:relative;display:grid;justify-items:center;align-content:start;text-align:center;gap:6px;font-size:14.5px;line-height:1.35;padding:0 4px}
+.trail .slot{position:relative;z-index:1}
+.trail li+li::before{content:"";position:absolute;top:28px;right:50%;width:100%;height:6px;background:#1e6b2c}
+.trail li.arc::after{content:"";position:absolute;top:-16px;right:50%;width:200%;height:24px;border:5px dashed #7a2be0;border-bottom:0}
+.trail:has(.arc){padding-top:38px}
+.trail em{font-style:normal;color:#5a19b8;font-weight:600;display:block}
+.trail b{font:16px/1.2 var(--heading);display:block}
+.trail span{color:var(--soft)}
+.slot{display:inline-grid;place-items:center;width:62px;height:62px;background:#8b8b8b;box-shadow:var(--slot);flex:none}
+.slot img{width:48px;height:48px}
+.key{font-size:15px;color:var(--soft);margin-top:-8px}
+.key i{display:inline-block;width:34px;height:6px;vertical-align:3px;margin-right:6px;background:#1e6b2c}
+.key .dash{background:repeating-linear-gradient(90deg,#7a2be0 0 8px,transparent 8px 14px)}
+
+/* Front page */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:stretch}
+.say{padding:clamp(28px,4.4vw,64px) clamp(16px,3.4vw,48px);align-self:center}
+.say h1{font-size:clamp(30px,3.7vw,54px);line-height:1.12}
+.say p{font-size:19px;max-width:33em}
+.say .for{font-size:15.5px;color:var(--soft)}
+.go{display:flex;flex-wrap:wrap;gap:12px;margin-block:24px}
+.hero>img{width:100%;height:100%;min-height:300px;object-fit:cover;display:block;border-left:3px solid var(--shade)}
+.case{background:#b3b3b3;padding:20px clamp(16px,3.4vw,48px) 26px;border-block:3px solid;border-color:#fff var(--shade)}
+.case h2{font-size:18px;margin:0 0 4px}
+.case .trail{margin:12px 0 16px}
+.ask{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:14px;margin:20px 0}
+.ask .card{align-items:flex-start;flex-direction:column;gap:10px;padding:18px 20px}
+.ask .card code{background:#17141a;color:#fff;padding:6px 10px;font-size:15px}
+.ask .card b{line-height:1.25}
+.nodes code{white-space:nowrap}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}.hero>img{border-left:0;max-height:52vw}}
+@media(max-width:760px){
+  .trail{flex-direction:column;padding:16px}
+  .text .trail li,.trail li{grid-template-columns:auto minmax(0,1fr);justify-items:start;text-align:left;align-items:center;gap:2px 14px;padding:0 0 16px}
+  .trail li:last-child{padding-bottom:0}
+  .trail li>div{align-self:center}
+  .trail li+li::before{top:-16px;left:28px;right:auto;width:6px;height:16px}
+  .trail li.arc::after{display:none}.trail:has(.arc){padding-top:16px}
+  .trail em{display:inline;margin-left:8px}
+}
+@media(max-width:560px){.home{font-size:17px!important}.links .get{padding:9px 11px!important}.text h2{font-size:23px!important}.key .dash{margin-left:0}.key i:first-child+i{margin-left:0}}

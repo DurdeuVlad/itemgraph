@@ -1,0 +1,61 @@
+# The explanation of every setting, in words for server owners. Names, defaults
+# and the restart note come from docs/CONFIGURATION.md of the newest release.
+record:
+  keys:
+    record.chat: Chat messages.
+    record.commands: Commands that players type, with everything after the command name. Add `login` and `register` to `exclude.commands` if your server uses them, or the passwords are stored.
+    record.sessions: Players joining and leaving.
+    record.blocks: Blocks that players place, break and click. A broken chest is recorded even when this is off, because its items move.
+    record.entities: Clicks on mobs, hits, kills, and thrown or shot things.
+    record.world_changes: Changes that no player made by hand. Explosions, pistons, fire, water and lava, Endermen, falling blocks.
+    record.automation: Items moved by hoppers, droppers, dispensers and pipes. When off, a trail ends where a machine takes the item.
+    record.crafting: Crafting, smelting, trading, enchanting, brewing, anvils and generated loot. When off, a trail ends where an item is turned into another one.
+    record.item_contents: What is inside shulker boxes, bundles and other items that carry items. When off, a trail ends where somebody carries the item away in a box.
+exclude:
+  keys:
+    exclude.items: Items to leave out everywhere. For example `minecraft:cobblestone`, `#minecraft:planks` or `create:*`.
+    exclude.blocks: Blocks to leave out when they are placed, broken, clicked or changed. For example `minecraft:stone` or `*_carpet`.
+    exclude.entities: Mobs and other entities to leave out. For example `minecraft:zombie` or `#minecraft:skeletons`.
+    exclude.commands: Commands to leave out, by their first word without the slash. For example `login`, `register` or `msg`.
+    exclude.players: Players to leave out, by name or UUID. Meant for bots and test accounts, for example `FarmBot` or `fake_*`.
+    exclude.worlds: Whole dimensions to leave out. For example `minecraft:the_end` or `mining:*`.
+search:
+  keys:
+    query.default_rows: How many lines an answer has when you name no number. From 1 to 100.
+    query.max_page_size: The most lines somebody may ask for at once. From 1 to 100. A file written before 1.0.0 may still say 10.
+    query.near_radius: How many blocks around you `/ig near` searches when you give no number. From 1 to 1024.
+    general.language: The language of all messages. `en_us`, `nl_nl` and `zh_tw` are included, and you can add your own.
+    correlation.ground_bridge_max_seconds: The longest time between a drop and a pickup for ItemGraph to connect the two. From 1 to 86400 seconds. A longer time mostly adds unclear matches, it never makes a match more certain.
+capture:
+  keys:
+    capture.enabled: The main switch. When off, nothing new is recorded.
+    capture.merge_automation_seconds: A hopper that moves the same item again and again becomes one record with the exact total. This is how long ItemGraph collects, from 0 to 3600 seconds.
+    capture.ambient_events: Also records every mob that spawns or disappears and every flow of water and lava. No item moves in these, and they can add hundreds of thousands of records a day.
+keep:
+  keys:
+    retention.raw_evidence: How long records are kept. `indefinite` keeps everything. A number of days from 7 to 36500, for example `"90"`, deletes older records once a day, for good. By command, only the server console can change it.
+    retention.purge_minimum_days: The youngest records that a player may delete with `/ig purge`. It stops a stolen operator account from wiping fresh evidence. The server console can always go down to 1 day. Only in the file.
+database:
+  keys:
+    general.database_backend: Where the records are stored. `sqlite` is a file and needs nothing else. `mysql`, `mariadb` or `mysql_mariadb` use a database server. Only in the file.
+    general.database_path: The SQLite file of a server, seen from the server folder. Singleplayer and LAN worlds ignore it and use `<world>/itemgraph/itemgraph.db`.
+    general.database_host: Address of the MySQL or MariaDB server.
+    general.database_port: Its port.
+    general.database_name: Name of the database.
+    general.database_username: The database user.
+    general.database_password: The password of that user. Never shown by any command.
+    general.database_ssl_mode: Encryption to the database. `disable`, `trust`, `verify-ca` or `verify-full`. Use `verify-full` when the database is on another machine.
+    general.database_connection_timeout_ms: How long to wait for a connection, from 250 to 120000 milliseconds.
+    operations.database_heartbeat_interval_ms: How often a MySQL or MariaDB connection is checked, from 1000 to 3600000 milliseconds. SQLite does not need it.
+    storage.use_indexes: Extra indexes that make searches faster. Leave it on.
+grieflogger:
+  keys:
+    general.grieflogger_auto_migrate: When GriefLogger is installed too, copies its history at the start of the server. GriefLogger's own database is only read, never changed.
+    general.grieflogger_integration_enabled: Turn it on to copy history from a `database.db` that was left behind after GriefLogger was removed.
+    general.grieflogger_database_path: Where that file is. The default finds it in `config/grieflogger/` and in the server folder.
+inside:
+  keys:
+    ingestion.queue_frequency_ticks: How often waiting records are written, from 1 to 100 ticks. 20 ticks are one second.
+    ingestion.max_batch_size: How many records are written in one go, from 1 to 1000.
+    ingestion.poll_interval_ms: How long the background worker rests when there is nothing to write, from 10 to 5000 milliseconds.
+    operations.server_side_only: Has to stay `true`. ItemGraph refuses to start with `false`, because it has no client part.
