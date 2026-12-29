@@ -1,0 +1,18 @@
+{% extends "main.html" %}
+{% block kind %}wide{% endblock %}
+{% block hero %}
+<section class="hero">
+  <div class="say">
+    <h1>Somebody took your sword. Find out where it is now.</h1>
+    <p>ItemGraph remembers how items move on your server: out of a chest, into a pocket, onto the ground, into the next chest. Ask for an item and you get its trail.</p>
+    <p class="go"><a class="button" href="{{ 'start/'|url }}">Your first search</a><a class="button quiet" href="{{ 'servers/'|url }}">Install it</a></p>
+    <p class="for">{{ config.extra.brand.runs_on }}</p>
+  </div>
+  <img src="{{ data.hero()|url }}" width="1280" height="720" alt="A dotted line runs from a wooden chest to a diamond sword on the ground and on to a second chest, outside a stone house at night">
+</section>
+<section class="case">
+  <h2>The trail of the sword 'Excalibur'</h2>
+  {{ data.home_trail() }}
+  <p class="key"><i></i>recorded as it happened <br><i class="dash"></i>worked out from two records, and marked as a conclusion</p>
+</section>
+{% endblock %}

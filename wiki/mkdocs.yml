@@ -1,0 +1,70 @@
+# ItemGraph wiki. How it is built: README.md in this folder.
+site_name: ItemGraph Wiki
+site_description: Find out where an item went on your Minecraft server. Commands, permissions and settings of the mod ItemGraph.
+site_url: https://durdeuvlad.github.io/itemgraph/
+docs_dir: docs
+site_dir: site
+strict: true
+
+theme:
+  name: null
+  custom_dir: shell/theme
+  static_templates: [404.html]
+
+hooks: [shell/hooks.py]
+
+extra:
+  data_module: itemgraph_data.py
+  brand:
+    name: ItemGraph
+    theme_colour: "#1b1226"
+    heading_font: fonts/monocraft-600.woff2
+    picture: pictures/trail-hero.webp
+    search_hint: stolen, inspect, MySQL...
+    runs_on: "Server-side mod for Minecraft 1.21.1 on NeoForge and Fabric, and 1.20.1 on Forge and Fabric. Players install nothing."
+    download: https://www.curseforge.com/minecraft/mc-mods/itemgraph
+    source: https://github.com/DurdeuVlad/itemgraph
+    issues: https://github.com/DurdeuVlad/itemgraph/issues
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: "#"
+      toc_depth: 2-3
+
+validation:
+  links:
+    anchors: warn
+
+nav:
+  - Home: index.md
+  - Investigate:
+      - Your first search: start.md
+      - Find a stolen item: guides/stolen-item.md
+      - Who touched this chest?: guides/chest.md
+      - What did this player take?: guides/player.md
+      - Items lost by dying: guides/death.md
+      - Items inside shulker boxes: guides/boxes.md
+      - Give items back: guides/give-back.md
+      - Read the answer: evidence.md
+      - Search with filters: search.md
+      - The chest menu: menu.md
+      - Report for another moderator: guides/report.md
+  - Look it up:
+      - All commands: commands.md
+      - What it records: records.md
+      - Questions and problems: faq.md
+  - Run a server:
+      - Install it: servers/index.md
+      - Permissions: servers/permissions.md
+      - All settings: servers/settings.md
+      - Record less: servers/record-less.md
+      - Database and backups: servers/database.md
+      - Coming from GriefLogger: servers/grieflogger.md
+      - Minecraft 1.20.1: servers/1.20.1.md
+  - Modpacks and mods:
+      - For modpack makers: modpacks/index.md
+      - For mod developers: modpacks/api.md
