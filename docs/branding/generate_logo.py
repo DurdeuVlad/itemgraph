@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Generates the ItemGraph logo: three chests joined in a triangle graph, with a diamond.
+"""Generates the earlier ItemGraph logo (until 2026-12-28; the current one is a
+Blender render, so running this would bring the old picture back): three chests joined in a triangle graph, with a diamond.
 
 The art is a 32x32 pixel grid, scaled with nearest-neighbour only. This is the
 logo on CurseForge and the icon in the mod list. Edit this script and rerun it;
