@@ -1,0 +1,101 @@
+# The page "Version history" (/history/) is made from this file, newest version first.
+#
+#   = version | date | Minecraft versions        leave the date empty before the release:
+#                                                the version stays hidden until its tag exists
+#   ~ one sentence about it       & what a player has to do, such as "Server and players need it."
+#   + new     * changed     ! fixed, so the versions below can still have it
+#   ? above the first version: a problem the newest version still has
+#
+#   [1.20.1]       right after the sign: only on this Minecraft version
+#   [since 1.2.0]  versions before 1.2.0 did not have this problem
+#   | nolink       at the end of a = line: GitHub shows no release page for it
+#
+# Facts come from the release notes. Write for players, in plain words.
+
+name ItemGraph
+main 1.21.1
+
+? [1.21.1] On NeoForge, two settings changed by command within half a second: one of them can go back to its old value. Wait a second between two commands.
+
+= 1.2.0 | 2026-12-28 | 1.21.1 1.20.1
+~ ItemGraph follows items inside boxes.
++ Items inside shulker boxes and bundles are followed, and you can search for a box by what is in it.
++ A box icon in `/ig gui`, and the contents of boxes that were broken or placed.
++ The setting `record.item_contents`.
+! On Forge and NeoForge, placing your last block or eating your last food was recorded as a broken item.
+! Loot was listed as a match in every search for an item.
+! Long lines in hover texts ran off the screen.
+
+= 1.1.1 | 2026-12-26 | 1.20.1
+! [1.20.1] On Forge, a typing mistake could empty `itemgraph-server.toml`.
+
+= 1.1.0 | 2026-12-26 | 1.21.1 1.20.1
++ `/ig config` shows and changes every setting in the game, and `config history` shows who did.
++ Choose what is recorded, and leave out items, players or places.
++ Your own texts, and settings for searches.
+! [1.20.1] On Forge, edits of the settings file were undone when the server stopped.
+! [1.21.1] A permission mod that was asked too early could stop a player from joining.
+
+= 1.0.8 | 2026-12-26 | 1.20.1
+! [1.20.1] **Security:** the rest of the fix from 1.0.7.
+! [1.20.1] On Forge, settings could go back to their defaults.
+
+= 1.0.7 | 2026-12-26 | 1.21.1 1.20.1
+& Did you use an older version with MySQL or MariaDB on Forge or NeoForge? Update, then change the password of the database.
+! [since 0.4.0] **Security:** on Forge and NeoForge with MySQL or MariaDB, the address, user name and password of the database were sent to every player who joined. SQLite and Fabric are not affected.
+
+= 1.0.6 | 2026-12-25 | 1.21.1 1.20.1
+! Items destroyed by TNT or an end crystal had no player's name with them.
+
+= 1.0.5 | 2026-12-25 | 1.21.1 1.20.1
+! On Fabric, blocks placed in survival were not recorded.
+! What a player put into a chest was missed when a hopper took it out at once.
+! Looking into a chest could be recorded as taking something.
+
+= 1.0.4 | 2026-12-25 | 1.21.1 1.20.1
+! Next to GriefLogger every movement was stored twice. The new version repairs that at the start.
+
+= 1.0.3 | 2026-12-25 | 1.21.1
+! Results taken by shift-click from an anvil or smithing table were missed, and on Fabric also from a grindstone, crafting table or furnace.
+! On Fabric, enchantments were stored with level 0.
+! On NeoForge, an item dropped onto a pile of the same kind was stored without its place.
+
+= 1.0.2 | 2026-12-22 | 1.21.1 1.20.1
+~ The first version for Minecraft 1.20.1 (25 December).
++ The moves of a hopper stand in one line.
++ `trace item stone` finds stone, not everything with stone in its name.
++ `/ig gui` works without anything after it.
+
+= 1.0.1 | 2026-12-22 | 1.21.1
++ Names with spaces work.
+! Some events were shown at the wrong place.
+! Loot from monsters flooded the trails.
+
+= 1.0.0 | 2026-12-22 | 1.21.1
++ Storage blocks of other mods, chest minecarts and chest boats.
++ Singleplayer on Fabric, `/ig near`, and short lines in chat.
+* Events without a player are not recorded unless you switch them on.
+! Long trails showed the oldest steps and left out the newest.
+
+= 0.5.0 | 2026-12-22 | 1.21.1
++ Cleaning up old records, filters for items, and reports as a file.
++ Singleplayer on NeoForge.
+! Hoppers slowed the server down, by up to 121 milliseconds, and the database grew huge.
+! The trail of a dropped item ended when the item rolled away.
+! Fabric demanded one exact version of Fabric API.
+
+= 0.4.1 | 2026-11-17 | 1.21.1
+! [since 0.4.0] On NeoForge, a grindstone could copy items, and smithing and enchanting gave errors.
+
+= 0.4.0 | 2026-10-17 | 1.21.1
++ What the world and mobs do to items, trades, brewing and more.
++ Runs next to GriefLogger, and can use MySQL.
+
+= 0.3.2 | 2026-09-28 | 1.21.1
++ Fabric is supported.
+
+= 0.3.1 | 2026-09-28 | 1.21.1
++ A file of its own for servers with GriefLogger, because the normal one did not start next to it.
+
+= 0.3.0 | 2026-09-25 | 1.21.1
++ `/ig gui`, `/ig inspect`, a help page, and an interface for other mods.
