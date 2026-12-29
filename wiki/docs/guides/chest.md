@@ -6,6 +6,8 @@ keywords: [inspect, click, block history, container, who opened, broke, door, bu
 
 ## Click it
 
+{{ picture("inspect", "Point at a chest and click. The answer comes in the chat or in a menu.", "An empty hand appears at the lower right, facing a wooden chest stacked on a dark metal hopper.") }}
+
 ```text
 /ig inspect on
 ```

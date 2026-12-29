@@ -15,6 +15,8 @@ Everything on this page is on by default, and starts when ItemGraph is installed
 - What is [inside shulker boxes and bundles](guides/boxes.md)
 - Items from `/give`, `/clear` and creative mode. Nobody can turn this off
 
+{{ picture("hopper", "Hoppers move items without a player. Each move is recorded.", "A diamond sword hangs above the square opening of a hopper on a stone floor.") }}
+
 ## Everything else
 
 These are the names for [`/ig lookup`](commands.md#search-all-events):
@@ -37,6 +39,8 @@ Press Tab after `/ig lookup` for the full list.
 
 !!! note "Who lit the TNT?"
     ItemGraph names the player who lit it, also when that TNT set off more TNT, and the player who hit an end crystal. TNT lit by redstone, beds and creepers have no player in the record.
+
+{{ picture("explosion", "A chest is blown up. The record names the block, the time and, for TNT lit by hand, the player.", "A detached chest lid, a sword and other items lie below a lit TNT block at the grassy rim.") }}
 
 ## Storage of other mods
 

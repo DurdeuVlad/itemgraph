@@ -6,6 +6,13 @@ keywords: [theft, thief, steal, missing, sword, lost item, trace item, find, rol
 
 {{ trail(("chest","The chest","where it was"),("bob","Bob","took it out"),("ground","The ground","he threw it"),("alice","Alice","picked it up","from Bob"),("chest","A chest","where it is now")) }}
 
+<div class="steps4" markdown="1">
+{{ picture("trail-1-chest", "1. Bob takes the sword out of the chest.", "Bob wears a grey hood and red scarf as he lifts a turquoise sword beside an open wooden chest.") }}
+{{ picture("trail-2-drop", "2. He throws it on the ground.", "The sword floats just above the dirt path in front of Bob, with a lantern behind him.") }}
+{{ picture("trail-3-pickup", "3. Alice picks it up.", "A brown-haired player in green looks down at the dropped sword. Bob has his back to her.") }}
+{{ picture("trail-4-hidden", "4. It ends in a chest behind a wall.", "A gap reveals a wooden chest in the corner of an underground room lit by one torch.") }}
+</div>
+
 ## Search for the item
 
 Use the name you gave the item, or its Minecraft name:

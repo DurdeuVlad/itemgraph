@@ -6,6 +6,8 @@ keywords: [shulker, bundle, backpack, box, inside, hidden, container item]
 
 {{ trail(("chest","Your chest","64 diamonds"),("bob","Bob","took them"),("box","A red box","put them inside"),("ground","The ground","broke the box"),("alice","Alice","carries the box")) }}
 
+{{ picture("shulker", "A sword in a shulker box is still found by its own name.", "A diamond sword peeks out of one corner of the box under the turned red lid.") }}
+
 Search for the item, not for the box:
 
 ```text

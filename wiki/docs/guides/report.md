@@ -13,6 +13,8 @@ Stand at the place where it happened. Name the file, then say what belongs in it
 
 The file is `<world>/itemgraph/exports/raid-1.json`. An existing file is never overwritten. The filters are [the same as in a search](../search.md), and the radius is required.
 
+{{ picture("moderator", "Another moderator can read the case without searching again.", "A player in blue looks down at a book beside shelves, a lantern and a wall map.") }}
+
 ## Two kinds of report
 
 | Command | Names, places and raw data |
