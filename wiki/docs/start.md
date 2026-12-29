@@ -12,13 +12,13 @@ You need operator rights, or the [permissions of an investigator](servers/permis
 /ig status
 ```
 
-The first line should say **Recording is on and no problems are reported.** Another line there tells you what to do, and [Questions and problems](faq.md#status-shows-a-problem) explains each one.
+The first line should say **Recording is on and no problems are reported.** [Other lines and what to do](faq.md#status-shows-a-problem).
 
-ItemGraph knows only what happened since it was installed. It cannot find a theft from last week if you installed it today. The one exception is [history from GriefLogger](servers/grieflogger.md).
+ItemGraph knows only what happened since it was installed, except for [history from GriefLogger](servers/grieflogger.md).
 
 ## 2. Move an item
 
-Put a few bread in a chest. Take them out, throw them on the ground, pick them up again and put them in another chest. This is what a thief does, only faster.
+Put a few bread in a chest. Take them out, throw them on the ground, pick them up again and put them in another chest.
 
 ## 3. Ask for the trail
 
@@ -34,7 +34,7 @@ Put a few bread in a chest. Take them out, throw them on the ground, pick them u
 "2m ago: ground 0 120 1 -> Bob, 12x",
 "1m ago: Bob -> container 8 120 4, 12x") }}
 
-Read it line by line. Alice took 12 bread from the chest at 2 120 0 and threw them on the ground. Bob picked them up and put them in the chest at 8 120 4. The purple line is ItemGraph's own conclusion that Alice's bread went to Bob.
+Alice took 12 bread from the chest at 2 120 0 and threw them on the ground. Bob picked them up and put them in the chest at 8 120 4. The purple line is ItemGraph's own conclusion that Alice's bread went to Bob.
 
 - **Hover** over a line for the exact time and item.
 - **Click** a line for the evidence behind it.
@@ -49,6 +49,6 @@ Read it line by line. Alice took 12 bread from the chest at 2 120 0 and threw th
 | the player | [What did this player take?](guides/player.md) |
 | only the place | `/ig near` or `/ig near 20` |
 
-In the game, `/ig help` shows the same four on one screen. Click one to use it.
+In the game, `/ig help` shows the same four. Click one to use it.
 
 {{ shot("12-help", "/ig help fits on one screen.", "The chat shows four questions with their commands") }}

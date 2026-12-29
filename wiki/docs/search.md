@@ -11,7 +11,7 @@ A filter is a name, a dot and a value. Put several behind `/ig lookup`:
 /ig lookup action.break_block "include.stone,diamond" radius.50 time.1h
 ```
 
-The distance is measured from where you stand, so these searches work for players only. Without `radius` you get 10 blocks, or 1024 when you name a player. A [report](guides/report.md) always needs a `radius`. For the server console there is [`/ig lookup near`](#from-the-console).
+The distance is measured from you, so these searches work for players only. Without `radius` you get 10 blocks, or 1024 when you name a player. A [report](guides/report.md) always needs a `radius`. For the server console there is [`/ig lookup near`](#from-the-console).
 
 ## The filters
 

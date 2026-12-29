@@ -4,15 +4,12 @@ description: Keep your GriefLogger history, and run both or only one.
 keywords: [grieflogger, migrate, import, switch, coreprotect, history, block logger]
 ---
 
-A block logger tells you that somebody opened a chest. ItemGraph follows the item after that. It also records blocks, chat, commands and kills, so you do not need both.
-
-GriefLogger's own database is only read. ItemGraph never changes it.
+ItemGraph records blocks, chat, commands and kills too, so you do not need both. It only reads GriefLogger's database and never changes it.
 
 ## Keep both for now
 
-1. Put ItemGraph beside GriefLogger and start the server.
-2. That is it. ItemGraph finds GriefLogger, copies its history once, and keeps up with new rows.
-3. `/ig status full` shows how the copying went.
+1. Put ItemGraph beside GriefLogger and start the server. It copies the history once and keeps up with new rows.
+2. `/ig status full` shows how the copying went.
 
 ## Remove GriefLogger
 

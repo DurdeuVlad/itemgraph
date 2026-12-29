@@ -4,9 +4,7 @@ description: Who may use what, with lines to copy for LuckPerms.
 keywords: [luckperms, permission, node, moderator, helper, op, operator, level, rank, group, access]
 ---
 
-Without a permission mod, operators from level 2 can use everything except a few commands for level 4. With one, such as LuckPerms, you choose for each group.
-
-Three rules explain nearly every "no permission":
+Without a permission mod, operators from level 2 can use everything except a few commands for level 4.
 
 1. **Two are needed.** Every command needs `itemgraph.command` and its own permission.
 2. **Private records need one more.** Whatever shows chests, places, chat or commands also needs `itemgraph.audit`.

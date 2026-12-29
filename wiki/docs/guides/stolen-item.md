@@ -25,7 +25,7 @@ Use the name you gave the item, or its Minecraft name:
 
 A name with a space, or one that ends in a number, needs quotes.
 
-The answer has 10 lines. Ask for more, and for a time, by adding two numbers. This shows up to 50 steps from the last 1440 minutes, which is one day:
+The answer has 10 lines. Two more numbers ask for more lines and a time in minutes. This shows up to 50 steps from the last day:
 
 ```text
 /ig trace item diamond_sword 50 1440
@@ -35,27 +35,27 @@ The answer has 10 lines. Ask for more, and for a time, by adding two numbers. Th
 
 ## Too many swords?
 
-A named or enchanted item is easy to follow, because few items look the same. Plain items are harder. If the name fits several kinds of item, ItemGraph lists them with a number and does not choose for you. Pick one:
+If the name fits several kinds of item, ItemGraph lists them with a number. Pick one:
 
 ```text
 /ig trace item "id:123"
 ```
 
-You can also search by what makes the item special:
+Or search by what makes the item special:
 
 ```text
 /ig trace item-filtered diamond_sword enchantment.minecraft:sharpness:5
 /ig trace item-filtered diamond_sword name."Old Reliable" time.2d
 ```
 
-These need the permission `itemgraph.metadata`, which operators have from level 4. More of them are in [Search with filters](../search.md#details-of-an-item).
+These need `itemgraph.metadata`, which operators have from level 4. [More filters](../search.md#details-of-an-item).
 
 !!! note "Two swords can look the same"
-    ItemGraph compares everything the game knows about an item: name, enchantments, damage, trim. Two swords that are the same in all of it cannot be told apart. The trail follows items *like this one*, and usually time and place make clear which one it was.
+    ItemGraph compares name, enchantments, damage, trim and everything else the game knows. Swords that are equal in all of it cannot be told apart, except by time and place.
 
 ## Go to the end of the trail
 
-The last line is where the item was seen last. Click its place after *Go to* and you stand in front of it.
+The last line is where the item was seen last. Click its place after *Go to* to stand in front of it.
 
 {{ shot("04-hidden", "The end of this trail: a vault under the floor.", "A stone room under the ground with chests, barrels and gold blocks") }}
 

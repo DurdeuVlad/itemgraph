@@ -22,7 +22,7 @@ The file is `<world>/itemgraph/exports/raid-1.json`. An existing file is never o
 | `/ig export <file> <filters>` | Blacked out. Fine to show in a public channel. |
 | `/ig export full <file> <filters>` | Kept. Only for people you trust, because it shows bases and inventories. Needs operator level 4 or `itemgraph.export.full`. |
 
-One report holds at most 100 records, 100 conclusions drawn from them, and 4 MiB. Use a smaller radius or a shorter time when that is not enough.
+One report holds at most 100 records, 100 conclusions drawn from them, and 4 MiB.
 
 ## Was the file changed?
 
@@ -35,6 +35,6 @@ Put the file back into the same folder and run:
 It finds records that were changed, moved, removed or added.
 
 !!! warning "What this check cannot do"
-    It proves that the file is still in one piece. It does not prove who made it. Somebody who writes a whole new file can also write new check numbers. If it matters, keep your own copy, or the last check number, in a safe place.
+    It does not prove who made the file. Somebody who writes a whole new file can also write new check numbers. If it matters, keep your own copy or the last check number.
 
 To stop a report that is still running, use `/ig export cancel` with the number from its message.

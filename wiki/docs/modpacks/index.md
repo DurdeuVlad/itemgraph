@@ -1,10 +1,8 @@
 ---
 title: For modpack makers
-description: You may include it. How to ship your own settings.
+description: You may include it in any modpack, without asking.
 keywords: [modpack, pack, include, license, defaults, defaultconfigs, singleplayer]
 ---
-
-You may include ItemGraph in any modpack, without asking.
 
 It adds no blocks, items or recipes, and players who join do not need it. In singleplayer each world gets its own history.
 
@@ -39,4 +37,4 @@ Your pack can bring its own texts in `config/itemgraph/lang/en_us.properties`. S
 
 ## Storage mods
 
-Read [which storage of other mods it can see](../records.md#storage-of-other-mods) before you promise it to server owners. Backpacks are the main gap.
+It cannot see into every [storage of other mods](../records.md#storage-of-other-mods). Backpacks are the main gap.

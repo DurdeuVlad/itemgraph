@@ -6,9 +6,7 @@ keywords: [help, problem, error, not working, empty, nothing found, lag, tps, pe
 
 ## My search finds nothing
 
-Go through these in order:
-
-1. **`/ig status`** says if it is recording at all.
+1. **`/ig status`** says if it is recording.
 2. **Was ItemGraph installed before it happened?** It knows nothing older.
 3. **Search wider.** Leave out the two numbers at the end, or take a larger radius.
 4. **Name in quotes?** `"Old Reliable"` and `"Bob123"` need them.
@@ -27,7 +25,7 @@ An empty answer is never proof that nothing happened.
 | Wait for recovery loading | The server crashed or stopped early, and ItemGraph is saving what was still waiting. Try again in a minute. |
 | Preserve recovery files and logs | The waiting records could not be read. Keep the files that the server log names and [write to us](https://github.com/DurdeuVlad/itemgraph/issues). |
 | Evidence was rejected or lost | Some records are missing, so an empty search means less than usual. The server log says why. |
-| Check startup errors | The recorder did not start. Look at the first ItemGraph error in the log. |
+| Check startup errors | The recorder did not start. See the first ItemGraph error in the log. |
 
 ## "Unknown command" or no permission
 
@@ -35,11 +33,11 @@ Every command needs **two** permissions: `itemgraph.command` and its own. Comman
 
 ## Does it slow down my server?
 
-Searches and writing happen beside the game, not in it. Hoppers that repeat the same transfer are written as one record. If your farms move a lot of items that nobody would ever search for, [leave those out](servers/record-less.md).
+Searches and writing happen beside the game, not in it. Hoppers that repeat the same transfer are written as one record. You can [leave out](servers/record-less.md) items that nobody searches for.
 
 ## How big does the database get?
 
-It depends on how much happens on your server, and it grows as long as you keep everything. You can [delete old records](servers/database.md#delete-old-records) by hand or every day.
+It depends on your server, and it grows as long as you keep everything. You can [delete old records](servers/database.md#delete-old-records) by hand or every day.
 
 ## Do players know?
 
@@ -56,11 +54,11 @@ If players log in with a command such as `/login`, that command is recorded with
 
 ## Can players look up their own items?
 
-Not in a safe way. A trail shows the chests and names of other people. Give these commands only to staff.
+Not safely: a trail shows the chests and names of others. Give these commands only to staff.
 
 ## Can it put blocks back?
 
-No. See [Give items back](guides/give-back.md).
+No. You can [give items back](guides/give-back.md) by hand.
 
 ## Singleplayer?
 

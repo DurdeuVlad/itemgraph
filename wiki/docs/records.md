@@ -4,7 +4,7 @@ description: Everything ItemGraph writes down, the names to search for, and what
 keywords: [events, event types, coverage, hopper, create, modded storage, tnt, explosion, mobs, crafting, chat, limits]
 ---
 
-Everything on this page is on by default, and starts when ItemGraph is installed.
+All of this is on by default.
 
 ## Items
 

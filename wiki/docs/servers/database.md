@@ -11,7 +11,7 @@ keywords: [sqlite, mysql, mariadb, backup, storage, size, purge, delete, cleanup
 | Server | `itemgraph/itemgraph.db` in the server folder |
 | Singleplayer and LAN | `<world>/itemgraph/itemgraph.db` |
 
-It is one SQLite file. For most servers that is all you need.
+It is one SQLite file.
 
 ## Back it up
 
@@ -19,7 +19,7 @@ Copy the whole folder `itemgraph` while the server is stopped. If your backup ru
 
 ## Delete old records { #delete-old-records }
 
-Nothing is deleted unless you ask for it. First see how much is older than 90 days, then delete it:
+Nothing is deleted by itself. First see how much is older than 90 days, then delete it:
 
 ```text
 /ig purge 90
@@ -34,9 +34,9 @@ ig config set retention.raw_evidence 90
 
 Deleted records cannot be brought back, so make a backup first. In the game, 30 days is the least you can enter. That way a stolen operator account cannot wipe what happened today. The console can go down to 1.
 
-Later searches tell your staff which dates were deleted.
+Searches say which dates were deleted.
 
-**The file does not get smaller?** That is normal. The free space is used again, so it stops growing. To shrink the file itself, stop the server and run this with the program `sqlite3`:
+**The file does not get smaller?** The free space is used again. To shrink the file, stop the server and run this with the program `sqlite3`:
 
 ```text
 sqlite3 itemgraph/itemgraph.db "VACUUM;"
