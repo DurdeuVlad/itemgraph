@@ -13,6 +13,8 @@ movement across players, supported vanilla containers, and ground/entity
 observations over time, plus a native audit ledger for non-item events — and
 builds an explainable temporal item-flow graph from it.
 
+**[Read the wiki](https://durdeuvlad.github.io/itemgraph/)**: how to find a lost item, every command, and the settings.
+
 **New here?** Start with the [admin quick start](docs/ADMIN_QUICK_START.md) —
 it maps common incident questions to the exact command that answers each one.
 
