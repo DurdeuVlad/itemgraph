@@ -10,7 +10,7 @@ Editing this draft does not publish or authorize changes to the external CurseFo
 
 | Asset | File Path | Dimensions | CurseForge Field | Notes |
 |---|---|---|---|---|
-| **Project Avatar (Logo)** | [`docs/branding/curseforge_avatar_512.png`](curseforge_avatar_512.png) | 512 × 512 | **Project Logo** | Three chests joined in a triangle graph with a diamond, 32×32 pixel art, made by [`generate_logo.py`](generate_logo.py). Also available in 1024×1024 at [`docs/branding/curseforge_avatar_1024.png`](curseforge_avatar_1024.png). |
+| **Project Avatar (Logo)** | [`docs/branding/curseforge_avatar_512.png`](curseforge_avatar_512.png) | 512 × 512 | **Project Logo** | A trail from an empty chest to the player who took the diamond. Rendered in Blender, no image generator. [`generate_logo.py`](generate_logo.py) made the earlier logo (three chests in a triangle). |
 | **Header Banner** | [`docs/branding/curseforge_banner.png`](curseforge_banner.png) | 1024 × 256 | **Project Description Header** | Includes title "ItemGraph", tagline, and slate graph motifs. Embed at top of Description. |
 | **In-Game Icon** | `common/src/main/resources/itemgraph_icon.png` | 256 × 256 | Bundled in Jar | Same art as the project logo. `neoforge.mods.toml` and `fabric.mod.json` both reference `itemgraph_icon.png`. |
 | **Release Jar** | `itemgraph-<version>-neoforge.jar` | Jar File | **File Upload** | Upload only the approved release artifact for the target game and loader. Do not use a stale local build path. |
