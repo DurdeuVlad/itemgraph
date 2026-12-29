@@ -29,6 +29,8 @@
   --cut-small:none;
   --up:inset 3px 3px var(--light),inset -3px -3px var(--shade);
   --slot:inset 2px 2px #373737,inset -2px -2px #fff;
+  --hs:.88;            /* size of the heading font against the shared layout */
+  --round:0;--round-small:0;
 }
 /* Dark places: top bar, footer, chat, code */
 .bar,.foot,pre,.search,.tip{--ink:#fff;--soft:#c9c3d6;--link:#8ff;--panel:#33244a;--raised:#443063;--deep:#120a1c;--mark:#c9a8ff;--on-mark:#1b1226;--light:#6b55a0;--shade:#120a1c;color:var(--ink)}
@@ -37,30 +39,22 @@
 .search{background:#1b1226;outline:3px solid #5a26d8}
 pre{background:#17141a}
 h1,h2,h3,.text .setting h3{letter-spacing:-.02em;font-weight:600}
-.top h1{font-size:clamp(1.75rem,3.6vw,2.75rem);line-height:1.15}
-.text h2{font-size:1.625rem;line-height:1.2}
-.text h3{font-size:1.25rem;line-height:1.25}
-.home{font-size:1.3125rem}
-.side summary{font-size:1.0625rem;padding-top:1rem}
-.toc b{font-size:.9375rem}
-.next a{font-size:1.125rem}
-th{font-size:.9375rem;background:var(--panel)}
+th{background:var(--panel)}
 kbd{font-size:.9375rem}
-.card b,.answer h3,.admonition-title,.ability :is(h3,h4){font-size:1.125rem}
-.answer h3{line-height:1.25}
-.search li b{font-size:1.0625rem}
-code{font-size:.86em}
-pre code{font-size:.9375rem}
-.text .setting h3{font-size:1rem}
 .card,.answer,.admonition,.next a,.links .get,.button,.tag{box-shadow:var(--up)}
-.button,.links .get{padding:.75rem 1.125rem}
-.links .get{padding-block:.625rem}
 .shot img{border:3px solid;border-color:#373737 #fff #fff #373737}
-.side{box-shadow:inset -3px 0 var(--shade)}
 .side [aria-current]{box-shadow:var(--slot);background:#fff}
-.tag{padding:.3125rem .6875rem}
-td{border-bottom-color:#a5a5a5}.setting{border-bottom-color:#a5a5a5}
+td{border-bottom-color:#a5a5a5}
 hr{background:#a5a5a5}
+body :is(.card,.answer,.admonition,.next a){border:0;background:var(--panel)}
+body :is(.card,.next a):hover{background:var(--raised)}
+body .scroll{border:0;box-shadow:var(--up);background:var(--panel)}
+body th{background:var(--raised)}
+body .side a[aria-current]{background:#fff;box-shadow:var(--slot)}
+body .side :is(a,summary):not([aria-current]):hover{background:var(--panel)}
+body code{background:var(--panel)}body pre code{background:none}
+body .foot{border-top:3px solid #4a1fb0}
+body .find{background:#0c0713}
 
 /* A chat window with the answer of a command */
 .chat{background:rgb(16 14 20/.94);color:#fff;font:.9375rem/1.6 var(--mono);padding:.875rem 1rem;margin:1rem 0;max-width:62em;overflow-wrap:anywhere;text-shadow:1px 1px #3f3f3f}
@@ -119,7 +113,7 @@ hr{background:#a5a5a5}
   .trail li.arc::after{display:none}.trail:has(.arc){padding-top:1rem}
   .trail em{display:inline;margin-left:.5rem}
 }
-@media(max-width:560px){.home{font-size:1.0625rem!important}.links .get{padding:.5625rem .6875rem!important}.text h2{font-size:1.4375rem!important}.key .dash{margin-left:0}.key i:first-child+i{margin-left:0}}
+@media(max-width:560px){.key .dash{margin-left:0}.key i:first-child+i{margin-left:0}}
 
 .steps4{display:grid;grid-template-columns:1fr 1fr;gap:0 1.125rem;margin:1.125rem 0}.steps4 .shot{margin:0 0 1rem}
 @media(max-width:520px){.steps4{grid-template-columns:1fr}}
