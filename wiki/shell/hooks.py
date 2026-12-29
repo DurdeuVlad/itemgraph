@@ -143,7 +143,7 @@ def on_page_content(content, page, config, files):
             "p": page.meta.get("title") or page.title,
             "g": group,
             "h": heading.strip(),
-            "k": " ".join(page.meta.get("keywords", [])) if i == 0 else "",
+            "k": " ".join(map(str, page.meta.get("keywords", []))) if i == 0 else "",
             "t": (page.meta.get("description", "") + " " + text).strip() if i == 0 else text,
         })
     return content
