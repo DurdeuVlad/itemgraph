@@ -19,7 +19,7 @@ extra:
     name: ItemGraph
     theme_colour: "#1b1226"
     heading_font: fonts/monocraft-600.woff2
-    picture: shots/01-stolen.webp
+    picture: pictures/trail-hero.webp
     search_hint: stolen, inspect, MySQL...
     runs_on: "Server-side mod for Minecraft 1.21.1 on NeoForge and Fabric, and 1.20.1 on Forge and Fabric. Players install nothing."
     download: https://www.curseforge.com/minecraft/mc-mods/itemgraph
