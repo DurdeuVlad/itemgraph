@@ -4,7 +4,7 @@ description: Every command with what it does and which permission it needs.
 keywords: [command, syntax, ig, itemgraph, help, reference, list]
 ---
 
-`/ig` is short for `/itemgraph`. Press Tab to complete anything. `<x>` is something you fill in, `[x]` can be left out.
+`/ig` is short for `/itemgraph`. Fill in `<x>`. `[x]` can be left out. Tab completes.
 
 Every command needs the permission `itemgraph.command` **and** the one named here. Without a permission mod, operators from level 2 have all of them, except where level 4 is named.
 
@@ -47,7 +47,7 @@ Every command needs the permission `itemgraph.command` **and** the one named her
 | `/ig event <number>` | One record with all its details | `itemgraph.event` and `itemgraph.audit` |
 | `/ig explain <number>` | Why ItemGraph connected two records | `itemgraph.explain` and `itemgraph.audit` |
 
-You rarely type these. Click a line of a trail instead.
+Clicking a line of a trail does the same.
 
 ## Reports
 

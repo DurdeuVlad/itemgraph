@@ -21,7 +21,7 @@ template: home.html
 
 ### Do my players need the mod?
 
-No. Only the server has it. Players join with the game as it is, and they do not see that ItemGraph is there. It also works in singleplayer and in LAN worlds.
+No. Only the server has it. Players do not see that it is there. It also works in singleplayer and in LAN worlds.
 
 [Install it](servers/index.md)
 
@@ -30,7 +30,7 @@ No. Only the server has it. Players join with the game as it is, and they do not
 
 ### Can it give the items back?
 
-No. ItemGraph finds things, it never changes your world. The trail tells you which chest to open and how many items to give back.
+No, it never changes your world. The trail tells you which chest to open and how many items to give back.
 
 [Give items back](guides/give-back.md)
 
@@ -39,7 +39,7 @@ No. ItemGraph finds things, it never changes your world. The trail tells you whi
 
 ### Can it be wrong?
 
-It never hides a guess. A step it saw is a plain line. A step it worked out says `inferred` and tells you why. If several answers fit, you get all of them.
+A step it saw is a plain line. A step it worked out says `inferred` and tells you why. If several answers fit, you get all of them.
 
 [Read the answer](evidence.md)
 

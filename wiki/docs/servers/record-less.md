@@ -4,7 +4,7 @@ description: Leave out chat, farms, bots or whole worlds, and know what you give
 keywords: [privacy, gdpr, chat, exclude, disable, performance, farm, size, login, password]
 ---
 
-Everything is recorded by default. All of this works at once and without a restart.
+Everything is recorded by default. Changes work at once.
 
 ## Common wishes
 
@@ -32,4 +32,4 @@ Chests, drops, pickups and deaths have no switch of their own, because every tra
 
 ## Your staff can see it
 
-Nobody can hide something by changing a setting in secret. `/ig status` and empty searches say that something is left out, and `/ig config history` shows since when and who did it. `/give`, `/clear` and creative mode items are recorded whatever the switches say. Only a world that is left out takes creative mode items with it.
+`/ig status` and empty searches say that something is left out, and `/ig config history` shows since when and who did it. `/give`, `/clear` and creative mode items are recorded whatever the switches say. Only a world that is left out takes creative mode items with it.

@@ -8,7 +8,7 @@ keywords: [install, setup, download, requirements, fabric api, forge, neoforge, 
 2. Stop the server and put the file into its `mods` folder.
 3. Start the server and run `/ig status`.
 
-That is all. Without any setting changed, ItemGraph records everything into one file on the server and keeps it.
+ItemGraph now records everything into one file on the server and keeps it.
 
 | | Minecraft 1.21.1 | Minecraft 1.20.1 |
 |---|---|---|
@@ -31,12 +31,12 @@ That is all. Without any setting changed, ItemGraph records everything into one 
 
 ## Try it
 
-Follow [Your first search](../start.md) with one chest. It takes five minutes, and afterwards you know that it records.
+[Your first search](../start.md) takes five minutes.
 
 ## Update
 
-Stop the server, replace the file, start it. The history stays, and new settings are added with their defaults. Do not go back to an older version with the same database. Make a copy of the folder `itemgraph` first if you might want to.
+Stop the server, replace the file, start it. The history stays, and new settings are added with their defaults. An older version cannot use the same database again, so copy the folder `itemgraph` first if you may want to go back.
 
 ## Remove
 
-Stop the server and delete the file. ItemGraph adds no blocks and no items, so your world does not miss anything. Delete the folder `itemgraph` too if you do not need the history.
+Stop the server and delete the file. Your world does not change. Delete the folder `itemgraph` too if you do not need the history.

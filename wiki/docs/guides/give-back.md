@@ -4,7 +4,7 @@ description: ItemGraph finds the item. You return it, and the return is on recor
 keywords: [restore, rollback, undo, return, refund, compensate, recover]
 ---
 
-ItemGraph has no rollback. It reads and never changes your world, so a wrong search can never damage a base.
+ItemGraph has no rollback and never changes your world.
 
 ## Take the item back
 
@@ -16,7 +16,7 @@ ItemGraph has no rollback. It reads and never changes your world, so a wrong sea
 
 If the item is burned, used or sold, give a new one with the game's own `/give`. The trail tells you how many to give.
 
-Hover over a line to see the name and the item. For a plain stack:
+Hover over a line to see the item. For a plain stack:
 
 ```text
 /give Alice minecraft:diamond 64
@@ -30,7 +30,7 @@ Hover over a line to see the name and the item. For a plain stack:
 
 ## Repair a destroyed base
 
-That needs a mod or a backup that can put blocks back. ItemGraph can still tell you who did it, including the player who lit the TNT:
+You need a backup or a mod that puts blocks back. ItemGraph tells you who did it, including the player who lit the TNT:
 
 ```text
 /ig near 30

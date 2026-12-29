@@ -4,8 +4,6 @@ description: Every setting with its default, and where to change it.
 keywords: [config, configuration, toml, properties, options, file, default]
 ---
 
-You do not have to change anything. If you want to, there are two ways.
-
 **In the game or the console.** `/ig config` lists all settings. Click one to change it, or type it:
 
 ```text
@@ -73,8 +71,6 @@ Nobody needs to change these on a normal server.
 {{ check_settings() }}
 
 ## Your own texts
-
-Every message can be reworded, and you can add a language.
 
 1. Create `config/itemgraph/lang/en_us.properties`, or use the name of the language your server is set to.
 2. Copy the lines you want to change from [the file with all texts](https://github.com/DurdeuVlad/itemgraph/blob/main/common/src/main/resources/assets/itemgraph/lang/en_us.properties) and change what comes after `=`. Leave `{0}` and `{1}` in, ItemGraph puts names and numbers there.

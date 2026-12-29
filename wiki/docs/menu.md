@@ -8,7 +8,7 @@ keywords: [gui, menu, window, browse, inventory, click]
 /ig gui
 ```
 
-This opens the history of the chest you look at. If you look at no chest, it takes the item in your hand. You can also name what you want:
+This opens the history of the chest you look at, or else of the item in your hand. You can also name what you want:
 
 ```text
 /ig gui item diamond_sword
@@ -29,6 +29,6 @@ A number at the end is the time in minutes. 1440 is one day.
 - **A box as the picture** means the item made this step inside a [shulker box or bundle](guides/boxes.md).
 - **Several items fit?** Then the first page is a choice. Click the right one.
 
-It is a window to look at. You cannot take anything out or put anything in.
+You cannot take anything out or put anything in.
 
 The menu needs `itemgraph.gui` and `itemgraph.audit`. Right clicking a chest in [inspect mode](guides/chest.md) opens the same menu.
